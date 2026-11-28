@@ -8,6 +8,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_blockchain/factory"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_blockchain/services"
+	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	metrics_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/runtime_common_mocks/metrics_mocks/interfaces_mocks"
 	"github.com/ethereum/go-ethereum/common"
@@ -82,10 +83,11 @@ func TestWhenValidatingErc20(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the token exposes eip712Domain", func(t *testing.T) {
+	t.Run("Given the token implements EIP-3009 and exposes eip712Domain", func(t *testing.T) {
 		t.Parallel()
 
 		methods := erc20ProbeMethods(t)
+		methods["authorizationState"] = erc20Method{data: packErc20Output(t, "authorizationState", false)}
 		methods["eip712Domain"] = erc20Method{data: packErc20Output(t, "eip712Domain",
 			[1]byte{0x0f}, "USD Coin", "2", big.NewInt(erc20TestChainId),
 			common.HexToAddress(erc20TestAsset), [32]byte{}, []*big.Int{})}
@@ -108,10 +110,11 @@ func TestWhenValidatingErc20(t *testing.T) {
 		})
 	})
 
-	t.Run("Given no eip712Domain but name/version match DOMAIN_SEPARATOR", func(t *testing.T) {
+	t.Run("Given an EIP-3009 token whose name/version match DOMAIN_SEPARATOR", func(t *testing.T) {
 		t.Parallel()
 
 		methods := erc20ProbeMethods(t)
+		methods["authorizationState"] = erc20Method{data: packErc20Output(t, "authorizationState", false)}
 		methods["name"] = erc20Method{data: packErc20Output(t, "name", "USD Coin")}
 		methods["version"] = erc20Method{data: packErc20Output(t, "version", "2")}
 		methods["DOMAIN_SEPARATOR"] = erc20Method{
@@ -136,10 +139,11 @@ func TestWhenValidatingErc20(t *testing.T) {
 		})
 	})
 
-	t.Run("Given no eip712Domain and name() reverts", func(t *testing.T) {
+	t.Run("Given the token implements EIP-3009 but no eip712Domain and name() reverts", func(t *testing.T) {
 		t.Parallel()
 
 		methods := erc20ProbeMethods(t)
+		methods["authorizationState"] = erc20Method{data: packErc20Output(t, "authorizationState", false)}
 		methods["version"] = erc20Method{data: packErc20Output(t, "version", "2")}
 
 		t.Run("Should fall back to permit2 with no domain", func(t *testing.T) {
@@ -160,10 +164,11 @@ func TestWhenValidatingErc20(t *testing.T) {
 		})
 	})
 
-	t.Run("Given no eip712Domain and DOMAIN_SEPARATOR() reverts", func(t *testing.T) {
+	t.Run("Given the token implements EIP-3009 but no eip712Domain and DOMAIN_SEPARATOR() reverts", func(t *testing.T) {
 		t.Parallel()
 
 		methods := erc20ProbeMethods(t)
+		methods["authorizationState"] = erc20Method{data: packErc20Output(t, "authorizationState", false)}
 		methods["name"] = erc20Method{data: packErc20Output(t, "name", "USD Coin")}
 		methods["version"] = erc20Method{data: packErc20Output(t, "version", "2")}
 
@@ -185,15 +190,179 @@ func TestWhenValidatingErc20(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the token has no usable EIP-712 domain", func(t *testing.T) {
+	t.Run("Given the token implements EIP-3009 but has no usable EIP-712 domain", func(t *testing.T) {
 		t.Parallel()
 
 		methods := erc20ProbeMethods(t)
+		methods["authorizationState"] = erc20Method{data: packErc20Output(t, "authorizationState", false)}
 		methods["name"] = erc20Method{data: packErc20Output(t, "name", "Some Token")}
 		methods["version"] = erc20Method{data: packErc20Output(t, "version", "1")}
 		methods["DOMAIN_SEPARATOR"] = erc20Method{data: packErc20Output(t, "DOMAIN_SEPARATOR", [32]byte{0x01})}
 
 		t.Run("Should fall back to permit2 with no domain", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+
+			method, name, version, err := suite.sut.ValidateErc20(
+				context.Background(),
+				erc20TestChainIdStr,
+				erc20TestAsset,
+			)
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
+			assert.Empty(t, name)
+			assert.Empty(t, version)
+		})
+	})
+
+	t.Run("Given an EIP-2612 token exposes eip712Domain but not authorizationState", func(t *testing.T) {
+		t.Parallel()
+
+		methods := erc20ProbeMethods(t)
+		methods["eip712Domain"] = erc20Method{data: packErc20Output(t, "eip712Domain",
+			[1]byte{0x0f}, "Permit Token", "1", big.NewInt(erc20TestChainId),
+			common.HexToAddress(erc20TestAsset), [32]byte{}, []*big.Int{})}
+		methods["name"] = erc20Method{data: packErc20Output(t, "name", "Permit Token")}
+		methods["version"] = erc20Method{data: packErc20Output(t, "version", "1")}
+		methods["DOMAIN_SEPARATOR"] = erc20Method{
+			data: packErc20Output(t, "DOMAIN_SEPARATOR", eip712DomainSeparator(t, "Permit Token", "1")),
+		}
+
+		t.Run("Should use permit2 with no domain", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+
+			method, name, version, err := suite.sut.ValidateErc20(
+				context.Background(),
+				erc20TestChainIdStr,
+				erc20TestAsset,
+			)
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
+			assert.Empty(t, name)
+			assert.Empty(t, version)
+		})
+	})
+
+	t.Run("Given the RPC fails while probing authorizationState", func(t *testing.T) {
+		t.Parallel()
+
+		methods := erc20ProbeMethods(t)
+		methods["authorizationState"] = erc20Method{fault: true}
+
+		t.Run("Should return an unavailable error instead of falling back to permit2", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+
+			method, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+
+			assert.Empty(t, method)
+			var unavailableErr *apperrors.UnavailableError
+			if assert.ErrorAs(t, err, &unavailableErr) {
+				assert.Equal(t, "chain_rpc_unavailable", unavailableErr.Code)
+			}
+		})
+	})
+
+	t.Run("Given authorizationState fails with an execution error a node reports its own way", func(t *testing.T) {
+		t.Parallel()
+
+		executionErrors := map[string]rpcErrorAnswer{
+			"Nethermind revert":   {code: -32015, message: "VM execution error."},
+			"geth invalid opcode": {code: -32000, message: "invalid opcode: INVALID"},
+			"geth out of gas":     {code: -32000, message: "out of gas"},
+		}
+		for node, answer := range executionErrors {
+			t.Run("Should read "+node+" as no EIP-3009 and use permit2", func(t *testing.T) {
+				t.Parallel()
+
+				methods := erc20ProbeMethods(t)
+				methods["authorizationState"] = erc20Method{rpcError: &answer}
+				suite := WhenValidatingErc20BeforeEach(t, methods, true)
+
+				method, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+
+				assert.NoError(t, err)
+				assert.Equal(t, enums.AssetTransferMethodPermit2, method)
+			})
+		}
+	})
+
+	t.Run("Given authorizationState fails with a node fault", func(t *testing.T) {
+		t.Parallel()
+
+		nodeFaults := map[string]rpcErrorAnswer{
+			"limit exceeded":   {code: -32005, message: "limit exceeded"},
+			"internal error":   {code: -32603, message: "internal error"},
+			"header not found": {code: -32000, message: "header not found"},
+			"timeout":          {code: -32000, message: "execution aborted (timeout = 5s)"},
+		}
+		for fault, answer := range nodeFaults {
+			t.Run("Should return an unavailable error on "+fault, func(t *testing.T) {
+				t.Parallel()
+
+				methods := erc20ProbeMethods(t)
+				methods["authorizationState"] = erc20Method{rpcError: &answer}
+				suite := WhenValidatingErc20BeforeEach(t, methods, true)
+
+				_, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+
+				var unavailableErr *apperrors.UnavailableError
+				assert.ErrorAs(t, err, &unavailableErr)
+			})
+		}
+	})
+
+	t.Run("Given the RPC fails while reading the EIP-712 domain", func(t *testing.T) {
+		t.Parallel()
+
+		methods := erc20ProbeMethods(t)
+		methods["authorizationState"] = erc20Method{data: packErc20Output(t, "authorizationState", false)}
+		methods["name"] = erc20Method{data: packErc20Output(t, "name", "USD Coin")}
+		methods["version"] = erc20Method{fault: true}
+
+		t.Run("Should return an unavailable error instead of falling back to permit2", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+
+			method, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+
+			assert.Empty(t, method)
+			var unavailableErr *apperrors.UnavailableError
+			assert.ErrorAs(t, err, &unavailableErr)
+		})
+	})
+
+	t.Run("Given the RPC fails on an ERC-20 read", func(t *testing.T) {
+		t.Parallel()
+
+		methods := erc20ProbeMethods(t)
+		methods["symbol"] = erc20Method{fault: true}
+
+		t.Run("Should return an unavailable error, not call the asset a non-token", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+
+			_, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+
+			var unavailableErr *apperrors.UnavailableError
+			assert.ErrorAs(t, err, &unavailableErr)
+		})
+	})
+
+	t.Run("Given a plain ERC-20 token", func(t *testing.T) {
+		t.Parallel()
+
+		methods := erc20ProbeMethods(t)
+
+		t.Run("Should use permit2 with no domain", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenValidatingErc20BeforeEach(t, methods, true)

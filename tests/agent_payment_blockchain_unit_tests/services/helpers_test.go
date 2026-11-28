@@ -22,6 +22,15 @@ import (
 type erc20Method struct {
 	data  []byte
 	empty bool
+	// fault answers the call with an HTTP 500, an RPC outage rather than a revert.
+	fault bool
+	// rpcError answers with this JSON-RPC error instead of a result.
+	rpcError *rpcErrorAnswer
+}
+
+type rpcErrorAnswer struct {
+	code    int
+	message string
 }
 
 // packErc20Output encodes a method return the way the contract would.
@@ -74,6 +83,10 @@ func newErc20RpcServer(t *testing.T, methods map[string]erc20Method, hasCode boo
 			method, answer := methods[bySelector[data[:10]]]
 			if !answer {
 				writeRpcRevert(t, w, request.Id)
+			} else if method.fault {
+				w.WriteHeader(http.StatusInternalServerError)
+			} else if method.rpcError != nil {
+				writeRpcError(t, w, request.Id, method.rpcError.code, method.rpcError.message)
 			} else if method.empty {
 				writeRpcResult(t, w, request.Id, "0x")
 			} else {
@@ -89,6 +102,15 @@ func writeRpcResult(t *testing.T, w http.ResponseWriter, id json.RawMessage, res
 	t.Helper()
 	w.Header().Set("Content-Type", "application/json")
 	assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": id, "result": result}))
+}
+
+func writeRpcError(t *testing.T, w http.ResponseWriter, id json.RawMessage, code int, message string) {
+	t.Helper()
+	w.Header().Set("Content-Type", "application/json")
+	assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+		"jsonrpc": "2.0", "id": id,
+		"error": map[string]any{"code": code, "message": message},
+	}))
 }
 
 func writeRpcRevert(t *testing.T, w http.ResponseWriter, id json.RawMessage) {

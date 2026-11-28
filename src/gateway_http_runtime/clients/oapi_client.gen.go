@@ -4556,6 +4556,7 @@ type PostInternalConfigPaymentReceivePolicyRulesResponse struct {
 	JSON400      *ErrorsValidationError
 	JSON409      *ErrorsConflictError
 	JSON500      *ErrorsInternalError
+	JSON502      *ErrorsUnavailableError
 }
 
 // Status returns HTTPResponse.Status
@@ -4606,6 +4607,7 @@ type PutInternalConfigPaymentReceivePolicyRulesIdResponse struct {
 	JSON404      *ErrorsNotFoundError
 	JSON409      *ErrorsConflictError
 	JSON500      *ErrorsInternalError
+	JSON502      *ErrorsUnavailableError
 }
 
 // Status returns HTTPResponse.Status
@@ -6836,6 +6838,13 @@ func ParsePostInternalConfigPaymentReceivePolicyRulesResponse(rsp *http.Response
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorsUnavailableError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
 	}
 
 	return response, nil
@@ -6929,6 +6938,13 @@ func ParsePutInternalConfigPaymentReceivePolicyRulesIdResponse(rsp *http.Respons
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorsUnavailableError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

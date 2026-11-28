@@ -7,9 +7,10 @@ committed on purpose.
 ## What is here
 
 `TestERC20` and `TestERC20Permit` — throwaway tokens the validator probes: a
-plain one for the permit2 path and a permit one (ERC-5267 `eip712Domain`) for the
-EIP-3009 path. Their bytecode is frozen on purpose — ERC-20 semantics do not
-move, so there is nothing to regenerate and no source is kept.
+plain one and an EIP-2612 permit one (ERC-5267 `eip712Domain`, no EIP-3009).
+Both take the permit2 path; the EIP-3009 path is covered by the unit tests.
+Their bytecode is frozen on purpose — ERC-20 semantics do not move, so there is
+nothing to regenerate and no source is kept.
 
 The reject cases need no artifact: an address with no code is any unused address,
 and an address holding code that is not a token comes from

@@ -85,10 +85,10 @@ func TestWhenValidatingErc20(t *testing.T) {
 		})
 	})
 
-	t.Run("Given a token exposing an ERC-5267 EIP-712 domain", func(t *testing.T) {
+	t.Run("Given an EIP-2612 token exposing an ERC-5267 EIP-712 domain but not EIP-3009", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should accept it as an EIP-3009 asset carrying the domain name", func(t *testing.T) {
+		t.Run("Should accept it as a permit2 asset with no domain", func(t *testing.T) {
 			t.Parallel()
 			suite := WhenValidatingErc20BeforeEach(t)
 			asset, err := fixtures.DeployErc20(
@@ -104,9 +104,9 @@ func TestWhenValidatingErc20(t *testing.T) {
 			method, name, version, err := suite.sut.ValidateErc20(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
 
 			assert.NoError(t, err)
-			assert.Equal(t, enums.AssetTransferMethodEip3009, method)
-			assert.Equal(t, "Sixty Twenty Two", name)
-			assert.Equal(t, "1", version)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
+			assert.Empty(t, name)
+			assert.Empty(t, version)
 		})
 	})
 
