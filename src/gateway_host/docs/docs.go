@@ -2468,7 +2468,7 @@ const docTemplate = `{
         },
         "/responses": {
             "post": {
-                "description": "x402 v2 gated (PAYMENT-SIGNATURE header): callers pay the cheapest matching option; zero-price is free.",
+                "description": "x402 v2 gated (PAYMENT-SIGNATURE header): callers sign exactly one entitled price; zero-price is free.",
                 "consumes": [
                     "application/json"
                 ],

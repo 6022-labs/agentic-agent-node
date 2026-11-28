@@ -108,11 +108,11 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 		return e.paymentRequired(offers, "authorization_validity_too_long"), nil
 	}
 
-	entitled := e.cheapestEntitledOffer(offers, recovered, payer)
-	if entitled == nil {
+	entitled := e.entitledOffers(offers, recovered, payer)
+	if len(entitled) == 0 {
 		return e.paymentRequired(offers, "no_matching_payment_requirements"), nil
 	}
-	if entitled.price.IsFree() {
+	if lo.ContainsBy(entitled, func(offer *x402ReceiveOffer) bool { return offer.price.IsFree() }) {
 		return &payment_interfaces.PaymentReceiveAccessDecision{
 			Outcome: enums.PaymentReceiveAccessOutcomeFree,
 			Payer:   payer.Hex(),
@@ -120,19 +120,20 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 			Nonce:   nonce,
 		}, nil
 	}
-	if !e.coversPrice(payload, entitled) {
-		return e.paymentRequired(offers, "insufficient_amount"), nil
+	settled, found := lo.Find(entitled, func(offer *x402ReceiveOffer) bool { return e.paysExactly(payload, offer) })
+	if !found {
+		return e.paymentRequired(offers, "invalid_exact_evm_payload_authorization_value_mismatch"), nil
 	}
 
-	baseUrl, _ := e.paymentReceiveSettings.BaseUrlFor(entitled.config.Network)
+	baseUrl, _ := e.paymentReceiveSettings.BaseUrlFor(settled.config.Network)
 	return &payment_interfaces.PaymentReceiveAccessDecision{
 		Outcome: enums.PaymentReceiveAccessOutcomePayable,
 		Payer:   payer.Hex(),
 		Accepts: e.advertisedRequirements(offers),
 		Settlement: &payment_interfaces.PaymentReceiveSettlement{
-			Requirements:       *e.toPaymentRequirements(*entitled),
+			Requirements:       *e.toPaymentRequirements(*settled),
 			FacilitatorBaseUrl: baseUrl,
-			Network:            entitled.config.Network,
+			Network:            settled.config.Network,
 		},
 		Nonce: nonce,
 	}, nil
@@ -297,29 +298,24 @@ func (e *X402PaymentReceivePolicyEvaluator) recoverAgainstCandidates(
 	return payer, recovered, nil
 }
 
-// cheapestEntitledOffer picks the lowest matching price of a recovered token, skipping unsettleable paid ones.
-func (e *X402PaymentReceivePolicyEvaluator) cheapestEntitledOffer(
+// entitledOffers are the payer's prices on a recovered token, skipping unsettleable paid ones.
+func (e *X402PaymentReceivePolicyEvaluator) entitledOffers(
 	offers []x402ReceiveOffer,
 	recovered []*models.PaymentReceiveRuleX402Config,
 	payer common.Address,
-) *x402ReceiveOffer {
-	var best *x402ReceiveOffer
-	var bestPrice *big.Int
+) []*x402ReceiveOffer {
+	var entitled []*x402ReceiveOffer
 	for i := range offers {
-		candidate := offers[i]
+		candidate := &offers[i]
 		if !lo.Contains(recovered, candidate.config) || !candidate.price.Matches(payer.Hex()) {
 			continue
 		}
-		price, ok := new(big.Int).SetString(candidate.price.Price, 10)
-		if !ok || e.unsettleablePaidOffer(candidate) {
+		if _, ok := new(big.Int).SetString(candidate.price.Price, 10); !ok || e.unsettleablePaidOffer(*candidate) {
 			continue
 		}
-		if best == nil || price.Cmp(bestPrice) < 0 {
-			best = &offers[i]
-			bestPrice = price
-		}
+		entitled = append(entitled, candidate)
 	}
-	return best
+	return entitled
 }
 
 // unsettleablePaidOffer is a paid price whose network has no facilitator — never advertised or honored.
@@ -328,12 +324,14 @@ func (e *X402PaymentReceivePolicyEvaluator) unsettleablePaidOffer(offer x402Rece
 	return !offer.price.IsFree() && !hasFacilitator
 }
 
-func (e *X402PaymentReceivePolicyEvaluator) coversPrice(payload *x402.PaymentPayload, offer *x402ReceiveOffer) bool {
+// paysExactly holds when the signed value and the echoed accepted amount both equal the price, as exact requires.
+func (e *X402PaymentReceivePolicyEvaluator) paysExactly(payload *x402.PaymentPayload, offer *x402ReceiveOffer) bool {
 	// The rule's own method, not whichever field is present.
 	signed := payload.AmountFor(offer.config.AssetTransferMethod.String())
 	value, valueOk := new(big.Int).SetString(signed, 10)
 	price, priceOk := new(big.Int).SetString(offer.price.Price, 10)
-	return valueOk && priceOk && value.Cmp(price) >= 0
+	// Compared as text, as the facilitator does; stored prices are canonical decimals.
+	return valueOk && priceOk && value.Cmp(price) == 0 && payload.Accepted.Amount == offer.price.Price
 }
 
 func (e *X402PaymentReceivePolicyEvaluator) toPaymentRequirements(offer x402ReceiveOffer) *x402.PaymentRequirements {

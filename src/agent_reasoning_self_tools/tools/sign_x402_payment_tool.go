@@ -31,7 +31,8 @@ func (t *SignX402PaymentTool) Definition() *models.Tool {
 			"Spend counts when signed, so don't sign again for the same call.",
 		InputScheme: utils.ObjectScheme(map[string]models.ToolInputSchemeProperty{
 			"accept": utils.ObjectProperty(
-				"One accepts entry from a 402 quote: network, asset, payTo, amount and its extra.",
+				"One accepts entry from a 402 quote, unchanged: scheme, network, amount, asset, payTo, " +
+					"maxTimeoutSeconds and extra. Without maxTimeoutSeconds a paid signature can outlive it and be refused.",
 			),
 		}, []string{"accept"}),
 	}

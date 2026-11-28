@@ -38,7 +38,7 @@ func (c *ResponseController) RegisterAuthenticatedRoutes(_ fiber.Router) {}
 
 // CreateResponse runs the agent's inference loop for one turn.
 // @Summary Create response
-// @Description x402 v2 gated (PAYMENT-SIGNATURE header): callers pay the cheapest matching option; zero-price is free.
+// @Description x402 v2 gated (PAYMENT-SIGNATURE header): callers sign exactly one entitled price; zero-price is free.
 // @Tags Responses
 // @Accept json
 // @Produce json

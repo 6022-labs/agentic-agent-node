@@ -101,7 +101,7 @@ func TestWhenAuthorizingPaymentReceiveAccess(t *testing.T) {
 				Evaluate(gomock.Any(), gomock.Any()).
 				Return(&payment_interfaces.PaymentReceiveAccessDecision{
 					Outcome:   enums.PaymentReceiveAccessOutcomePaymentRequired,
-					ErrorCode: "insufficient_amount",
+					ErrorCode: "invalid_exact_evm_payload_authorization_value_mismatch",
 				}, nil).
 				Times(1)
 		}
@@ -116,7 +116,7 @@ func TestWhenAuthorizingPaymentReceiveAccess(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomePaymentRequired, response.Outcome)
-			assert.Equal(t, "insufficient_amount", response.ErrorCode)
+			assert.Equal(t, "invalid_exact_evm_payload_authorization_value_mismatch", response.ErrorCode)
 			assert.Nil(t, response.Settlement)
 		})
 	})

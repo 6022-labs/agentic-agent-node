@@ -591,7 +591,7 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 	t.Run("Given the signed amount is below the rule's price", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should refuse as insufficient", func(t *testing.T) {
+		t.Run("Should refuse it as an exact value mismatch", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEvaluatingX402AccessBeforeEach(t)
@@ -605,7 +605,131 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 			})
 
 			assert.NoError(t, err)
-			assert.Equal(t, "insufficient_amount", decision.ErrorCode)
+			assert.Equal(t, "invalid_exact_evm_payload_authorization_value_mismatch", decision.ErrorCode)
+		})
+	})
+
+	t.Run("Given the signed amount is above the rule's price", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should refuse the overpayment as an exact value mismatch", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := publicRule("1")
+			// The signature is worth testPrice; exact settles only the price itself.
+			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePaymentRequired, decision.Outcome)
+			assert.Equal(t, "invalid_exact_evm_payload_authorization_value_mismatch", decision.ErrorCode)
+			assert.Nil(t, decision.Settlement)
+		})
+	})
+
+	t.Run("Given accepted names another amount than the signed one", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should refuse it as an exact value mismatch", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := publicRule(testPrice)
+			from := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			payload := signX402Payment(t, suite.callerKey, x402TestAuthorization(from.Hex(), rule.config), rule.config)
+			payload.Accepted.Amount = "1"
+			header, err := x402.EncodeBase64Json(payload)
+			assert.NoError(t, err)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, "invalid_exact_evm_payload_authorization_value_mismatch", decision.ErrorCode)
+		})
+	})
+
+	t.Run("Given accepted spells the price with a leading zero", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should refuse it, since the facilitator compares the amount as text", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := publicRule(testPrice)
+			from := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			payload := signX402Payment(t, suite.callerKey, x402TestAuthorization(from.Hex(), rule.config), rule.config)
+			payload.Accepted.Amount = "0" + testPrice
+			header, err := x402.EncodeBase64Json(payload)
+			assert.NoError(t, err)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, "invalid_exact_evm_payload_authorization_value_mismatch", decision.ErrorCode)
+		})
+	})
+
+	t.Run("Given the payer is entitled to a private price below the public one", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenEvaluatingX402AccessTestingSuite) x402TestRule {
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			rule := publicRule(testPrice)
+			rule.prices = append(rule.prices, models.PaymentReceiveRulePrice{
+				Price:           "4000",
+				AddressPatterns: []string{strings.ToLower(caller.Hex())},
+			})
+			suite.expectRules(rule)
+			return rule
+		}
+
+		t.Run("Should settle the public price when the payer signs it", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := initSuite(suite)
+			header := suite.signedHeader(t, rule.config)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			if assert.NotNil(t, decision.Settlement) {
+				assert.Equal(t, testPrice, decision.Settlement.Requirements.Amount)
+			}
+		})
+
+		t.Run("Should settle the private price when the payer signs it", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := initSuite(suite)
+			from := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			authorization := x402TestAuthorization(from.Hex(), rule.config)
+			authorization.Value = "4000"
+			header, err := x402.EncodeBase64Json(signX402Payment(t, suite.callerKey, authorization, rule.config))
+			assert.NoError(t, err)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			if assert.NotNil(t, decision.Settlement) {
+				assert.Equal(t, "4000", decision.Settlement.Requirements.Amount)
+			}
 		})
 	})
 
@@ -641,7 +765,7 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 	t.Run("Given the payer is entitled to a free price as well", func(t *testing.T) {
 		t.Parallel()
 
-		// The cheapest entitled price wins, so a payer covered by a free price is never charged.
+		// A free entitlement wins, so a payer covered by a free price is never charged.
 		t.Run("Should grant free access rather than settle", func(t *testing.T) {
 			t.Parallel()
 
@@ -653,6 +777,34 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 				AddressPatterns: []string{strings.ToLower(caller.Hex())},
 			})
 			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
+			assert.Nil(t, decision.Settlement)
+		})
+
+		// The orchestrator's identity call signs 0 while accepted still echoes the advertised price.
+		t.Run("Should grant free access to a zero signature whose accepted names the paid price", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			rule := publicRule(testPrice)
+			rule.prices = append(rule.prices, models.PaymentReceiveRulePrice{
+				Price:           "0",
+				AddressPatterns: []string{strings.ToLower(caller.Hex())},
+			})
+			authorization := x402TestAuthorization(caller.Hex(), rule.config)
+			authorization.Value = "0"
+			payload := signX402Payment(t, suite.callerKey, authorization, rule.config)
+			payload.Accepted.Amount = testPrice
+			header, err := x402.EncodeBase64Json(payload)
+			assert.NoError(t, err)
 			suite.expectRules(rule)
 
 			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{

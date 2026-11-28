@@ -21,8 +21,8 @@ func (t *AbstractPaymentReceiveRuleTool) savePaymentReceiveRuleProperties() map[
 	return map[string]models.ToolInputSchemeProperty{
 		"name": utils.StringProperty("Rule name (1-64 characters)."),
 		"prices": utils.ArrayProperty(
-			"At least one price, each amount at most once; a payer pays the cheapest price whose patterns "+
-				"match them, and only prices open to \".*\" are advertised in a 402.",
+			"At least one price, each amount at most once; a free match lets a payer in, otherwise they must "+
+				"sign exactly one price whose patterns match them. Only prices open to \".*\" are advertised in a 402.",
 			price,
 		),
 		"method": utils.StringProperty("Payment method; defaults to x402."),
