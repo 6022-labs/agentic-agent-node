@@ -345,7 +345,8 @@ export default function PaymentReceiveRuleForm({
             Prices per call{tokenInfo ? ` ($${tokenInfo.symbol})` : ""}
           </FormLabel>
           <p className="text-sm text-muted-foreground">
-            Cheapest matching price wins. 0 = free.
+            A matching free price lets the caller in; otherwise they pay exactly
+            one price they match. 0 = free.
           </p>
           {priceRows.fields.map((row, index) => (
             <div key={row.id} className="space-y-3 rounded-md border p-3">

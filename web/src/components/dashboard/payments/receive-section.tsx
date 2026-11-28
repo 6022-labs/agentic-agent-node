@@ -395,7 +395,7 @@ export default function PaymentReceivePolicySection() {
   )
 }
 
-// PricesCell lists a rule's cheapest prices, each with one badge for who pays it.
+// PricesCell lists a rule's prices cheapest first, each with one badge for who pays it.
 function PricesCell({
   rule,
   settleable,

@@ -262,7 +262,7 @@ func TestWhenCallingAgent(t *testing.T) {
 		quote := &x402.PaymentRequired{
 			X402Version: x402.Version,
 			Resource:    x402.ResourceInfo{Url: callAgentCardUrl},
-			Error:       "insufficient_amount",
+			Error:       "invalid_exact_evm_payload_authorization_value_mismatch",
 			Accepts: []x402.PaymentRequirements{{
 				Scheme:            x402.SchemeExact,
 				Network:           "eip155:80002",
@@ -303,7 +303,7 @@ func TestWhenCallingAgent(t *testing.T) {
 			assert.Equal(t, &responses.PaymentRequiredResponse{
 				X402Version: x402.Version,
 				Resource:    callAgentCardUrl,
-				Error:       "insufficient_amount",
+				Error:       "invalid_exact_evm_payload_authorization_value_mismatch",
 				Accepts: []responses.PaymentRequirementResponse{{
 					Scheme:            x402.SchemeExact,
 					Network:           "eip155:80002",

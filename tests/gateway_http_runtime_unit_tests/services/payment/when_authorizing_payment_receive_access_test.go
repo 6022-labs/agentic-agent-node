@@ -76,7 +76,8 @@ func TestWhenAuthorizingPaymentReceiveAccessOverHttp(t *testing.T) {
 				Return(&clients.PostInternalPaymentReceiveAccessResponse{
 					HTTPResponse: &http.Response{StatusCode: http.StatusOK},
 					Body: []byte(
-						`{"outcome":"payment_required","errorCode":"insufficient_amount","accepts":[]}`,
+						`{"outcome":"payment_required",` +
+							`"errorCode":"invalid_exact_evm_payload_authorization_value_mismatch","accepts":[]}`,
 					),
 				}, nil)
 		}
@@ -91,7 +92,7 @@ func TestWhenAuthorizingPaymentReceiveAccessOverHttp(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, models.PaymentReceiveAccessOutcomePaymentRequired, decision.Outcome)
-			assert.Equal(t, "insufficient_amount", decision.ErrorCode)
+			assert.Equal(t, "invalid_exact_evm_payload_authorization_value_mismatch", decision.ErrorCode)
 			assert.Nil(t, decision.Settlement)
 		})
 	})
