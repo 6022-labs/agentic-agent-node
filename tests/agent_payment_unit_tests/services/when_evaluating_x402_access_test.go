@@ -723,6 +723,30 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a payload accepting another network than the rule's", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should not be payable", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := publicRule(testPrice)
+			from := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			payload := signX402Payment(t, suite.callerKey, x402TestAuthorization(from.Hex(), rule.config), rule.config)
+			payload.Accepted.Network = "eip155:1"
+			header, err := x402.EncodeBase64Json(payload)
+			assert.NoError(t, err)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, "no_matching_payment_requirements", decision.ErrorCode)
+		})
+	})
+
 	t.Run("Given a signature that covers a public paid rule", func(t *testing.T) {
 		t.Parallel()
 

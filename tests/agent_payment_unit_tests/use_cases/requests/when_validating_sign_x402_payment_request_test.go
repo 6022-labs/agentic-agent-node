@@ -110,6 +110,20 @@ func TestWhenValidatingSignX402PaymentRequest(t *testing.T) {
 		})
 	})
 
+	t.Run("Given an amount with leading zeros", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should canonicalize the amount", func(t *testing.T) {
+			t.Parallel()
+
+			request := generateSignX402PaymentRequest()
+			request.Amount = " 010000 "
+
+			assert.NoError(t, request.ValidateAndSanitize())
+			assert.Equal(t, "10000", request.Amount)
+		})
+	})
+
 	t.Run("Given an amount that is not an integer", func(t *testing.T) {
 		t.Parallel()
 

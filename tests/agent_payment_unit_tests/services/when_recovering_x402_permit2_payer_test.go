@@ -62,8 +62,7 @@ func TestWhenRecoveringX402Permit2Payer(t *testing.T) {
 			config := x402Permit2TestConfig()
 			payload := &x402.PaymentPayload{
 				X402Version: x402.Version,
-				Scheme:      x402.SchemeExact,
-				Network:     config.Network,
+				Accepted:    &x402.PaymentRequirements{Scheme: x402.SchemeExact, Network: config.Network},
 				Payload:     x402.ExactEvmPayload{Signature: "0xdeadbeef"},
 			}
 

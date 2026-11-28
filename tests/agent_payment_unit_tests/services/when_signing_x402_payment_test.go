@@ -483,14 +483,23 @@ func TestWhenSigningX402Payment(t *testing.T) {
 				AssetTransferMethod: enums.AssetTransferMethodEip3009,
 				Eip712Name:          "USDC",
 				Eip712Version:       "2",
+				MaxTimeoutSeconds:   60,
+				Extra:               map[string]any{"name": "USDC", "version": "2"},
 			})
 
 			assert.NoError(t, err)
 			payload := suite.decodePaymentPayload(t, signed.PaymentSignature)
 
 			assert.Equal(t, x402.Version, payload.X402Version)
-			assert.Equal(t, x402.SchemeExact, payload.Scheme)
-			assert.Equal(t, signingNetwork, payload.Network)
+			assert.Equal(t, &x402.PaymentRequirements{
+				Scheme:            x402.SchemeExact,
+				Network:           signingNetwork,
+				Amount:            "10000",
+				Asset:             signingAsset,
+				PayTo:             signingPayTo,
+				MaxTimeoutSeconds: 60,
+				Extra:             map[string]any{"name": "USDC", "version": "2"},
+			}, payload.Accepted)
 			assert.Nil(t, payload.Payload.Permit2Authorization)
 
 			authorization := payload.Payload.Eip3009Authorization

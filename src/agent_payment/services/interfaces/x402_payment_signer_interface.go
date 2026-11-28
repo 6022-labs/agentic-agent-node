@@ -19,6 +19,8 @@ type X402PaymentQuote struct {
 	Eip712Version       string
 	// MaxTimeoutSeconds is the seller's longest signature life; 0 leaves the node's own validity.
 	MaxTimeoutSeconds int64
+	// Extra is the quote's extra as received, echoed back in the payload's accepted requirements.
+	Extra map[string]any
 }
 
 // AuditFields is a payment's audit trail: what, to whom, how much; never the signature.

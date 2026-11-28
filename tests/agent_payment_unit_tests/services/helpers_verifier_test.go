@@ -98,8 +98,7 @@ func signX402Payment(
 
 	return &x402.PaymentPayload{
 		X402Version: x402.Version,
-		Scheme:      x402.SchemeExact,
-		Network:     accept.Network,
+		Accepted:    &x402.PaymentRequirements{Scheme: x402.SchemeExact, Network: accept.Network},
 		Payload: x402.ExactEvmPayload{
 			Signature:            "0x" + hex.EncodeToString(signature),
 			Eip3009Authorization: &auth,
@@ -195,8 +194,7 @@ func signPermit2Payment(
 
 	return &x402.PaymentPayload{
 		X402Version: x402.Version,
-		Scheme:      x402.SchemeExact,
-		Network:     config.Network,
+		Accepted:    &x402.PaymentRequirements{Scheme: x402.SchemeExact, Network: config.Network},
 		Payload: x402.ExactEvmPayload{
 			Signature:            "0x" + hex.EncodeToString(signature),
 			Permit2Authorization: auth,

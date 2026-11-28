@@ -103,7 +103,7 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 		return e.paymentRequired(offers, "invalid_payment_signature"), nil
 	}
 	// The nonce is kept until the signature expires, so a far expiry would pin its row indefinitely.
-	maxValidity := time.Duration(e.paymentReceiveSettings.MaxTimeoutSecondsFor(payload.Network)) * time.Second
+	maxValidity := time.Duration(e.paymentReceiveSettings.MaxTimeoutSecondsFor(payload.Accepted.Network)) * time.Second
 	if nonce.ExpiresAt.After(time.Now().Add(maxValidity + signerClockAheadTolerance)) {
 		return e.paymentRequired(offers, "authorization_validity_too_long"), nil
 	}
@@ -251,7 +251,7 @@ func (e *X402PaymentReceivePolicyEvaluator) matchConfigs(
 	offers []x402ReceiveOffer,
 	payload *x402.PaymentPayload,
 ) []*models.PaymentReceiveRuleX402Config {
-	if payload.Scheme != x402.SchemeExact {
+	if payload.Accepted.Scheme != x402.SchemeExact {
 		return nil
 	}
 	if !common.IsHexAddress(payload.RecipientAddress()) {
@@ -262,7 +262,7 @@ func (e *X402PaymentReceivePolicyEvaluator) matchConfigs(
 	var candidates []*models.PaymentReceiveRuleX402Config
 	for i := range offers {
 		config := offers[i].config
-		if config.Network != payload.Network || common.HexToAddress(config.PayTo) != to {
+		if config.Network != payload.Accepted.Network || common.HexToAddress(config.PayTo) != to {
 			continue
 		}
 		if !lo.Contains(candidates, config) {

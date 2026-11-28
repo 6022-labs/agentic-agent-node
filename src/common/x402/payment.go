@@ -48,10 +48,11 @@ type ExactEvmPayload struct {
 
 // PaymentPayload is the decoded PAYMENT-SIGNATURE header.
 type PaymentPayload struct {
-	X402Version int             `json:"x402Version"`
-	Scheme      string          `json:"scheme"`
-	Network     string          `json:"network"`
-	Payload     ExactEvmPayload `json:"payload"`
+	X402Version int                  `json:"x402Version"`
+	Resource    *ResourceInfo        `json:"resource,omitempty"`
+	Accepted    *PaymentRequirements `json:"accepted"`
+	Payload     ExactEvmPayload      `json:"payload"`
+	Extensions  map[string]any       `json:"extensions,omitempty"`
 }
 
 // RecipientAddress is the payee, method-neutral: EIP-3009 `to` or Permit2 witness `to`.
