@@ -1982,15 +1982,54 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "validation_error",
+                        "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/fiber.Map"
+                            "$ref": "#/definitions/errors.ValidationError"
                         }
                     },
                     "500": {
-                        "description": "authorize_payment_receive_access_failed",
+                        "description": "access_evaluation_failed",
                         "schema": {
-                            "$ref": "#/definitions/fiber.Map"
+                            "$ref": "#/definitions/errors.InternalError"
+                        }
+                    }
+                }
+            }
+        },
+        "/internal/payment/receive/access/release": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Internal"
+                ],
+                "summary": "Internal release a payment receive nonce",
+                "parameters": [
+                    {
+                        "description": "Claimed nonce",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requests.ReleasePaymentReceiveNonceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ValidationError"
+                        }
+                    },
+                    "500": {
+                        "description": "release_payment_receive_nonce_failed",
+                        "schema": {
+                            "$ref": "#/definitions/errors.InternalError"
                         }
                     }
                 }
@@ -2171,10 +2210,6 @@ const docTemplate = `{
                 }
             }
         },
-        "fiber.Map": {
-            "type": "object",
-            "additionalProperties": {}
-        },
         "requests.AppendConversationMessagesRequest": {
             "type": "object",
             "properties": {
@@ -2330,6 +2365,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "requests.ReleasePaymentReceiveNonceRequest": {
+            "type": "object",
+            "properties": {
+                "nonce": {
+                    "type": "string"
+                },
+                "payer": {
                     "type": "string"
                 }
             }
@@ -2619,6 +2665,10 @@ const docTemplate = `{
                 },
                 "errorCode": {
                     "description": "ErrorCode lands in the x402 body's ` + "`" + `error` + "`" + ` field.",
+                    "type": "string"
+                },
+                "nonce": {
+                    "description": "Nonce is the claimed signature nonce, for the gateway to release when the request fails.",
                     "type": "string"
                 },
                 "outcome": {

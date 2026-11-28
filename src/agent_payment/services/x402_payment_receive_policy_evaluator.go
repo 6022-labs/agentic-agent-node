@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"strings"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
@@ -15,6 +17,9 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/samber/lo"
 )
+
+// signerClockAheadTolerance lets a signer whose clock runs ahead still sign for the full maxTimeoutSeconds.
+const signerClockAheadTolerance = 30 * time.Second
 
 // everyoneAddressPattern marks a price as public: only these are advertised in a 402.
 const everyoneAddressPattern = ".*"
@@ -93,6 +98,16 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 		return e.paymentRequired(offers, "invalid_payment_signature"), nil
 	}
 
+	nonce, err := e.signedNonce(payload)
+	if err != nil {
+		return e.paymentRequired(offers, "invalid_payment_signature"), nil
+	}
+	// The nonce is kept until the signature expires, so a far expiry would pin its row indefinitely.
+	maxValidity := time.Duration(e.paymentReceiveSettings.MaxTimeoutSecondsFor(payload.Network)) * time.Second
+	if nonce.ExpiresAt.After(time.Now().Add(maxValidity + signerClockAheadTolerance)) {
+		return e.paymentRequired(offers, "authorization_validity_too_long"), nil
+	}
+
 	entitled := e.cheapestEntitledOffer(offers, recovered, payer)
 	if entitled == nil {
 		return e.paymentRequired(offers, "no_matching_payment_requirements"), nil
@@ -102,6 +117,7 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 			Outcome: enums.PaymentReceiveAccessOutcomeFree,
 			Payer:   payer.Hex(),
 			Accepts: e.advertisedRequirements(offers),
+			Nonce:   nonce,
 		}, nil
 	}
 	if !e.coversPrice(payload, entitled) {
@@ -118,6 +134,31 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 			FacilitatorBaseUrl: baseUrl,
 			Network:            entitled.config.Network,
 		},
+		Nonce: nonce,
+	}, nil
+}
+
+// signedNonce reads the nonce in decimal, so its hex spellings can't pass as different nonces.
+func (e *X402PaymentReceivePolicyEvaluator) signedNonce(
+	payload *x402.PaymentPayload,
+) (*payment_interfaces.PaymentReceiveSignedNonce, error) {
+	raw := payload.Nonce()
+	value, ok := new(big.Int), false
+	if strings.HasPrefix(raw, "0x") || strings.HasPrefix(raw, "0X") {
+		value, ok = value.SetString(raw[2:], 16)
+	} else {
+		value, ok = value.SetString(raw, 10)
+	}
+	if !ok || value.Sign() < 0 {
+		return nil, errors.New("authorization nonce is not a number")
+	}
+	validBefore, ok := new(big.Int).SetString(payload.ValidBefore(), 10)
+	if !ok || !validBefore.IsInt64() {
+		return nil, errors.New("authorization expiry is not a unix time")
+	}
+	return &payment_interfaces.PaymentReceiveSignedNonce{
+		Value:     value.String(),
+		ExpiresAt: time.Unix(validBefore.Int64(), 0),
 	}, nil
 }
 
@@ -296,10 +337,6 @@ func (e *X402PaymentReceivePolicyEvaluator) coversPrice(payload *x402.PaymentPay
 }
 
 func (e *X402PaymentReceivePolicyEvaluator) toPaymentRequirements(offer x402ReceiveOffer) *x402.PaymentRequirements {
-	maxTimeoutSeconds := 0
-	if facilitator, ok := (*e.paymentReceiveSettings)[offer.config.Network]; ok {
-		maxTimeoutSeconds = facilitator.MaxTimeoutSeconds
-	}
 	// assetTransferMethod tells the client how to sign; eip3009 also needs the token's EIP-712 domain.
 	extra := map[string]any{"assetTransferMethod": offer.config.AssetTransferMethod.String()}
 	if offer.config.AssetTransferMethod != enums.AssetTransferMethodPermit2 {
@@ -311,9 +348,10 @@ func (e *X402PaymentReceivePolicyEvaluator) toPaymentRequirements(offer x402Rece
 		Network: offer.config.Network,
 		Amount:  offer.price.Price,
 		// Stored lowercased; clients get the checksummed form.
-		Asset:             common.HexToAddress(offer.config.Asset).Hex(),
-		PayTo:             offer.config.PayTo,
-		MaxTimeoutSeconds: maxTimeoutSeconds,
+		Asset: common.HexToAddress(offer.config.Asset).Hex(),
+		PayTo: offer.config.PayTo,
+		// Free prices advertise it too: the evaluator refuses a signature that outlives it.
+		MaxTimeoutSeconds: e.paymentReceiveSettings.MaxTimeoutSecondsFor(offer.config.Network),
 		Extra:             extra,
 	}
 }

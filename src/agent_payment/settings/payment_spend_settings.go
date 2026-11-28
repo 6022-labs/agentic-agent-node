@@ -11,7 +11,7 @@ const PaymentSpendSettingsKey = "payment.spend"
 type PaymentSpendSettings struct {
 	ValiditySeconds int64 `koanf:"validity_seconds"`
 	ValidAfterSkew  int64 `koanf:"valid_after_skew_seconds"`
-	// FreeValiditySeconds shortens a zero-amount proof: nothing settles it, so it replays until it expires.
+	// FreeValiditySeconds shortens a zero-amount proof: nothing settles it, so a lax peer may replay it until it expires.
 	FreeValiditySeconds int64 `koanf:"free_validity_seconds"`
 }
 

@@ -17,6 +17,8 @@ type AuthorizePaymentReceiveAccessResponse struct {
 	Accepts []x402.PaymentRequirements `json:"accepts"`
 	// Settlement is set only when the outcome is payable.
 	Settlement *PaymentReceiveSettlementResponse `json:"settlement,omitempty"`
+	// Nonce is the claimed signature nonce, for the gateway to release when the request fails.
+	Nonce string `json:"nonce,omitempty"`
 }
 
 // PaymentReceiveSettlementResponse pairs the matched requirements with the facilitator that can settle them.
@@ -34,6 +36,9 @@ func ToAuthorizePaymentReceiveAccessResponse(
 		Payer:     decision.Payer,
 		ErrorCode: decision.ErrorCode,
 		Accepts:   decision.Accepts,
+	}
+	if decision.Nonce != nil {
+		response.Nonce = decision.Nonce.Value
 	}
 	if decision.Settlement != nil {
 		response.Settlement = &PaymentReceiveSettlementResponse{

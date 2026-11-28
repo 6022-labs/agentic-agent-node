@@ -24,6 +24,7 @@ func AddAgentPaymentConfiguration(container *dig.Container) {
 		use_cases.NewSignX402Payment,
 		use_cases.NewSignTypedData,
 		use_cases.NewAuthorizePaymentReceiveAccess,
+		use_cases.NewReleasePaymentReceiveNonce,
 		use_cases.NewGetPaymentSpendPolicy,
 		use_cases.NewUpdatePaymentSpendPolicy,
 		use_cases.NewListPaymentSpendRules,

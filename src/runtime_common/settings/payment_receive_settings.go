@@ -97,6 +97,16 @@ func (s *PaymentReceiveSettings) BaseUrlFor(network string) (string, bool) {
 	return facilitator.BaseUrl, ok
 }
 
+// MaxTimeoutSecondsFor is the longest a signature on the network may live; no facilitator means the default.
+func (s *PaymentReceiveSettings) MaxTimeoutSecondsFor(network string) int {
+	if s != nil {
+		if facilitator, ok := (*s)[network]; ok {
+			return facilitator.MaxTimeoutSeconds
+		}
+	}
+	return defaultMaxTimeoutSeconds
+}
+
 // Networks lists the configured networks, sorted (map iteration is unordered).
 func (s *PaymentReceiveSettings) Networks() []string {
 	if s == nil {

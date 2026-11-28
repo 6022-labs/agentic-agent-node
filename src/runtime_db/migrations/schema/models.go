@@ -26,6 +26,7 @@ func Models() []any {
 		&agent_payment_models.PaymentReceiveRule{},
 		&agent_payment_models.PaymentReceiveRuleX402Config{},
 		&agent_payment_models.PaymentReceiveRulePrice{},
+		&agent_payment_models.PaymentReceiveNonce{},
 
 		&paymentSpendPolicyWithCrossDomainFK{},
 		&agent_payment_models.PaymentSpendRule{},

@@ -39,7 +39,7 @@ func x402TestAuthorization(from string, accept *models.PaymentReceiveRuleX402Con
 		To:          accept.PayTo,
 		Value:       testPrice,
 		ValidAfter:  fmt.Sprintf("%d", now-60),
-		ValidBefore: fmt.Sprintf("%d", now+300),
+		ValidBefore: fmt.Sprintf("%d", now+60),
 		Nonce:       "0x" + hex.EncodeToString(crypto.Keccak256([]byte("test-nonce"))),
 	}
 }
@@ -126,7 +126,7 @@ func x402Permit2TestAuthorization(from string, config *models.PaymentReceiveRule
 		From:      from,
 		Spender:   x402.Permit2Spender,
 		Nonce:     permit2TestNonce,
-		Deadline:  fmt.Sprintf("%d", now+300),
+		Deadline:  fmt.Sprintf("%d", now+60),
 		Witness:   x402.Permit2Witness{To: config.PayTo, ValidAfter: fmt.Sprintf("%d", now-60)},
 	}
 }

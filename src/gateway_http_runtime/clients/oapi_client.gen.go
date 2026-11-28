@@ -90,9 +90,6 @@ type ErrorsValidationError struct {
 	Message *string `json:"message,omitempty"`
 }
 
-// FiberMap defines model for fiber.Map.
-type FiberMap map[string]interface{}
-
 // RequestsAppendConversationMessagesRequest defines model for requests.AppendConversationMessagesRequest.
 type RequestsAppendConversationMessagesRequest struct {
 	Messages *[]RequestsConversationMessageInput `json:"messages,omitempty"`
@@ -162,6 +159,12 @@ type RequestsInputMessage struct {
 	Content *string `json:"content,omitempty"`
 	Role    *string `json:"role,omitempty"`
 	Type    *string `json:"type,omitempty"`
+}
+
+// RequestsReleasePaymentReceiveNonceRequest defines model for requests.ReleasePaymentReceiveNonceRequest.
+type RequestsReleasePaymentReceiveNonceRequest struct {
+	Nonce *string `json:"nonce,omitempty"`
+	Payer *string `json:"payer,omitempty"`
 }
 
 // RequestsSavePaymentReceiveRulePriceRequest defines model for requests.SavePaymentReceiveRulePriceRequest.
@@ -292,8 +295,11 @@ type ResponsesAuthorizePaymentReceiveAccessResponse struct {
 	Accepts *[]X402PaymentRequirements `json:"accepts,omitempty"`
 
 	// ErrorCode ErrorCode lands in the x402 body's `error` field.
-	ErrorCode *string                           `json:"errorCode,omitempty"`
-	Outcome   *EnumsPaymentReceiveAccessOutcome `json:"outcome,omitempty"`
+	ErrorCode *string `json:"errorCode,omitempty"`
+
+	// Nonce Nonce is the claimed signature nonce, for the gateway to release when the request fails.
+	Nonce   *string                           `json:"nonce,omitempty"`
+	Outcome *EnumsPaymentReceiveAccessOutcome `json:"outcome,omitempty"`
 
 	// Payer Payer is empty when the outcome refuses.
 	Payer *string `json:"payer,omitempty"`
@@ -768,6 +774,14 @@ type PostInternalPaymentReceiveAccessJSONBody struct {
 // PostInternalPaymentReceiveAccessJSONBody0 defines parameters for PostInternalPaymentReceiveAccess.
 type PostInternalPaymentReceiveAccessJSONBody0 = map[string]interface{}
 
+// PostInternalPaymentReceiveAccessReleaseJSONBody defines parameters for PostInternalPaymentReceiveAccessRelease.
+type PostInternalPaymentReceiveAccessReleaseJSONBody struct {
+	union json.RawMessage
+}
+
+// PostInternalPaymentReceiveAccessReleaseJSONBody0 defines parameters for PostInternalPaymentReceiveAccessRelease.
+type PostInternalPaymentReceiveAccessReleaseJSONBody0 = map[string]interface{}
+
 // PostInternalResponsesJSONBody defines parameters for PostInternalResponses.
 type PostInternalResponsesJSONBody struct {
 	union json.RawMessage
@@ -835,6 +849,9 @@ type PostInternalIdentityCardSignatureJSONRequestBody PostInternalIdentityCardSi
 
 // PostInternalPaymentReceiveAccessJSONRequestBody defines body for PostInternalPaymentReceiveAccess for application/json ContentType.
 type PostInternalPaymentReceiveAccessJSONRequestBody PostInternalPaymentReceiveAccessJSONBody
+
+// PostInternalPaymentReceiveAccessReleaseJSONRequestBody defines body for PostInternalPaymentReceiveAccessRelease for application/json ContentType.
+type PostInternalPaymentReceiveAccessReleaseJSONRequestBody PostInternalPaymentReceiveAccessReleaseJSONBody
 
 // PostInternalResponsesJSONRequestBody defines body for PostInternalResponses for application/json ContentType.
 type PostInternalResponsesJSONRequestBody PostInternalResponsesJSONBody
@@ -1090,6 +1107,11 @@ type ClientInterface interface {
 	PostInternalPaymentReceiveAccessWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PostInternalPaymentReceiveAccess(ctx context.Context, body PostInternalPaymentReceiveAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostInternalPaymentReceiveAccessReleaseWithBody request with any body
+	PostInternalPaymentReceiveAccessReleaseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostInternalPaymentReceiveAccessRelease(ctx context.Context, body PostInternalPaymentReceiveAccessReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostInternalResponsesWithBody request with any body
 	PostInternalResponsesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1879,6 +1901,30 @@ func (c *Client) PostInternalPaymentReceiveAccessWithBody(ctx context.Context, c
 
 func (c *Client) PostInternalPaymentReceiveAccess(ctx context.Context, body PostInternalPaymentReceiveAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostInternalPaymentReceiveAccessRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostInternalPaymentReceiveAccessReleaseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostInternalPaymentReceiveAccessReleaseRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostInternalPaymentReceiveAccessRelease(ctx context.Context, body PostInternalPaymentReceiveAccessReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostInternalPaymentReceiveAccessReleaseRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3562,6 +3608,46 @@ func NewPostInternalPaymentReceiveAccessRequestWithBody(server string, contentTy
 	return req, nil
 }
 
+// NewPostInternalPaymentReceiveAccessReleaseRequest calls the generic PostInternalPaymentReceiveAccessRelease builder with application/json body
+func NewPostInternalPaymentReceiveAccessReleaseRequest(server string, body PostInternalPaymentReceiveAccessReleaseJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostInternalPaymentReceiveAccessReleaseRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostInternalPaymentReceiveAccessReleaseRequestWithBody generates requests for PostInternalPaymentReceiveAccessRelease with any type of body
+func NewPostInternalPaymentReceiveAccessReleaseRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/payment/receive/access/release")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostInternalResponsesRequest calls the generic PostInternalResponses builder with application/json body
 func NewPostInternalResponsesRequest(server string, body PostInternalResponsesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -3823,6 +3909,11 @@ type ClientWithResponsesInterface interface {
 	PostInternalPaymentReceiveAccessWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalPaymentReceiveAccessResponse, error)
 
 	PostInternalPaymentReceiveAccessWithResponse(ctx context.Context, body PostInternalPaymentReceiveAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalPaymentReceiveAccessResponse, error)
+
+	// PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse request with any body
+	PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalPaymentReceiveAccessReleaseResponse, error)
+
+	PostInternalPaymentReceiveAccessReleaseWithResponse(ctx context.Context, body PostInternalPaymentReceiveAccessReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalPaymentReceiveAccessReleaseResponse, error)
 
 	// PostInternalResponsesWithBodyWithResponse request with any body
 	PostInternalResponsesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalResponsesResponse, error)
@@ -4957,8 +5048,8 @@ type PostInternalPaymentReceiveAccessResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *ResponsesAuthorizePaymentReceiveAccessResponse
-	JSON400      *FiberMap
-	JSON500      *FiberMap
+	JSON400      *ErrorsValidationError
+	JSON500      *ErrorsInternalError
 }
 
 // Status returns HTTPResponse.Status
@@ -4971,6 +5062,29 @@ func (r PostInternalPaymentReceiveAccessResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r PostInternalPaymentReceiveAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostInternalPaymentReceiveAccessReleaseResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON400      *ErrorsValidationError
+	JSON500      *ErrorsInternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r PostInternalPaymentReceiveAccessReleaseResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostInternalPaymentReceiveAccessReleaseResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -5576,6 +5690,23 @@ func (c *ClientWithResponses) PostInternalPaymentReceiveAccessWithResponse(ctx c
 		return nil, err
 	}
 	return ParsePostInternalPaymentReceiveAccessResponse(rsp)
+}
+
+// PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse request with arbitrary body returning *PostInternalPaymentReceiveAccessReleaseResponse
+func (c *ClientWithResponses) PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalPaymentReceiveAccessReleaseResponse, error) {
+	rsp, err := c.PostInternalPaymentReceiveAccessReleaseWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostInternalPaymentReceiveAccessReleaseResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostInternalPaymentReceiveAccessReleaseWithResponse(ctx context.Context, body PostInternalPaymentReceiveAccessReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalPaymentReceiveAccessReleaseResponse, error) {
+	rsp, err := c.PostInternalPaymentReceiveAccessRelease(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostInternalPaymentReceiveAccessReleaseResponse(rsp)
 }
 
 // PostInternalResponsesWithBodyWithResponse request with arbitrary body returning *PostInternalResponsesResponse
@@ -7590,14 +7721,47 @@ func ParsePostInternalPaymentReceiveAccessResponse(rsp *http.Response) (*PostInt
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest FiberMap
+		var dest ErrorsValidationError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest FiberMap
+		var dest ErrorsInternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostInternalPaymentReceiveAccessReleaseResponse parses an HTTP response from a PostInternalPaymentReceiveAccessReleaseWithResponse call
+func ParsePostInternalPaymentReceiveAccessReleaseResponse(rsp *http.Response) (*PostInternalPaymentReceiveAccessReleaseResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostInternalPaymentReceiveAccessReleaseResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorsValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorsInternalError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

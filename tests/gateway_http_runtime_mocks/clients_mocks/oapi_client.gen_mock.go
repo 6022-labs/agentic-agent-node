@@ -1102,6 +1102,46 @@ func (mr *MockClientInterfaceMockRecorder) PostInternalPaymentReceiveAccess(ctx,
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalPaymentReceiveAccess", reflect.TypeOf((*MockClientInterface)(nil).PostInternalPaymentReceiveAccess), varargs...)
 }
 
+// PostInternalPaymentReceiveAccessRelease mocks base method.
+func (m *MockClientInterface) PostInternalPaymentReceiveAccessRelease(ctx context.Context, body clients.PostInternalPaymentReceiveAccessReleaseJSONRequestBody, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PostInternalPaymentReceiveAccessRelease", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PostInternalPaymentReceiveAccessRelease indicates an expected call of PostInternalPaymentReceiveAccessRelease.
+func (mr *MockClientInterfaceMockRecorder) PostInternalPaymentReceiveAccessRelease(ctx, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalPaymentReceiveAccessRelease", reflect.TypeOf((*MockClientInterface)(nil).PostInternalPaymentReceiveAccessRelease), varargs...)
+}
+
+// PostInternalPaymentReceiveAccessReleaseWithBody mocks base method.
+func (m *MockClientInterface) PostInternalPaymentReceiveAccessReleaseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, contentType, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PostInternalPaymentReceiveAccessReleaseWithBody", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PostInternalPaymentReceiveAccessReleaseWithBody indicates an expected call of PostInternalPaymentReceiveAccessReleaseWithBody.
+func (mr *MockClientInterfaceMockRecorder) PostInternalPaymentReceiveAccessReleaseWithBody(ctx, contentType, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, contentType, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalPaymentReceiveAccessReleaseWithBody", reflect.TypeOf((*MockClientInterface)(nil).PostInternalPaymentReceiveAccessReleaseWithBody), varargs...)
+}
+
 // PostInternalPaymentReceiveAccessWithBody mocks base method.
 func (m *MockClientInterface) PostInternalPaymentReceiveAccessWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
 	m.ctrl.T.Helper()
@@ -2464,6 +2504,46 @@ func (mr *MockClientWithResponsesInterfaceMockRecorder) PostInternalIdentityEnsP
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]any{ctx}, reqEditors...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalIdentityEnsPublishWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).PostInternalIdentityEnsPublishWithResponse), varargs...)
+}
+
+// PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse mocks base method.
+func (m *MockClientWithResponsesInterface) PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...clients.RequestEditorFn) (*clients.PostInternalPaymentReceiveAccessReleaseResponse, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, contentType, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse", varargs...)
+	ret0, _ := ret[0].(*clients.PostInternalPaymentReceiveAccessReleaseResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse indicates an expected call of PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse.
+func (mr *MockClientWithResponsesInterfaceMockRecorder) PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse(ctx, contentType, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, contentType, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse), varargs...)
+}
+
+// PostInternalPaymentReceiveAccessReleaseWithResponse mocks base method.
+func (m *MockClientWithResponsesInterface) PostInternalPaymentReceiveAccessReleaseWithResponse(ctx context.Context, body clients.PostInternalPaymentReceiveAccessReleaseJSONRequestBody, reqEditors ...clients.RequestEditorFn) (*clients.PostInternalPaymentReceiveAccessReleaseResponse, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PostInternalPaymentReceiveAccessReleaseWithResponse", varargs...)
+	ret0, _ := ret[0].(*clients.PostInternalPaymentReceiveAccessReleaseResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PostInternalPaymentReceiveAccessReleaseWithResponse indicates an expected call of PostInternalPaymentReceiveAccessReleaseWithResponse.
+func (mr *MockClientWithResponsesInterfaceMockRecorder) PostInternalPaymentReceiveAccessReleaseWithResponse(ctx, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalPaymentReceiveAccessReleaseWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).PostInternalPaymentReceiveAccessReleaseWithResponse), varargs...)
 }
 
 // PostInternalPaymentReceiveAccessWithBodyWithResponse mocks base method.

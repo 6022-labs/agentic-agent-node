@@ -50,6 +50,8 @@ type ExternalPaymentReceiveAccessDecision struct {
 	ErrorCode  string                            `json:"errorCode,omitempty"`
 	Accepts    []x402.PaymentRequirements        `json:"accepts"`
 	Settlement *ExternalPaymentReceiveSettlement `json:"settlement,omitempty"`
+	// Nonce is set when a signature granted access; release it if the request fails.
+	Nonce string `json:"nonce,omitempty"`
 }
 
 // ExternalPaymentReceiveSettlement is what verifying and settling a payable request needs.

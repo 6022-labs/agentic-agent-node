@@ -1,6 +1,7 @@
 package middlewares
 
 import (
+	"context"
 	"strings"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
@@ -68,9 +69,17 @@ func (m *ResponseAccessGateMiddleware) Handle(ctx fiber.Ctx) error {
 	switch decision.Outcome {
 	case models.PaymentReceiveAccessOutcomeFree:
 		ctx.SetContext(helpers.ContextWithCallerId(ctx.Context(), decision.Payer))
-		return ctx.Next()
+		err := ctx.Next()
+		if err != nil || ctx.Response().StatusCode() >= fiber.StatusBadRequest {
+			m.releaseNonce(ctx, decision)
+		}
+		return err
 	case models.PaymentReceiveAccessOutcomePayable:
-		return m.settle(ctx, decision)
+		served, err := m.settle(ctx, decision)
+		if !served {
+			m.releaseNonce(ctx, decision)
+		}
+		return err
 	default:
 		return m.paymentRequired(ctx, decision)
 	}
@@ -93,13 +102,14 @@ func (m *ResponseAccessGateMiddleware) jwtAddress(ctx fiber.Ctx) string {
 	return address.Hex()
 }
 
+// settle reports whether the caller got the answer, which is exactly when the payment settled.
 func (m *ResponseAccessGateMiddleware) settle(
 	ctx fiber.Ctx,
 	decision *models.ExternalPaymentReceiveAccessDecision,
-) error {
+) (bool, error) {
 	settlement := decision.Settlement
 	if settlement == nil {
-		return m.errorWriter.Write(
+		return false, m.errorWriter.Write(
 			ctx,
 			apperrors.NewUnavailableError("access_decision_unavailable", "payable decision carried no settlement", nil),
 		)
@@ -108,7 +118,7 @@ func (m *ResponseAccessGateMiddleware) settle(
 	if err != nil {
 		m.logger.Error("payment signature the runtime accepted failed to decode", zap.Error(err))
 		decision.ErrorCode = "malformed_payment_signature"
-		return m.paymentRequired(ctx, decision)
+		return false, m.paymentRequired(ctx, decision)
 	}
 
 	// The payer takes the identity role the JWT fills on other routes.
@@ -121,21 +131,21 @@ func (m *ResponseAccessGateMiddleware) settle(
 		&settlement.Requirements,
 	)
 	if err != nil {
-		return m.errorWriter.Write(
+		return false, m.errorWriter.Write(
 			ctx,
 			apperrors.NewUnavailableError("facilitator_unavailable", "the payment facilitator is unavailable", err),
 		)
 	}
 	if !verifyResponse.IsValid {
 		decision.ErrorCode = verifyResponse.InvalidReason
-		return m.paymentRequired(ctx, decision)
+		return false, m.paymentRequired(ctx, decision)
 	}
 
 	if err := ctx.Next(); err != nil {
-		return err
+		return false, err
 	}
 	if ctx.Response().StatusCode() >= fiber.StatusBadRequest {
-		return nil
+		return false, nil
 	}
 
 	settleResponse, err := m.x402FacilitatorClient.Settle(
@@ -154,17 +164,32 @@ func (m *ResponseAccessGateMiddleware) settle(
 		// The caller wasn't charged, so they must not receive the response.
 		ctx.Response().ResetBody()
 		decision.ErrorCode = "settlement_failed"
-		return m.paymentRequired(ctx, decision)
+		return false, m.paymentRequired(ctx, decision)
 	}
 	m.paymentMetrics.RecordSettled(ctx.Context(), settlement.Network)
 
 	encoded, err := x402.EncodeBase64Json(settleResponse)
 	if err != nil {
 		m.logger.Error("failed to encode settle response", zap.Error(err))
-		return nil
+		return true, nil
 	}
 	ctx.Set(PaymentResponseHeader, encoded)
-	return nil
+	return true, nil
+}
+
+// releaseNonce lets the caller retry an unserved request with the same signature; a failure only logs.
+func (m *ResponseAccessGateMiddleware) releaseNonce(
+	ctx fiber.Ctx,
+	decision *models.ExternalPaymentReceiveAccessDecision,
+) {
+	if len(decision.Nonce) == 0 {
+		return
+	}
+	// The caller may have hung up; the claim must still be undone.
+	releaseCtx := context.WithoutCancel(ctx.Context())
+	if err := m.paymentReceiveAccessClient.Release(releaseCtx, decision.Payer, decision.Nonce); err != nil {
+		m.logger.Error("failed to release payment nonce", zap.Error(err))
+	}
 }
 
 // paymentRequired wraps the runtime's advertised requirements in the spec 402.
