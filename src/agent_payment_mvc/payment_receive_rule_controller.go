@@ -67,6 +67,7 @@ func (c *PaymentReceiveRuleController) List(ctx fiber.Ctx) error {
 // @Failure 400 {object} errors.ValidationError
 // @Failure 409 {object} errors.ConflictError "agent_not_minted or asset_already_has_rule"
 // @Failure 500 {object} errors.InternalError "policy_failed, rule_lookup_failed or create_failed"
+// @Failure 502 {object} errors.UnavailableError "chain_rpc_unavailable"
 // @Router /internal/config/payment-receive-policy/rules [post]
 func (c *PaymentReceiveRuleController) Create(ctx fiber.Ctx) error {
 	body := new(requests.SavePaymentReceiveRuleRequest)
@@ -92,6 +93,7 @@ func (c *PaymentReceiveRuleController) Create(ctx fiber.Ctx) error {
 // @Failure 404 {object} errors.NotFoundError "rule_not_found"
 // @Failure 409 {object} errors.ConflictError "agent_not_minted or asset_already_has_rule"
 // @Failure 500 {object} errors.InternalError "policy_failed, rule_lookup_failed or update_failed"
+// @Failure 502 {object} errors.UnavailableError "chain_rpc_unavailable"
 // @Router /internal/config/payment-receive-policy/rules/{id} [put]
 func (c *PaymentReceiveRuleController) Update(ctx fiber.Ctx) error {
 	request := new(requests.UpdatePaymentReceiveRuleRequest)

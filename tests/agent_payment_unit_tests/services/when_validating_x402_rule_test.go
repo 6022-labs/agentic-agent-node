@@ -192,6 +192,34 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the chain RPC fails while the token is probed", func(t *testing.T) {
+		t.Parallel()
+
+		rpcErr := apperrors.NewUnavailableError(
+			"chain_rpc_unavailable",
+			"the chain RPC failed while probing the token",
+			assert.AnError,
+		)
+		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
+			suite.mockErc20Validator.EXPECT().
+				ValidateErc20(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(enums.AssetTransferMethod(""), "", "", rpcErr).
+				Times(1)
+		}
+
+		t.Run("Should return the unavailable error, not a validation error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenValidatingX402RuleBeforeEach(t)
+			initSuite(suite)
+
+			request := generateSaveRequest(validConfig, "10000")
+			err := suite.sut.Validate(context.Background(), request)
+
+			assert.Equal(t, rpcErr, err)
+		})
+	})
+
 	t.Run("Given a paid rule and the node chain has no facilitator", func(t *testing.T) {
 		t.Parallel()
 

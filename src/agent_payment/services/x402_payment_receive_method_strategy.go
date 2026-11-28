@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	stderrors "errors"
 	"strconv"
 	"strings"
 
@@ -86,6 +87,10 @@ func (s *X402PaymentReceiveMethodStrategy) Validate(
 
 	// Detect the transfer method + domain on-chain; a wrong domain silently fails settlement.
 	method, eip712Name, eip712Version, err := s.erc20Validator.ValidateErc20(ctx, chainId, config.Asset)
+	var unavailableErr *errors.UnavailableError
+	if stderrors.As(err, &unavailableErr) {
+		return err
+	}
 	if err != nil {
 		return errors.NewValidationError("config.asset", err.Error())
 	}

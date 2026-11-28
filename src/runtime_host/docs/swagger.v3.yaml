@@ -1688,6 +1688,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/errors.InternalError'
           description: policy_failed, rule_lookup_failed or create_failed
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: chain_rpc_unavailable
       summary: Internal create payment rule
       tags:
       - Internal
@@ -1774,6 +1780,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/errors.InternalError'
           description: policy_failed, rule_lookup_failed or update_failed
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: chain_rpc_unavailable
       summary: Internal update payment rule
       tags:
       - Internal

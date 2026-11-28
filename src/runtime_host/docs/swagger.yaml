@@ -1511,6 +1511,10 @@ paths:
           description: policy_failed, rule_lookup_failed or create_failed
           schema:
             $ref: '#/definitions/errors.InternalError'
+        "502":
+          description: chain_rpc_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
       summary: Internal create payment rule
       tags:
       - Internal
@@ -1578,6 +1582,10 @@ paths:
           description: policy_failed, rule_lookup_failed or update_failed
           schema:
             $ref: '#/definitions/errors.InternalError'
+        "502":
+          description: chain_rpc_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
       summary: Internal update payment rule
       tags:
       - Internal

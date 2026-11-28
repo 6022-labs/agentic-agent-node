@@ -1054,6 +1054,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/errors.InternalError"
                         }
+                    },
+                    "502": {
+                        "description": "chain_rpc_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
                     }
                 }
             }
@@ -1117,6 +1123,12 @@ const docTemplate = `{
                         "description": "policy_failed, rule_lookup_failed or update_failed",
                         "schema": {
                             "$ref": "#/definitions/errors.InternalError"
+                        }
+                    },
+                    "502": {
+                        "description": "chain_rpc_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
                         }
                     }
                 }

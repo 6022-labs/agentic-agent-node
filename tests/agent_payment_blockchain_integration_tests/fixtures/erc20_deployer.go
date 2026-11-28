@@ -18,7 +18,7 @@ var artifactFiles embed.FS
 // Erc20WithoutDomain has no EIP-712 domain, so the validator falls back to permit2.
 const Erc20WithoutDomain = "TestERC20"
 
-// Erc20WithDomain exposes an ERC-5267 eip712Domain, which the validator reads as EIP-3009.
+// Erc20WithDomain is an EIP-2612 token exposing an ERC-5267 eip712Domain but not EIP-3009.
 const Erc20WithDomain = "TestERC20Permit"
 
 // DeployErc20 deploys one of the token doubles.

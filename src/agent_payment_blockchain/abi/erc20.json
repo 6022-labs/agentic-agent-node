@@ -72,6 +72,18 @@
   },
   {
     "constant": true,
+    "inputs": [
+      { "name": "authorizer", "type": "address" },
+      { "name": "nonce", "type": "bytes32" }
+    ],
+    "name": "authorizationState",
+    "outputs": [{ "name": "", "type": "bool" }],
+    "payable": false,
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "constant": true,
     "inputs": [{ "name": "owner", "type": "address" }],
     "name": "balanceOf",
     "outputs": [{ "name": "", "type": "uint256" }],
