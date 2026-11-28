@@ -3,6 +3,7 @@ import { Contract, MaxUint256, type Signer } from "ethers"
 import type { PaymentReceiveRule } from "@/models/payment-receive-policy"
 
 import { randomBytes32Hex } from "./nonce"
+import { encodePaymentPayload } from "./payload"
 
 // Uniswap's canonical Permit2, deployed at the same address on every EVM chain
 // via CREATE2. Permit2's EIP-712 domain has NO version field.
@@ -68,7 +69,8 @@ export async function buildPermit2PaymentHeader(
   value: string,
   chainId: number,
   validAfter: number,
-  validBefore: number
+  validBefore: number,
+  maxTimeoutSeconds: number
 ): Promise<string> {
   if (value !== "0") {
     await ensurePermit2Approval(signer, payerAddress, rule.asset, BigInt(value))
@@ -93,11 +95,8 @@ export async function buildPermit2PaymentHeader(
     permit2Authorization
   )
 
-  const payload = {
-    x402Version: 2,
-    scheme: "exact",
-    network: rule.network,
-    payload: { signature, permit2Authorization },
-  }
-  return btoa(JSON.stringify(payload))
+  return encodePaymentPayload(rule, value, maxTimeoutSeconds, {
+    signature,
+    permit2Authorization,
+  })
 }

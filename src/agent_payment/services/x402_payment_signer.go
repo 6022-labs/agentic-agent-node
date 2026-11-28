@@ -145,8 +145,7 @@ func (s *X402PaymentSigner) signAuthorized(
 
 	header, err := x402.EncodeBase64Json(&x402.PaymentPayload{
 		X402Version: x402.Version,
-		Scheme:      x402.SchemeExact,
-		Network:     quote.Network,
+		Accepted:    s.accepted(quote),
 		Payload:     payload,
 	})
 	if err != nil {
@@ -251,6 +250,19 @@ func (s *X402PaymentSigner) signPermit2(
 		Signature:            hexutil.Encode(signature),
 		Permit2Authorization: authorization,
 	}, nil
+}
+
+// accepted echoes the quote as the requirements the payer chose; v2 sellers match the payload by it.
+func (s *X402PaymentSigner) accepted(quote *interfaces.X402PaymentQuote) *x402.PaymentRequirements {
+	return &x402.PaymentRequirements{
+		Scheme:            x402.SchemeExact,
+		Network:           quote.Network,
+		Amount:            quote.Amount,
+		Asset:             quote.Asset,
+		PayTo:             quote.PayTo,
+		MaxTimeoutSeconds: int(quote.MaxTimeoutSeconds),
+		Extra:             quote.Extra,
+	}
 }
 
 func (s *X402PaymentSigner) randomNonce() ([]byte, error) {

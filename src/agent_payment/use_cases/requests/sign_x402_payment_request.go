@@ -61,10 +61,12 @@ func (r *SignX402PaymentRequest) ValidateAndSanitize() error {
 	if !helpers.IsEthAddress(r.PayTo) {
 		return errors.NewValidationError("payTo", "must be a 0x-prefixed address")
 	}
-	r.Amount = strings.TrimSpace(r.Amount)
-	if _, err := uint256.FromDecimal(r.Amount); err != nil {
+	amount, err := uint256.FromDecimal(r.Amount)
+	if err != nil {
 		return errors.NewValidationError("amount", "must be a non-negative integer in the asset's atomic units")
 	}
+	// Canonical, since the payload echoes it in accepted and sellers compare it as a string.
+	r.Amount = amount.Dec()
 	if r.MaxTimeoutSeconds < 0 {
 		return errors.NewValidationError("maxTimeoutSeconds", "must be a positive number of seconds")
 	}

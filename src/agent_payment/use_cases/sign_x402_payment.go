@@ -35,6 +35,7 @@ func (u *SignX402Payment) Execute(
 		Eip712Name:          request.Eip712Name,
 		Eip712Version:       request.Eip712Version,
 		MaxTimeoutSeconds:   request.MaxTimeoutSeconds,
+		Extra:               request.Extra,
 	})
 	if err != nil {
 		return nil, u.mapSignError(err)

@@ -3,6 +3,7 @@ import { type Signer } from "ethers"
 import type { PaymentReceiveRule } from "@/models/payment-receive-policy"
 
 import { randomBytes32Hex } from "./nonce"
+import { encodePaymentPayload } from "./payload"
 
 const TRANSFER_WITH_AUTHORIZATION_TYPES = {
   TransferWithAuthorization: [
@@ -23,7 +24,8 @@ export async function buildEip3009PaymentHeader(
   value: string,
   chainId: number,
   validAfter: number,
-  validBefore: number
+  validBefore: number,
+  maxTimeoutSeconds: number
 ): Promise<string> {
   const authorization = {
     from: payerAddress,
@@ -45,11 +47,8 @@ export async function buildEip3009PaymentHeader(
     authorization
   )
 
-  const payload = {
-    x402Version: 2,
-    scheme: "exact",
-    network: rule.network,
-    payload: { signature, authorization },
-  }
-  return btoa(JSON.stringify(payload))
+  return encodePaymentPayload(rule, value, maxTimeoutSeconds, {
+    signature,
+    authorization,
+  })
 }

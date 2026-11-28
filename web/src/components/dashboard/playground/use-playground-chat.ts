@@ -12,7 +12,7 @@ import {
   listConversations,
 } from "@/queries/api/conversations.queries"
 import { extractErrorMessage } from "@/lib/api-errors"
-import { getX402PaymentHeader } from "@/lib/x402"
+import { getX402PaymentHeader, maxTimeoutSecondsFrom } from "@/lib/x402"
 import { findFreeRule } from "@/models/payment-receive-policy"
 import { newId } from "@/lib/utils"
 import { useWallet } from "@/contexts/wallet-provider-context"
@@ -116,7 +116,9 @@ export function usePlaygroundChat() {
         const paymentHeader = await getX402PaymentHeader(
           wallet,
           address,
-          freeRule
+          freeRule,
+          "0",
+          maxTimeoutSecondsFrom(error.response.data, freeRule.network)
         )
         response = await createResponse(body, paymentHeader)
       }

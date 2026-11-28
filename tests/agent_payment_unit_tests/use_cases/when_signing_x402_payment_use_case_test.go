@@ -248,6 +248,7 @@ func TestWhenSigningX402PaymentUseCase(t *testing.T) {
 					AssetTransferMethod: enums.AssetTransferMethodEip3009,
 					Eip712Name:          "USDC",
 					Eip712Version:       "2",
+					Extra:               request.Extra,
 				}).
 				Return(&payment_interfaces.X402SignedPayment{PaymentSignature: "eyJ4NDAy"}, nil).
 				Times(1)

@@ -29,8 +29,7 @@ func TestWhenEncodingPaymentPayload(t *testing.T) {
 
 			json := encodedPayloadJSON(t, &x402.PaymentPayload{
 				X402Version: x402.Version,
-				Scheme:      x402.SchemeExact,
-				Network:     "eip155:80002",
+				Accepted:    &x402.PaymentRequirements{Scheme: x402.SchemeExact, Network: "eip155:80002"},
 				Payload: x402.ExactEvmPayload{
 					Signature:            "0xsignature",
 					Eip3009Authorization: &x402.Eip3009Authorization{Value: "10000"},
@@ -50,8 +49,7 @@ func TestWhenEncodingPaymentPayload(t *testing.T) {
 
 			json := encodedPayloadJSON(t, &x402.PaymentPayload{
 				X402Version: x402.Version,
-				Scheme:      x402.SchemeExact,
-				Network:     "eip155:80002",
+				Accepted:    &x402.PaymentRequirements{Scheme: x402.SchemeExact, Network: "eip155:80002"},
 				Payload: x402.ExactEvmPayload{
 					Signature:            "0xsignature",
 					Permit2Authorization: &x402.Permit2Authorization{Nonce: "1"},

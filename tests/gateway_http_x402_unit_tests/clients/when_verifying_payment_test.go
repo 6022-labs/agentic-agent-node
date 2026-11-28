@@ -38,8 +38,6 @@ func WhenVerifyingPaymentAfterEach(suite *WhenVerifyingPaymentTestingSuite) {
 func facilitatorTestPayload() (*x402.PaymentPayload, *x402.PaymentRequirements) {
 	payload := &x402.PaymentPayload{
 		X402Version: x402.Version,
-		Scheme:      x402.SchemeExact,
-		Network:     "eip155:80002",
 		Payload: x402.ExactEvmPayload{
 			Signature: "0xsignature",
 			Eip3009Authorization: &x402.Eip3009Authorization{
@@ -60,6 +58,7 @@ func facilitatorTestPayload() (*x402.PaymentPayload, *x402.PaymentRequirements) 
 		PayTo:             "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
 		MaxTimeoutSeconds: 60,
 	}
+	payload.Accepted = requirements
 	return payload, requirements
 }
 
