@@ -2,6 +2,7 @@ package interfaces
 
 import (
 	"context"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
@@ -21,6 +22,14 @@ type PaymentReceiveAccessDecision struct {
 	ErrorCode  string
 	Accepts    []x402.PaymentRequirements
 	Settlement *PaymentReceiveSettlement
+	// Nonce is set when a signature granted access, so it can be spent once.
+	Nonce *PaymentReceiveSignedNonce
+}
+
+// PaymentReceiveSignedNonce is a signature's nonce, in decimal, and when that signature expires.
+type PaymentReceiveSignedNonce struct {
+	Value     string
+	ExpiresAt time.Time
 }
 
 // PaymentReceiveSettlement pairs the matched requirements with the facilitator that can settle them.

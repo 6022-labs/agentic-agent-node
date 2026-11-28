@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"strings"
 	"testing"
 	"time"
@@ -260,6 +261,22 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
 			assert.Equal(t, caller.Hex(), decision.Payer)
 		})
+
+		// No signature means nothing a replay could reuse.
+		t.Run("Should carry no nonce", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			suite.expectRules(scopedRule("0", strings.ToLower(caller.Hex())))
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				Address: caller.Hex(),
+			})
+
+			assert.NoError(t, err)
+			assert.Nil(t, decision.Nonce)
+		})
 	})
 
 	t.Run("Given a JWT-proven caller no free rule covers", func(t *testing.T) {
@@ -364,6 +381,27 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Empty(t, decision.Accepts)
+		})
+	})
+
+	t.Run("Given a free public rule on a network with no facilitator", func(t *testing.T) {
+		t.Parallel()
+
+		// Callers sign within maxTimeoutSeconds, and the evaluator refuses a signature that outlives it.
+		t.Run("Should advertise the default maxTimeoutSeconds", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			free := publicRule("0")
+			free.config.Network = "eip155:1"
+			suite.expectRules(free)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{})
+
+			assert.NoError(t, err)
+			if assert.Len(t, decision.Accepts, 1) {
+				assert.Equal(t, 60, decision.Accepts[0].MaxTimeoutSeconds)
+			}
 		})
 	})
 
@@ -503,6 +541,33 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 		})
 	})
 
+	t.Run("Given an authorization valid for longer than the allowed window", func(t *testing.T) {
+		t.Parallel()
+
+		// Its nonce row would outlive the purge for as long as the signer chose.
+		t.Run("Should refuse it as too long-lived", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := publicRule("10000")
+			from := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			authorization := x402TestAuthorization(from.Hex(), rule.config)
+			authorization.ValidBefore = fmt.Sprintf("%d", time.Now().Add(2*time.Hour).Unix())
+			header, encodeErr := x402.EncodeBase64Json(signX402Payment(t, suite.callerKey, authorization, rule.config))
+			assert.NoError(t, encodeErr)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePaymentRequired, decision.Outcome)
+			assert.Equal(t, "authorization_validity_too_long", decision.ErrorCode)
+			assert.Nil(t, decision.Nonce)
+		})
+	})
+
 	t.Run("Given a signer no rule entitles", func(t *testing.T) {
 		t.Parallel()
 
@@ -598,6 +663,64 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
 			assert.Nil(t, decision.Settlement)
 		})
+
+		t.Run("Should carry the signed nonce in decimal", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			rule := publicRule(testPrice)
+			rule.prices = append(rule.prices, models.PaymentReceiveRulePrice{
+				Price:           "0",
+				AddressPatterns: []string{strings.ToLower(caller.Hex())},
+			})
+			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			if assert.NotNil(t, decision.Nonce) {
+				assert.Equal(t, x402TestNonceDecimal(t), decision.Nonce.Value)
+				assert.WithinDuration(t, time.Now().Add(60*time.Second), decision.Nonce.ExpiresAt, 5*time.Second)
+			}
+		})
+	})
+
+	t.Run("Given a Permit2 signature that covers a public paid rule", func(t *testing.T) {
+		t.Parallel()
+
+		// Permit2 signs a decimal uint256, already the stored form.
+		t.Run("Should carry its nonce unchanged", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := x402TestRule{
+				config: x402Permit2TestConfig(),
+				prices: []models.PaymentReceiveRulePrice{{Price: testPrice, AddressPatterns: []string{".*"}}},
+			}
+			from := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			header, encodeErr := x402.EncodeBase64Json(signPermit2Payment(
+				t,
+				suite.callerKey,
+				x402Permit2TestAuthorization(from.Hex(), rule.config),
+				rule.config,
+			))
+			assert.NoError(t, encodeErr)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePayable, decision.Outcome)
+			if assert.NotNil(t, decision.Nonce) {
+				assert.Equal(t, permit2TestNonce, decision.Nonce.Value)
+			}
+		})
 	})
 
 	t.Run("Given a signature that covers a public paid rule", func(t *testing.T) {
@@ -622,5 +745,36 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 			assert.Equal(t, "https://facilitator.test", decision.Settlement.FacilitatorBaseUrl)
 			assert.Equal(t, testPrice, decision.Settlement.Requirements.Amount)
 		})
+
+		t.Run("Should carry the signed nonce and when the signature expires", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := publicRule(testPrice)
+			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			if assert.NotNil(t, decision.Nonce) {
+				assert.Equal(t, x402TestNonceDecimal(t), decision.Nonce.Value)
+				// x402TestAuthorization signs a validBefore 60 seconds out.
+				assert.WithinDuration(t, time.Now().Add(60*time.Second), decision.Nonce.ExpiresAt, 5*time.Second)
+			}
+		})
 	})
+}
+
+// x402TestNonceDecimal is x402TestAuthorization's hex nonce in decimal.
+func x402TestNonceDecimal(t *testing.T) string {
+	t.Helper()
+
+	nonce, ok := new(
+		big.Int,
+	).SetString(strings.TrimPrefix(x402TestAuthorization("", x402TestAcceptOption()).Nonce, "0x"), 16)
+	assert.True(t, ok)
+	return nonce.String()
 }

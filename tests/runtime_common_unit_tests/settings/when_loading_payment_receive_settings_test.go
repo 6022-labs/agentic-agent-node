@@ -80,6 +80,15 @@ func TestWhenLoadingPaymentReceiveSettings(t *testing.T) {
 				assert.Equal(t, 60, entries[1].MaxTimeoutSeconds)
 			}
 		})
+
+		t.Run("Should report each network's timeout", func(t *testing.T) {
+			t.Parallel()
+
+			result := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains())
+
+			assert.Equal(t, 120, result.MaxTimeoutSecondsFor("eip155:80002"))
+			assert.Equal(t, 60, result.MaxTimeoutSecondsFor("eip155:84532"))
+		})
 	})
 
 	t.Run("Given a network with no configured facilitator", func(t *testing.T) {
@@ -96,6 +105,15 @@ func TestWhenLoadingPaymentReceiveSettings(t *testing.T) {
 			assert.False(t, ok)
 			assert.Empty(t, baseUrl)
 			assert.Empty(t, result.Networks())
+		})
+
+		// Free prices on that network still bound how long their signatures live.
+		t.Run("Should report the default timeout for it", func(t *testing.T) {
+			t.Parallel()
+
+			result := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains())
+
+			assert.Equal(t, 60, result.MaxTimeoutSecondsFor("eip155:8453"))
 		})
 	})
 

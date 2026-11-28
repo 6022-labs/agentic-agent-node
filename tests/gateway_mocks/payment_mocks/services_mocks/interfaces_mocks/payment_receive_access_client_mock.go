@@ -55,3 +55,17 @@ func (mr *MockPaymentReceiveAccessClientInterfaceMockRecorder) Authorize(ctx, ad
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Authorize", reflect.TypeOf((*MockPaymentReceiveAccessClientInterface)(nil).Authorize), ctx, address, paymentSignature)
 }
+
+// Release mocks base method.
+func (m *MockPaymentReceiveAccessClientInterface) Release(ctx context.Context, payer, nonce string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Release", ctx, payer, nonce)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Release indicates an expected call of Release.
+func (mr *MockPaymentReceiveAccessClientInterfaceMockRecorder) Release(ctx, payer, nonce any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Release", reflect.TypeOf((*MockPaymentReceiveAccessClientInterface)(nil).Release), ctx, payer, nonce)
+}

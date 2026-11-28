@@ -137,6 +137,12 @@ func AddRuntimeDbConfiguration(container *dig.Container) {
 		panic(err)
 	}
 	if err := container.Provide(
+		repositories.NewPaymentReceiveNonceRepository,
+		dig.As(new(payment_repositories.PaymentReceiveNonceRepositoryInterface)),
+	); err != nil {
+		panic(err)
+	}
+	if err := container.Provide(
 		runtime_db_services.NewUnitOfWorkFactory,
 		dig.As(new(runtime_common_interfaces.UnitOfWorkFactoryInterface)),
 	); err != nil {

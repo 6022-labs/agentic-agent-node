@@ -78,9 +78,6 @@ definitions:
       message:
         type: string
     type: object
-  fiber.Map:
-    additionalProperties: {}
-    type: object
   requests.AppendConversationMessagesRequest:
     properties:
       messages:
@@ -183,6 +180,13 @@ definitions:
       role:
         type: string
       type:
+        type: string
+    type: object
+  requests.ReleasePaymentReceiveNonceRequest:
+    properties:
+      nonce:
+        type: string
+      payer:
         type: string
     type: object
   requests.SavePaymentReceiveRulePriceRequest:
@@ -371,6 +375,10 @@ definitions:
         type: array
       errorCode:
         description: ErrorCode lands in the x402 body's `error` field.
+        type: string
+      nonce:
+        description: Nonce is the claimed signature nonce, for the gateway to release
+          when the request fails.
         type: string
       outcome:
         $ref: '#/definitions/enums.PaymentReceiveAccessOutcome'
@@ -2107,14 +2115,39 @@ paths:
           schema:
             $ref: '#/definitions/responses.AuthorizePaymentReceiveAccessResponse'
         "400":
-          description: validation_error
+          description: Bad Request
           schema:
-            $ref: '#/definitions/fiber.Map'
+            $ref: '#/definitions/errors.ValidationError'
         "500":
-          description: authorize_payment_receive_access_failed
+          description: access_evaluation_failed
           schema:
-            $ref: '#/definitions/fiber.Map'
+            $ref: '#/definitions/errors.InternalError'
       summary: Internal authorize payment receive access
+      tags:
+      - Internal
+  /internal/payment/receive/access/release:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Claimed nonce
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/requests.ReleasePaymentReceiveNonceRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/errors.ValidationError'
+        "500":
+          description: release_payment_receive_nonce_failed
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Internal release a payment receive nonce
       tags:
       - Internal
   /internal/responses:

@@ -65,6 +65,28 @@ func (p *PaymentPayload) RecipientAddress() string {
 	return ""
 }
 
+// Nonce is the signed nonce, method-neutral: EIP-3009 0x-hex bytes32 or Permit2 decimal uint256.
+func (p *PaymentPayload) Nonce() string {
+	if p.Payload.Permit2Authorization != nil {
+		return p.Payload.Permit2Authorization.Nonce
+	}
+	if p.Payload.Eip3009Authorization != nil {
+		return p.Payload.Eip3009Authorization.Nonce
+	}
+	return ""
+}
+
+// ValidBefore is the decimal unix second the authorization expires: EIP-3009 validBefore or Permit2 deadline.
+func (p *PaymentPayload) ValidBefore() string {
+	if p.Payload.Permit2Authorization != nil {
+		return p.Payload.Permit2Authorization.Deadline
+	}
+	if p.Payload.Eip3009Authorization != nil {
+		return p.Payload.Eip3009Authorization.ValidBefore
+	}
+	return ""
+}
+
 // AmountFor reads only the field the given method signs, never the other one.
 func (p *PaymentPayload) AmountFor(assetTransferMethod string) string {
 	switch assetTransferMethod {

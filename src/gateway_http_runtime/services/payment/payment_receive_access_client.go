@@ -15,6 +15,11 @@ type authorizePaymentReceiveAccessBody struct {
 	PaymentSignature string `json:"paymentSignature,omitempty"`
 }
 
+type releasePaymentReceiveNonceBody struct {
+	Payer string `json:"payer"`
+	Nonce string `json:"nonce"`
+}
+
 type HttpPaymentReceiveAccessClient struct {
 	client clients.ClientWithResponsesInterface
 }
@@ -47,4 +52,21 @@ func (c *HttpPaymentReceiveAccessClient) Authorize(
 		return nil, helpers.MapRuntimeError(err)
 	}
 	return &decision, nil
+}
+
+func (c *HttpPaymentReceiveAccessClient) Release(ctx context.Context, payer string, nonce string) error {
+	body, err := json.Marshal(releasePaymentReceiveNonceBody{Payer: payer, Nonce: nonce})
+	if err != nil {
+		return helpers.MapRuntimeError(err)
+	}
+
+	resp, err := c.client.PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse(
+		ctx,
+		"application/json",
+		bytes.NewReader(body),
+	)
+	if err != nil {
+		return helpers.MapRuntimeError(err)
+	}
+	return helpers.DecodeAndMapRuntimeResponse(resp.HTTPResponse, resp.Body, nil, nil)
 }

@@ -14,4 +14,6 @@ type PaymentReceiveAccessClientInterface interface {
 		address string,
 		paymentSignature string,
 	) (*models.ExternalPaymentReceiveAccessDecision, error)
+	// Release frees a nonce Authorize claimed, so the caller can retry a request that failed.
+	Release(ctx context.Context, payer string, nonce string) error
 }

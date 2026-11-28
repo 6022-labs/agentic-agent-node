@@ -112,10 +112,6 @@
                 },
                 "type": "object"
             },
-            "fiber.Map": {
-                "additionalProperties": {},
-                "type": "object"
-            },
             "requests.AppendConversationMessagesRequest": {
                 "properties": {
                     "messages": {
@@ -273,6 +269,17 @@
                         "type": "string"
                     },
                     "type": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "requests.ReleasePaymentReceiveNonceRequest": {
+                "properties": {
+                    "nonce": {
+                        "type": "string"
+                    },
+                    "payer": {
                         "type": "string"
                     }
                 },
@@ -570,6 +577,10 @@
                     },
                     "errorCode": {
                         "description": "ErrorCode lands in the x402 body's `error` field.",
+                        "type": "string"
+                    },
+                    "nonce": {
+                        "description": "Nonce is the claimed signature nonce, for the gateway to release when the request fails.",
                         "type": "string"
                     },
                     "outcome": {
@@ -3913,24 +3924,77 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/fiber.Map"
+                                    "$ref": "#/components/schemas/errors.ValidationError"
                                 }
                             }
                         },
-                        "description": "validation_error"
+                        "description": "Bad Request"
                     },
                     "500": {
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/fiber.Map"
+                                    "$ref": "#/components/schemas/errors.InternalError"
                                 }
                             }
                         },
-                        "description": "authorize_payment_receive_access_failed"
+                        "description": "access_evaluation_failed"
                     }
                 },
                 "summary": "Internal authorize payment receive access",
+                "tags": [
+                    "Internal"
+                ]
+            }
+        },
+        "/internal/payment/receive/access/release": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/requests.ReleasePaymentReceiveNonceRequest",
+                                        "summary": "request",
+                                        "description": "Claimed nonce"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Claimed nonce",
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.ValidationError"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "release_payment_receive_nonce_failed"
+                    }
+                },
+                "summary": "Internal release a payment receive nonce",
                 "tags": [
                     "Internal"
                 ]
