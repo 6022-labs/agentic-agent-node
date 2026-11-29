@@ -6,12 +6,14 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases/responses"
 )
 
 type SendA2AMessageInterface interface {
-	// Execute maps one A2A SendMessage turn onto the runtime Responses flow and back.
+	// Execute answers one A2A JSON-RPC call: SendMessage runs a Responses turn, other methods answer per capabilities.
+	// Protocol failures are *errors.JsonRpcError; the rest are domain errors for the JSON-RPC error mapping.
 	Execute(ctx context.Context, request *requests.A2ARequest) (*responses.A2AResponse, error)
 }
 
@@ -23,7 +25,75 @@ func NewSendA2AMessage(createResponse CreateResponseInterface) *SendA2AMessage {
 	return &SendA2AMessage{createResponse: createResponse}
 }
 
+// ListTasks page sizes, per A2A: 50 when unset, at most 100.
+const (
+	defaultListTasksPageSize = 50
+	maxListTasksPageSize     = 100
+)
+
 func (u *SendA2AMessage) Execute(ctx context.Context, request *requests.A2ARequest) (*responses.A2AResponse, error) {
+	if err := request.ValidateEnvelope(); err != nil {
+		return nil, err
+	}
+	switch {
+	case request.Method == requests.A2AMethodSendMessage:
+		return u.sendMessage(ctx, request)
+	case request.Method == requests.A2AMethodListTasks:
+		return u.listTasks(request), nil
+	case request.Method == requests.A2AMethodGetTask || request.Method == requests.A2AMethodCancelTask:
+		// Every turn answers with a message, so no task ever exists.
+		return nil, errors.NewJsonRpcError(
+			requests.A2ATaskNotFound,
+			requests.A2AErrorDomain,
+			"TASK_NOT_FOUND",
+			"task not found",
+		)
+	case request.Method.IsStreaming():
+		return nil, errors.NewJsonRpcError(
+			requests.A2AUnsupportedOperation,
+			requests.A2AErrorDomain,
+			"UNSUPPORTED_OPERATION",
+			"streaming is not supported",
+		)
+	case request.Method.IsPushNotificationConfig():
+		return nil, errors.NewJsonRpcError(
+			requests.A2APushNotificationNotSupported, requests.A2AErrorDomain,
+			"PUSH_NOTIFICATION_NOT_SUPPORTED",
+			"push notifications are not supported",
+		)
+	case request.Method == requests.A2AMethodGetExtendedAgentCard:
+		return nil, errors.NewJsonRpcError(
+			requests.A2AUnsupportedOperation,
+			requests.A2AErrorDomain,
+			"UNSUPPORTED_OPERATION",
+			"there is no extended agent card",
+		)
+	default:
+		return nil, errors.NewJsonRpcError(
+			errors.JsonRpcMethodNotFound,
+			requests.A2AErrorDomain,
+			"METHOD_NOT_FOUND",
+			"method not found: "+request.Method.String(),
+		)
+	}
+}
+
+func (u *SendA2AMessage) listTasks(request *requests.A2ARequest) *responses.A2AResponse {
+	pageSize := defaultListTasksPageSize
+	if request.Params.PageSize != nil && *request.Params.PageSize > 0 {
+		pageSize = min(*request.Params.PageSize, maxListTasksPageSize)
+	}
+	return &responses.A2AResponse{
+		JsonRpc: "2.0",
+		Id:      request.Id,
+		Result:  &responses.ListTasksResult{Tasks: []any{}, PageSize: pageSize},
+	}
+}
+
+func (u *SendA2AMessage) sendMessage(
+	ctx context.Context,
+	request *requests.A2ARequest,
+) (*responses.A2AResponse, error) {
 	if err := request.ValidateAndSanitize(); err != nil {
 		return nil, err
 	}
@@ -50,8 +120,9 @@ func (u *SendA2AMessage) Execute(ctx context.Context, request *requests.A2AReque
 	}
 
 	return &responses.A2AResponse{
-		JsonRpc: "2.0",
-		Id:      request.Id,
+		JsonRpc:  "2.0",
+		Id:       request.Id,
+		Billable: true,
 		Result: &responses.SendMessageResult{
 			Message: &responses.A2AMessage{
 				MessageId: uuid.NewString(),

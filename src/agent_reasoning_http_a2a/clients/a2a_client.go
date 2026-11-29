@@ -25,6 +25,9 @@ const (
 	PaymentSignatureHeader = "PAYMENT-SIGNATURE"
 	// PaymentRequiredHeader carries the base64 402 quote.
 	PaymentRequiredHeader = "PAYMENT-REQUIRED"
+	// A2AVersionHeader names the A2A protocol version a request speaks.
+	A2AVersionHeader = "A2A-Version"
+	A2AVersion       = "1.0"
 )
 
 type A2AClientInterface interface {
@@ -111,6 +114,8 @@ func (client *A2AClient) SendMessage(
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
+	// Without it a spec server must read the request as A2A 0.3.
+	request.Header.Set(A2AVersionHeader, A2AVersion)
 	if len(strings.TrimSpace(paymentSignature)) != 0 {
 		request.Header.Set(PaymentSignatureHeader, paymentSignature)
 	}
