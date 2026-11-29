@@ -81,7 +81,7 @@ const docTemplate = `{
         },
         "/a2a": {
             "post": {
-                "description": "JSON-RPC 2.0 SendMessage (A2A v1.0): one inference turn, immediate reply. x402-gated like /responses.",
+                "description": "JSON-RPC 2.0, A2A v1.0: SendMessage runs one inference turn; ListTasks, GetTask and CancelTask answer\nan agent that keeps no tasks; streaming, push notifications and the extended card are unsupported.\nx402-gated like /responses. Failures are JSON-RPC errors with HTTP 200; payment stays HTTP 402.",
                 "consumes": [
                     "application/json"
                 ],
@@ -91,7 +91,7 @@ const docTemplate = `{
                 "tags": [
                     "A2A"
                 ],
-                "summary": "A2A SendMessage (JSON-RPC)",
+                "summary": "A2A JSON-RPC endpoint",
                 "parameters": [
                     {
                         "type": "string",
@@ -100,7 +100,13 @@ const docTemplate = `{
                         "in": "header"
                     },
                     {
-                        "description": "JSON-RPC SendMessage request",
+                        "type": "string",
+                        "description": "A2A protocol version; only 1.0 is served",
+                        "name": "A2A-Version",
+                        "in": "header"
+                    },
+                    {
+                        "description": "JSON-RPC request",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -111,39 +117,15 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "result (SendMessageResult, ListTasksResult) or a JSON-RPC error",
                         "schema": {
                             "$ref": "#/definitions/responses.A2AResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/errors.ValidationError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/errors.UnauthorizedError"
                         }
                     },
                     "402": {
                         "description": "Payment Required",
                         "schema": {
                             "$ref": "#/definitions/x402.PaymentRequired"
-                        }
-                    },
-                    "409": {
-                        "description": "conversation_unavailable or agent_not_minted",
-                        "schema": {
-                            "$ref": "#/definitions/errors.ConflictError"
-                        }
-                    },
-                    "502": {
-                        "description": "runtime_unavailable",
-                        "schema": {
-                            "$ref": "#/definitions/errors.UnavailableError"
                         }
                     }
                 }
@@ -2660,6 +2642,9 @@ const docTemplate = `{
                 },
                 "role": {
                     "type": "string"
+                },
+                "taskId": {
+                    "type": "string"
                 }
             }
         },
@@ -2668,22 +2653,54 @@ const docTemplate = `{
             "properties": {
                 "message": {
                     "$ref": "#/definitions/requests.A2AMessage"
+                },
+                "pageSize": {
+                    "type": "integer"
                 }
             }
         },
         "requests.A2AMethod": {
             "type": "string",
             "enum": [
-                "SendMessage"
+                "SendMessage",
+                "SendStreamingMessage",
+                "GetTask",
+                "ListTasks",
+                "CancelTask",
+                "SubscribeToTask",
+                "CreateTaskPushNotificationConfig",
+                "GetTaskPushNotificationConfig",
+                "ListTaskPushNotificationConfigs",
+                "DeleteTaskPushNotificationConfig",
+                "GetExtendedAgentCard"
             ],
             "x-enum-varnames": [
-                "A2AMethodSendMessage"
+                "A2AMethodSendMessage",
+                "A2AMethodSendStreamingMessage",
+                "A2AMethodGetTask",
+                "A2AMethodListTasks",
+                "A2AMethodCancelTask",
+                "A2AMethodSubscribeToTask",
+                "A2AMethodCreateTaskPushNotificationConfig",
+                "A2AMethodGetTaskPushNotificationConfig",
+                "A2AMethodListTaskPushNotificationConfigs",
+                "A2AMethodDeleteTaskPushNotificationConfig",
+                "A2AMethodGetExtendedAgentCard"
             ]
         },
         "requests.A2APart": {
             "type": "object",
             "properties": {
+                "data": {
+                    "type": "object"
+                },
+                "raw": {
+                    "type": "string"
+                },
                 "text": {
+                    "type": "string"
+                },
+                "url": {
                     "type": "string"
                 }
             }
@@ -3018,34 +3035,6 @@ const docTemplate = `{
                 }
             }
         },
-        "responses.A2AMessage": {
-            "type": "object",
-            "properties": {
-                "contextId": {
-                    "type": "string"
-                },
-                "messageId": {
-                    "type": "string"
-                },
-                "parts": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/responses.A2APart"
-                    }
-                },
-                "role": {
-                    "type": "string"
-                }
-            }
-        },
-        "responses.A2APart": {
-            "type": "object",
-            "properties": {
-                "text": {
-                    "type": "string"
-                }
-            }
-        },
         "responses.A2AResponse": {
             "type": "object",
             "properties": {
@@ -3058,9 +3047,7 @@ const docTemplate = `{
                 "jsonrpc": {
                     "type": "string"
                 },
-                "result": {
-                    "$ref": "#/definitions/responses.SendMessageResult"
-                }
+                "result": {}
             }
         },
         "responses.Agent6022Endpoints": {
@@ -3858,14 +3845,6 @@ const docTemplate = `{
                 },
                 "updatedAt": {
                     "type": "string"
-                }
-            }
-        },
-        "responses.SendMessageResult": {
-            "type": "object",
-            "properties": {
-                "message": {
-                    "$ref": "#/definitions/responses.A2AMessage"
                 }
             }
         },

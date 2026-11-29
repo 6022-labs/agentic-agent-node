@@ -129,6 +129,18 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			assert.Equal(t, "eyJ4NDAy", suite.capturedHeaders.Get("PAYMENT-SIGNATURE"))
 		})
 
+		t.Run("Should declare A2A version 1.0", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
+			defer WhenSendingA2AMessageAfterEach(suite)
+
+			_, _, err := suite.send("")
+
+			assert.NoError(t, err)
+			assert.Equal(t, "1.0", suite.capturedHeaders.Get("A2A-Version"))
+		})
+
 		t.Run("Should join the reply parts", func(t *testing.T) {
 			t.Parallel()
 

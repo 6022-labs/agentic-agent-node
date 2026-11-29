@@ -2,11 +2,21 @@ package responses
 
 import "encoding/json"
 
-// A2AResponse is the JSON-RPC 2.0 success envelope; failures travel as HTTP error status instead.
+// A2AResponse is the JSON-RPC 2.0 success envelope; Result is a SendMessageResult or a ListTasksResult.
 type A2AResponse struct {
-	JsonRpc string             `json:"jsonrpc"`
-	Id      json.RawMessage    `json:"id,omitempty"`
-	Result  *SendMessageResult `json:"result,omitempty"`
+	JsonRpc string          `json:"jsonrpc"`
+	Id      json.RawMessage `json:"id"`
+	Result  any             `json:"result"`
+	// Billable is true only for a served SendMessage turn, the one call x402 may settle.
+	Billable bool `json:"-"`
+}
+
+// ListTasksResult is the ProtoJSON of ListTasksResponse; this agent keeps no tasks, so it is always empty.
+type ListTasksResult struct {
+	Tasks         []any  `json:"tasks"`
+	NextPageToken string `json:"nextPageToken"`
+	PageSize      int    `json:"pageSize"`
+	TotalSize     int    `json:"totalSize"`
 }
 
 // SendMessageResult is the ProtoJSON of SendMessageResponse's oneof; we always return the message variant.

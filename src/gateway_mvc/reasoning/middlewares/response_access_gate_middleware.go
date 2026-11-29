@@ -22,6 +22,9 @@ const (
 	PaymentResponseHeader  = "PAYMENT-RESPONSE"
 
 	bearerPrefix = "Bearer "
+
+	// NotBillableLocal is set by a handler whose 2xx served nothing billable: no settlement, nonce released.
+	NotBillableLocal = "x402_not_billable"
 )
 
 // ResponseAccessGateMiddleware executes the runtime's verdict; it holds no policy of its own.
@@ -70,7 +73,7 @@ func (m *ResponseAccessGateMiddleware) Handle(ctx fiber.Ctx) error {
 	case models.PaymentReceiveAccessOutcomeFree:
 		ctx.SetContext(helpers.ContextWithCallerId(ctx.Context(), decision.Payer))
 		err := ctx.Next()
-		if err != nil || ctx.Response().StatusCode() >= fiber.StatusBadRequest {
+		if err != nil || m.unserved(ctx) {
 			m.releaseNonce(ctx, decision)
 		}
 		return err
@@ -83,6 +86,12 @@ func (m *ResponseAccessGateMiddleware) Handle(ctx fiber.Ctx) error {
 	default:
 		return m.paymentRequired(ctx, decision)
 	}
+}
+
+// unserved is an error status, or a 2xx the handler flagged as not billable.
+func (m *ResponseAccessGateMiddleware) unserved(ctx fiber.Ctx) bool {
+	notBillable, _ := ctx.Locals(NotBillableLocal).(bool)
+	return notBillable || ctx.Response().StatusCode() >= fiber.StatusBadRequest
 }
 
 // jwtAddress returns the bearer's proven address, or "" when there is no usable token.
@@ -144,7 +153,7 @@ func (m *ResponseAccessGateMiddleware) settle(
 	if err := ctx.Next(); err != nil {
 		return false, err
 	}
-	if ctx.Response().StatusCode() >= fiber.StatusBadRequest {
+	if m.unserved(ctx) {
 		return false, nil
 	}
 
