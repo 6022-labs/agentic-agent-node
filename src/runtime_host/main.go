@@ -7,8 +7,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	agent_identity_services "github.com/6022-labs/agentic-agent-node/src/agent_identity/services"
-	agent_reasoning_services "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services"
 	"github.com/6022-labs/agentic-agent-node/src/common/host_configurations"
 	"github.com/6022-labs/agentic-agent-node/src/common/settings"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_host/configurations"
@@ -40,38 +38,7 @@ func main() {
 	defer func() { _ = shutdownTelemetry(context.Background()) }()
 
 	configurations.ConfigureServer(container)
-
-	bootstrapCtx, cancelBootstrap := context.WithCancel(context.Background())
-	defer cancelBootstrap()
-
-	// Runtime owns wallet bootstrap. Vault-backed wallet generation is fast, so
-	// this runs synchronously before the server starts serving.
-	if err := container.Invoke(func(
-		bootstrapRunner *agent_identity_services.BootstrapRunner,
-		logger *zap.Logger,
-	) error {
-		if err := bootstrapRunner.Run(bootstrapCtx); err != nil {
-			logger.Error("bootstrap runner failed", zap.Error(err))
-			return err
-		}
-		return nil
-	}); err != nil {
-		panic(err)
-	}
-
-	// Self tool rows must mirror the registry before the first inference turn.
-	if err := container.Invoke(func(
-		selfToolReconciler *agent_reasoning_services.SelfToolReconciler,
-		logger *zap.Logger,
-	) error {
-		if err := selfToolReconciler.Reconcile(bootstrapCtx); err != nil {
-			logger.Error("self tool reconciliation failed", zap.Error(err))
-			return err
-		}
-		return nil
-	}); err != nil {
-		panic(err)
-	}
+	configurations.ConfigureBootstrap(container)
 
 	err = container.Invoke(func(app *fiber.App, logger *zap.Logger, hostSettings *settings.HostSettings) error {
 		address := fmt.Sprintf("%s:%d", hostSettings.ListenAddress, hostSettings.ApiPort)
@@ -88,8 +55,6 @@ func main() {
 		select {
 		case sig := <-sigCh:
 			logger.Info("Shutdown signal received", zap.String("signal", sig.String()))
-
-			cancelBootstrap()
 
 			if err := app.Shutdown(); err != nil {
 				logger.Warn("Fiber shutdown returned an error", zap.Error(err))
