@@ -39,6 +39,7 @@ func main() {
 
 	configurations.ConfigureServer(container)
 	configurations.ConfigureBootstrap(container)
+	configurations.ConfigureDaemon(container)
 
 	err = container.Invoke(func(app *fiber.App, logger *zap.Logger, hostSettings *settings.HostSettings) error {
 		address := fmt.Sprintf("%s:%d", hostSettings.ListenAddress, hostSettings.ApiPort)
