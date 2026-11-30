@@ -27,6 +27,7 @@ import {
   MAX_UINT256,
   X402_METHOD,
   type PaymentReceiveRule,
+  type PaymentReceiveRulePriceCollection,
 } from "@/models/payment-receive-policy"
 import {
   getAppConfig,
@@ -44,6 +45,7 @@ import {
   parseTokenAmount,
 } from "@/lib/token-format"
 import { normalizePattern } from "@/components/dashboard/payments/rule-form-errors"
+import { useAgentCollections } from "@/components/dashboard/identity/use-agent-collections"
 import {
   paymentReceiveRuleFormSchema,
   type PaymentReceiveRuleFormField,
@@ -98,6 +100,7 @@ export default function PaymentReceiveRuleForm({
           prices: initialRule.prices.map((row) => ({
             price: row.price === "0" ? "0" : "",
             addressPatterns: row.addressPatterns,
+            collections: row.collections,
           })),
         }
       : // New rules default to a facilitator network and the $6022 token.
@@ -107,7 +110,7 @@ export default function PaymentReceiveRuleForm({
           network: defaultNewRuleNetwork,
           asset: defaultToken,
           payTo: agentWalletAddress,
-          prices: [{ price: "0.01", addressPatterns: [] }],
+          prices: [{ price: "0.01", addressPatterns: [], collections: [] }],
         },
   })
 
@@ -186,6 +189,10 @@ export default function PaymentReceiveRuleForm({
       prices: values.prices.map((row, index) => ({
         price: atomicPrices[index],
         addressPatterns: row.addressPatterns,
+        collections: row.collections.map((collection) => ({
+          network: collection.network,
+          address: collection.address.toLowerCase(),
+        })),
       })),
     })
 
@@ -210,6 +217,10 @@ export default function PaymentReceiveRuleForm({
         typeof (entry as { message?: unknown }).message === "string"
     )?.message
   }
+
+  // A row's collection error may sit on the list or on one entry.
+  const collectionsError = (index: number): string | undefined =>
+    firstErrorMessage(form.formState.errors.prices?.[index]?.collections)
 
   return (
     <Form {...form}>
@@ -422,13 +433,37 @@ export default function PaymentReceiveRuleForm({
                   </FormItem>
                 )}
               />
+              <FormField
+                control={form.control}
+                name={`prices.${index}.collections`}
+                render={({ field }) => (
+                  <FormItem>
+                    <CollectionsEditor
+                      collections={field.value}
+                      networks={reachableNetworks}
+                      onChange={field.onChange}
+                    />
+                    {collectionsError(index) ? (
+                      <p className="text-sm text-destructive dark:text-red-400">
+                        {collectionsError(index)}
+                      </p>
+                    ) : null}
+                  </FormItem>
+                )}
+              />
             </div>
           ))}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => priceRows.append({ price: "", addressPatterns: [] })}
+            onClick={() =>
+              priceRows.append({
+                price: "",
+                addressPatterns: [],
+                collections: [],
+              })
+            }
           >
             <Plus />
             Add price
@@ -531,4 +566,168 @@ function AddressPatternsEditor({
       ) : null}
     </div>
   )
+}
+
+// CollectionsEditor edits the collections one price is open to.
+function CollectionsEditor({
+  collections,
+  networks,
+  onChange,
+}: {
+  collections: PaymentReceiveRulePriceCollection[]
+  networks: string[]
+  onChange: (collections: PaymentReceiveRulePriceCollection[]) => void
+}) {
+  const [network, setNetwork] = React.useState(networks[0] ?? "")
+  const [draft, setDraft] = React.useState("")
+  const [draftError, setDraftError] = React.useState<string | null>(null)
+  const { collections: known } = useAgentCollections(
+    network.replace("eip155:", "")
+  )
+
+  const add = (address: string) => {
+    const lowered = address.trim().toLowerCase()
+    if (!/^0x[0-9a-f]{40}$/.test(lowered)) {
+      setDraftError("Must be a collection contract address (0x + 40 hex)")
+      return
+    }
+    setDraftError(null)
+    const taken = collections.some(
+      (collection) =>
+        collection.network === network && collection.address === lowered
+    )
+    if (!taken) onChange([...collections, { network, address: lowered }])
+    setDraft("")
+  }
+
+  const listedOf = (collection: PaymentReceiveRulePriceCollection) =>
+    collection.network === network
+      ? known?.find(
+          (candidate) => candidate.address.toLowerCase() === collection.address
+        )
+      : undefined
+  const nameOf = (collection: PaymentReceiveRulePriceCollection) =>
+    listedOf(collection)?.name
+  // Only listed collections expose their moderator count.
+  const hasOpen = collections.some(
+    (collection) => listedOf(collection)?.moderatorCount === 0
+  )
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">Agents of collections</p>
+      <p className="text-xs text-muted-foreground">
+        Every agent wallet of these collections gets this price, including
+        agents minted later. Prefer moderated collections: anyone can mint into
+        an open one.
+      </p>
+      <div className="flex items-center gap-2">
+        <Select value={network} onValueChange={setNetwork}>
+          <SelectTrigger className="w-40" aria-label="Collection network">
+            <SelectValue placeholder="Network" />
+          </SelectTrigger>
+          <SelectContent>
+            {networks.map((option) => (
+              <SelectItem key={option} value={option}>
+                {formatNetwork(option)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {known && known.length > 0 ? (
+          <Select value="" onValueChange={add}>
+            <SelectTrigger className="flex-1" aria-label="Collection">
+              <SelectValue placeholder="Pick a collection" />
+            </SelectTrigger>
+            <SelectContent>
+              {known.map((collection) => (
+                <SelectItem key={collection.address} value={collection.address}>
+                  {collection.name}
+                  {collection.moderatorCount === 0 ? " (open)" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <>
+            <Input
+              className="font-mono text-xs"
+              aria-label="Collection address"
+              placeholder="0x… collection contract"
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.target.value)
+                setDraftError(null)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault()
+                  add(draft)
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={draft.trim().length === 0}
+              onClick={() => add(draft)}
+            >
+              <Plus />
+              Add
+            </Button>
+          </>
+        )}
+      </div>
+      {hasOpen ? (
+        <p className="text-sm text-amber-600 dark:text-amber-400">
+          An open collection is picked: anyone can mint an agent into it and get
+          this price.
+        </p>
+      ) : null}
+      {draftError ? (
+        <p className="text-sm text-destructive dark:text-red-400">
+          {draftError}
+        </p>
+      ) : null}
+      {collections.length > 0 ? (
+        <div className="flex max-h-24 flex-wrap items-center gap-1 overflow-y-auto">
+          {collections.map((collection, index) => (
+            <Badge
+              key={`${collection.network}:${collection.address}`}
+              variant="outline"
+              className="gap-1 font-mono text-xs"
+              title={`${collection.network} ${collection.address}`}
+            >
+              {nameOf(collection) ?? truncateEthAddress(collection.address)}
+              <span className="text-muted-foreground">
+                {formatNetwork(collection.network)}
+              </span>
+              <button
+                type="button"
+                aria-label={`Remove ${collection.address}`}
+                onClick={() =>
+                  onChange(collections.filter((_, other) => other !== index))
+                }
+              >
+                <X className="size-3" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+// firstErrorMessage digs through nested react-hook-form errors for the first message.
+function firstErrorMessage(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined
+  const message = (error as { message?: unknown }).message
+  if (typeof message === "string" && message.length > 0) return message
+  for (const [key, value] of Object.entries(error)) {
+    if (key === "ref") continue
+    const nested = firstErrorMessage(value)
+    if (nested) return nested
+  }
+  return undefined
 }

@@ -37,7 +37,7 @@ func (u *ListAgentCollections) Execute(
 	items := make([]responses.AgentCollectionResponse, 0, len(collections))
 	for _, collection := range collections {
 		items = append(items, responses.AgentCollectionResponse{
-			Address:        collection.Address,
+			Address:        collection.Address.Hex(),
 			Name:           collection.Name,
 			Description:    collection.Description,
 			ModeratorCount: collection.ModeratorCount,

@@ -2620,7 +2620,24 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "collections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ExternalPaymentReceiveRulePriceCollection"
+                    }
+                },
                 "price": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.ExternalPaymentReceiveRulePriceCollection": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "network": {
                     "type": "string"
                 }
             }
@@ -2877,6 +2894,17 @@ const docTemplate = `{
                 }
             }
         },
+        "requests.SavePaymentReceiveRulePriceCollectionRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "network": {
+                    "type": "string"
+                }
+            }
+        },
         "requests.SavePaymentReceiveRulePriceRequest": {
             "type": "object",
             "properties": {
@@ -2884,6 +2912,12 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "collections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/requests.SavePaymentReceiveRulePriceCollectionRequest"
                     }
                 },
                 "price": {

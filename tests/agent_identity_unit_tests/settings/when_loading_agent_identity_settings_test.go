@@ -119,9 +119,63 @@ func TestWhenLoadingAgentIdentitySettings(t *testing.T) {
 		})
 	})
 
+	t.Run("Given no collection cache TTL is configured", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{
+			"agent_identity.runtime_url": "https://agent.example.com",
+		}, "."), nil)
+
+		t.Run("Should default Collections.CacheTtl to a minute", func(t *testing.T) {
+			t.Parallel()
+
+			result := settings.NewAgentIdentitySettings(zap.NewNop(), k)
+
+			assert.Equal(t, time.Minute, result.Collections.CacheTtl)
+		})
+	})
+
+	t.Run("Given a custom collection cache TTL", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{
+			"agent_identity.runtime_url":                   "https://agent.example.com",
+			"agent_identity.collections.cache_ttl_seconds": 15,
+		}, "."), nil)
+
+		t.Run("Should convert it to Collections.CacheTtl", func(t *testing.T) {
+			t.Parallel()
+
+			result := settings.NewAgentIdentitySettings(zap.NewNop(), k)
+
+			assert.Equal(t, 15*time.Second, result.Collections.CacheTtl)
+		})
+	})
+
+	t.Run("Given an out-of-range collection cache TTL", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{
+			"agent_identity.runtime_url":                   "https://agent.example.com",
+			"agent_identity.collections.cache_ttl_seconds": 0,
+		}, "."), nil)
+
+		t.Run("Should default it to a minute", func(t *testing.T) {
+			t.Parallel()
+
+			result := settings.NewAgentIdentitySettings(zap.NewNop(), k)
+
+			assert.Equal(t, time.Minute, result.Collections.CacheTtl)
+		})
+	})
+
 	t.Run("Given an env override", func(t *testing.T) {
 		t.Setenv("AGENT_IDENTITY__RUNTIME_URL", "https://agent.example.com")
 		t.Setenv("AGENT_IDENTITY__IDENTITY_SYNC_INTERVAL_SECONDS", "45")
+		t.Setenv("AGENT_IDENTITY__COLLECTIONS__CACHE_TTL_SECONDS", "30")
 
 		k, err := host_configurations.LoadKoanfConfig()
 		assert.NoError(t, err)
@@ -130,6 +184,7 @@ func TestWhenLoadingAgentIdentitySettings(t *testing.T) {
 			result := settings.NewAgentIdentitySettings(zap.NewNop(), k)
 
 			assert.Equal(t, 45*time.Second, result.IdentitySyncInterval)
+			assert.Equal(t, 30*time.Second, result.Collections.CacheTtl)
 		})
 	})
 }

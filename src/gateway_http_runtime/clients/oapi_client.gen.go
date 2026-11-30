@@ -167,10 +167,17 @@ type RequestsReleasePaymentReceiveNonceRequest struct {
 	Payer *string `json:"payer,omitempty"`
 }
 
+// RequestsSavePaymentReceiveRulePriceCollectionRequest defines model for requests.SavePaymentReceiveRulePriceCollectionRequest.
+type RequestsSavePaymentReceiveRulePriceCollectionRequest struct {
+	Address *string `json:"address,omitempty"`
+	Network *string `json:"network,omitempty"`
+}
+
 // RequestsSavePaymentReceiveRulePriceRequest defines model for requests.SavePaymentReceiveRulePriceRequest.
 type RequestsSavePaymentReceiveRulePriceRequest struct {
-	AddressPatterns *[]string `json:"addressPatterns,omitempty"`
-	Price           *string   `json:"price,omitempty"`
+	AddressPatterns *[]string                                               `json:"addressPatterns,omitempty"`
+	Collections     *[]RequestsSavePaymentReceiveRulePriceCollectionRequest `json:"collections,omitempty"`
+	Price           *string                                                 `json:"price,omitempty"`
 }
 
 // RequestsSavePaymentReceiveRuleRequest defines model for requests.SavePaymentReceiveRuleRequest.
@@ -487,10 +494,17 @@ type ResponsesPaymentReceivePolicyResponse struct {
 	UpdatedAt          *string `json:"updatedAt,omitempty"`
 }
 
+// ResponsesPaymentReceiveRulePriceCollectionResponse defines model for responses.PaymentReceiveRulePriceCollectionResponse.
+type ResponsesPaymentReceiveRulePriceCollectionResponse struct {
+	Address *string `json:"address,omitempty"`
+	Network *string `json:"network,omitempty"`
+}
+
 // ResponsesPaymentReceiveRulePriceResponse defines model for responses.PaymentReceiveRulePriceResponse.
 type ResponsesPaymentReceiveRulePriceResponse struct {
-	AddressPatterns *[]string `json:"addressPatterns,omitempty"`
-	Price           *string   `json:"price,omitempty"`
+	AddressPatterns *[]string                                             `json:"addressPatterns,omitempty"`
+	Collections     *[]ResponsesPaymentReceiveRulePriceCollectionResponse `json:"collections,omitempty"`
+	Price           *string                                               `json:"price,omitempty"`
 }
 
 // ResponsesPaymentReceiveRuleResponse defines model for responses.PaymentReceiveRuleResponse.
@@ -5052,6 +5066,7 @@ type PostInternalPaymentReceiveAccessResponse struct {
 	JSON200      *ResponsesAuthorizePaymentReceiveAccessResponse
 	JSON400      *ErrorsValidationError
 	JSON500      *ErrorsInternalError
+	JSON502      *ErrorsUnavailableError
 }
 
 // Status returns HTTPResponse.Status
@@ -7749,6 +7764,13 @@ func ParsePostInternalPaymentReceiveAccessResponse(rsp *http.Response) (*PostInt
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorsUnavailableError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

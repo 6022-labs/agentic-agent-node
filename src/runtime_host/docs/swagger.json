@@ -1049,7 +1049,7 @@
                         }
                     },
                     "502": {
-                        "description": "chain_rpc_unavailable",
+                        "description": "chain_rpc_unavailable or collection_lookup_failed",
                         "schema": {
                             "$ref": "#/definitions/errors.UnavailableError"
                         }
@@ -1119,7 +1119,7 @@
                         }
                     },
                     "502": {
-                        "description": "chain_rpc_unavailable",
+                        "description": "chain_rpc_unavailable or collection_lookup_failed",
                         "schema": {
                             "$ref": "#/definitions/errors.UnavailableError"
                         }
@@ -1997,6 +1997,12 @@
                         "schema": {
                             "$ref": "#/definitions/errors.InternalError"
                         }
+                    },
+                    "502": {
+                        "description": "collection_membership_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
                     }
                 }
             }
@@ -2385,6 +2391,17 @@
                 }
             }
         },
+        "requests.SavePaymentReceiveRulePriceCollectionRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "network": {
+                    "type": "string"
+                }
+            }
+        },
         "requests.SavePaymentReceiveRulePriceRequest": {
             "type": "object",
             "properties": {
@@ -2392,6 +2409,12 @@
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "collections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/requests.SavePaymentReceiveRulePriceCollectionRequest"
                     }
                 },
                 "price": {
@@ -3118,6 +3141,17 @@
                 }
             }
         },
+        "responses.PaymentReceiveRulePriceCollectionResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "network": {
+                    "type": "string"
+                }
+            }
+        },
         "responses.PaymentReceiveRulePriceResponse": {
             "type": "object",
             "properties": {
@@ -3125,6 +3159,12 @@
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "collections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/responses.PaymentReceiveRulePriceCollectionResponse"
                     }
                 },
                 "price": {

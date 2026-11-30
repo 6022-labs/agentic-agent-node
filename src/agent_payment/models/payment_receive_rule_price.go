@@ -9,14 +9,15 @@ import (
 	"gorm.io/gorm"
 )
 
-// PaymentReceiveRulePrice is what payers matching AddressPatterns pay for the rule's token.
+// PaymentReceiveRulePrice is what payers matching AddressPatterns or Collections pay for the rule's token.
 type PaymentReceiveRulePrice struct {
 	Id                   uuid.UUID          `gorm:"primaryKey;size:36"`
 	PaymentReceiveRuleId uuid.UUID          `gorm:"not null;size:36;uniqueIndex:uq_payment_receive_rule_prices_rule_price,priority:1"`
 	PaymentReceiveRule   PaymentReceiveRule `gorm:"foreignKey:PaymentReceiveRuleId;references:Id;constraint:OnDelete:CASCADE"`
 	// Atomic units; "0" is free and never settles.
-	Price           string   `gorm:"not null;size:78;uniqueIndex:uq_payment_receive_rule_prices_rule_price,priority:2"`
-	AddressPatterns []string `gorm:"serializer:json;not null"`
+	Price           string                              `gorm:"not null;size:78;uniqueIndex:uq_payment_receive_rule_prices_rule_price,priority:2"`
+	AddressPatterns []string                            `gorm:"serializer:json;not null"`
+	Collections     []PaymentReceiveRulePriceCollection `gorm:"serializer:json;not null"`
 
 	CreatedAt time.Time `gorm:"not null"`
 	UpdatedAt time.Time `gorm:"not null"`
@@ -26,7 +27,7 @@ func (PaymentReceiveRulePrice) TableName() string {
 	return "payment_receive_rule_prices"
 }
 
-// Matches reports whether this price is open to the address.
+// Matches checks AddressPatterns only; Collections need an on-chain read.
 func (m *PaymentReceiveRulePrice) Matches(address string) bool {
 	return payment_helpers.MatchesAddressPatterns(m.AddressPatterns, address)
 }
@@ -45,6 +46,9 @@ func (m *PaymentReceiveRulePrice) BeforeCreate(_ *gorm.DB) error {
 	}
 	if m.AddressPatterns == nil {
 		m.AddressPatterns = []string{}
+	}
+	if m.Collections == nil {
+		m.Collections = []PaymentReceiveRulePriceCollection{}
 	}
 	return nil
 }

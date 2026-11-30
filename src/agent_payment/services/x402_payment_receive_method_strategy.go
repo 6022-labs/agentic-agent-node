@@ -27,20 +27,20 @@ const (
 
 // X402PaymentReceiveMethodStrategy validates a rule's config and persists it in payment_receive_rule_x402_configs.
 type X402PaymentReceiveMethodStrategy struct {
-	paymentFacilitatorsSettings            *runtime_common_settings.PaymentReceiveSettings
+	paymentReceiveSettings                 *runtime_common_settings.PaymentReceiveSettings
 	evmChainsSettings                      *runtime_common_settings.EvmChainsSettings
 	erc20Validator                         payment_interfaces.Erc20ValidatorInterface
 	paymentReceiveRuleX402ConfigRepository repositories.PaymentReceiveRuleX402ConfigRepositoryInterface
 }
 
 func NewX402PaymentReceiveMethodStrategy(
-	paymentFacilitatorsSettings *runtime_common_settings.PaymentReceiveSettings,
+	paymentReceiveSettings *runtime_common_settings.PaymentReceiveSettings,
 	evmChainsSettings *runtime_common_settings.EvmChainsSettings,
 	erc20Validator payment_interfaces.Erc20ValidatorInterface,
 	paymentReceiveRuleX402ConfigRepository repositories.PaymentReceiveRuleX402ConfigRepositoryInterface,
 ) *X402PaymentReceiveMethodStrategy {
 	return &X402PaymentReceiveMethodStrategy{
-		paymentFacilitatorsSettings:            paymentFacilitatorsSettings,
+		paymentReceiveSettings:                 paymentReceiveSettings,
 		evmChainsSettings:                      evmChainsSettings,
 		erc20Validator:                         erc20Validator,
 		paymentReceiveRuleX402ConfigRepository: paymentReceiveRuleX402ConfigRepository,
@@ -105,7 +105,7 @@ func (s *X402PaymentReceiveMethodStrategy) Validate(
 	}
 
 	if request.HasPaidPrice() {
-		if _, configured := s.paymentFacilitatorsSettings.BaseUrlFor(config.Network); !configured {
+		if _, configured := s.paymentReceiveSettings.Facilitators.BaseUrlFor(config.Network); !configured {
 			return errors.NewValidationError("config.network", "no facilitator configured for this network")
 		}
 	}

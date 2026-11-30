@@ -17,10 +17,12 @@ import (
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
+	identity_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_identity_mocks/services_mocks/interfaces_mocks"
 	payment_repositories_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_payment_mocks/repositories_mocks"
 	payment_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_payment_mocks/services_mocks/interfaces_mocks"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests/model_builders"
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
@@ -33,6 +35,7 @@ type WhenEvaluatingX402AccessTestingSuite struct {
 	mockPaymentReceiveRuleRepository           *payment_repositories_mocks.MockPaymentReceiveRuleRepositoryInterface
 	mockPaymentReceiveRuleX402ConfigRepository *payment_repositories_mocks.MockPaymentReceiveRuleX402ConfigRepositoryInterface
 	mockPaymentReceiveRulePriceRepository      *payment_repositories_mocks.MockPaymentReceiveRulePriceRepositoryInterface
+	mockAgentCollectionMembershipVerifier      *identity_interfaces_mocks.MockAgentCollectionMembershipVerifierInterface
 	callerKey                                  *ecdsa.PrivateKey
 }
 
@@ -54,13 +57,17 @@ func WhenEvaluatingX402AccessBeforeEach(t *testing.T) *WhenEvaluatingX402AccessT
 		mockController,
 	)
 
+	mockAgentCollectionMembershipVerifier :=
+		identity_interfaces_mocks.NewMockAgentCollectionMembershipVerifierInterface(mockController)
+
 	// The node can settle on the rules' network; an unsettleable rule overrides this per Given.
 	facilitators := &runtime_common_settings.PaymentReceiveSettings{
-		"eip155:80002": runtime_common_settings.PaymentFacilitator{
-			Network:           "eip155:80002",
-			BaseUrl:           "https://facilitator.test",
-			MaxTimeoutSeconds: 90,
-		},
+		Facilitators: runtime_common_settings.PaymentFacilitatorsSettings{
+			"eip155:80002": runtime_common_settings.PaymentFacilitator{
+				Network:           "eip155:80002",
+				BaseUrl:           "https://facilitator.test",
+				MaxTimeoutSeconds: 90,
+			}},
 	}
 
 	return &WhenEvaluatingX402AccessTestingSuite{
@@ -70,6 +77,7 @@ func WhenEvaluatingX402AccessBeforeEach(t *testing.T) *WhenEvaluatingX402AccessT
 			mockPaymentReceiveRuleX402ConfigRepository,
 			mockPaymentReceiveRulePriceRepository,
 			services.NewX402PaymentVerifier(),
+			mockAgentCollectionMembershipVerifier,
 			facilitators,
 		),
 
@@ -77,6 +85,7 @@ func WhenEvaluatingX402AccessBeforeEach(t *testing.T) *WhenEvaluatingX402AccessT
 		mockPaymentReceiveRuleRepository:           mockPaymentReceiveRuleRepository,
 		mockPaymentReceiveRuleX402ConfigRepository: mockPaymentReceiveRuleX402ConfigRepository,
 		mockPaymentReceiveRulePriceRepository:      mockPaymentReceiveRulePriceRepository,
+		mockAgentCollectionMembershipVerifier:      mockAgentCollectionMembershipVerifier,
 		callerKey:                                  callerKey,
 	}
 }
@@ -132,6 +141,24 @@ func scopedRule(price string, patterns ...string) x402TestRule {
 	return x402TestRule{
 		config: x402TestAcceptOption(),
 		prices: []models.PaymentReceiveRulePrice{{Price: price, AddressPatterns: patterns}},
+	}
+}
+
+func collectionRule(price string, collection models.PaymentReceiveRulePriceCollection) x402TestRule {
+	return x402TestRule{
+		config: x402TestAcceptOption(),
+		prices: []models.PaymentReceiveRulePrice{{
+			Price:           price,
+			AddressPatterns: []string{},
+			Collections:     []models.PaymentReceiveRulePriceCollection{collection},
+		}},
+	}
+}
+
+func randomCollection() models.PaymentReceiveRulePriceCollection {
+	return models.PaymentReceiveRulePriceCollection{
+		Network: "eip155:80002",
+		Address: strings.ToLower(common_tests.RandomEthAddress().Hex()),
 	}
 }
 
@@ -294,6 +321,104 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomePaymentRequired, decision.Outcome)
+		})
+	})
+
+	t.Run("Given a JWT-proven caller a free price's collection covers", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should grant free access without a signature", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			collection := randomCollection()
+			suite.expectRules(collectionRule("0", collection))
+			suite.mockAgentCollectionMembershipVerifier.EXPECT().
+				IsMember("80002", common.HexToAddress(collection.Address), caller).
+				Return(true, nil).
+				Times(1)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				Address: caller.Hex(),
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
+			assert.Equal(t, caller.Hex(), decision.Payer)
+		})
+	})
+
+	t.Run("Given a JWT-proven caller outside a free price's collection", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should require payment", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			collection := randomCollection()
+			suite.expectRules(collectionRule("0", collection))
+			suite.mockAgentCollectionMembershipVerifier.EXPECT().
+				IsMember("80002", common.HexToAddress(collection.Address), caller).
+				Return(false, nil).
+				Times(1)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				Address: caller.Hex(),
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePaymentRequired, decision.Outcome)
+		})
+	})
+
+	t.Run("Given a JWT-proven caller a free price's patterns already cover", func(t *testing.T) {
+		t.Parallel()
+
+		// No IsMember expectation: reading the collection would fail the case.
+		t.Run("Should grant free access without reading the collection", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			rule := collectionRule("0", randomCollection())
+			rule.prices[0].AddressPatterns = []string{strings.ToLower(caller.Hex())}
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				Address: caller.Hex(),
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
+		})
+	})
+
+	t.Run("Given reading a collection's membership fails", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return an UnavailableError rather than a refusal", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			collection := randomCollection()
+			suite.expectRules(collectionRule("0", collection))
+			suite.mockAgentCollectionMembershipVerifier.EXPECT().
+				IsMember("80002", common.HexToAddress(collection.Address), caller).
+				Return(false, assert.AnError).
+				Times(1)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				Address: caller.Hex(),
+			})
+
+			assert.Nil(t, decision)
+			var unavailableError *apperrors.UnavailableError
+			if assert.ErrorAs(t, err, &unavailableError) {
+				assert.Equal(t, "collection_membership_unavailable", unavailableError.Code)
+			}
 		})
 	})
 
@@ -837,6 +962,166 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 			if assert.NotNil(t, decision.Nonce) {
 				assert.Equal(t, x402TestNonceDecimal(t), decision.Nonce.Value)
 				assert.WithinDuration(t, time.Now().Add(60*time.Second), decision.Nonce.ExpiresAt, 5*time.Second)
+			}
+		})
+	})
+
+	t.Run("Given a signed payer a free price's collection covers", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should grant free access rather than settle", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			collection := randomCollection()
+			rule := publicRule(testPrice)
+			rule.prices = append(rule.prices, collectionRule("0", collection).prices...)
+			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+			suite.mockAgentCollectionMembershipVerifier.EXPECT().
+				IsMember("80002", common.HexToAddress(collection.Address), caller).
+				Return(true, nil).
+				Times(1)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
+			assert.Nil(t, decision.Settlement)
+		})
+
+		t.Run("Should not advertise the collection's price", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			collection := randomCollection()
+			rule := publicRule(testPrice)
+			rule.prices = append(rule.prices, collectionRule("0", collection).prices...)
+			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+			suite.mockAgentCollectionMembershipVerifier.EXPECT().
+				IsMember("80002", common.HexToAddress(collection.Address), caller).
+				Return(true, nil).
+				Times(1)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			if assert.Len(t, decision.Accepts, 1) {
+				assert.Equal(t, testPrice, decision.Accepts[0].Amount)
+			}
+		})
+	})
+
+	t.Run("Given a signed payer of a public price whose free collection cannot be read", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should be payable", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			collection := randomCollection()
+			rule := publicRule(testPrice)
+			rule.prices = append(rule.prices, collectionRule("0", collection).prices...)
+			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+			suite.mockAgentCollectionMembershipVerifier.EXPECT().
+				IsMember("80002", common.HexToAddress(collection.Address), caller).
+				Return(false, assert.AnError).
+				Times(1)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePayable, decision.Outcome)
+		})
+	})
+
+	t.Run("Given a signed payer a paid collection price covers", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should be payable at that price", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			collection := randomCollection()
+			rule := collectionRule(testPrice, collection)
+			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+			suite.mockAgentCollectionMembershipVerifier.EXPECT().
+				IsMember("80002", common.HexToAddress(collection.Address), caller).
+				Return(true, nil).
+				Times(1)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePayable, decision.Outcome)
+			if assert.NotNil(t, decision.Settlement) {
+				assert.Equal(t, testPrice, decision.Settlement.Requirements.Amount)
+			}
+		})
+	})
+
+	t.Run("Given a signed payer and a paid collection price they did not sign", func(t *testing.T) {
+		t.Parallel()
+
+		// No IsMember expectation: an unsigned paid price is never read.
+		t.Run("Should not read the collection", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			rule := publicRule(testPrice)
+			rule.prices = append(rule.prices, collectionRule("5", randomCollection()).prices...)
+			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePayable, decision.Outcome)
+		})
+	})
+
+	t.Run("Given a signed payer only an unreadable collection could entitle", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return an UnavailableError rather than a refusal", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			collection := randomCollection()
+			rule := collectionRule(testPrice, collection)
+			header := suite.signedHeader(t, rule.config)
+			suite.expectRules(rule)
+			suite.mockAgentCollectionMembershipVerifier.EXPECT().
+				IsMember("80002", common.HexToAddress(collection.Address), caller).
+				Return(false, assert.AnError).
+				Times(1)
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				PaymentSignature: header,
+			})
+
+			assert.Nil(t, decision)
+			var unavailableError *apperrors.UnavailableError
+			if assert.ErrorAs(t, err, &unavailableError) {
+				assert.Equal(t, "collection_membership_unavailable", unavailableError.Code)
 			}
 		})
 	})

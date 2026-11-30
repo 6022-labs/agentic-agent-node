@@ -47,9 +47,19 @@ export const paymentReceiveRuleFormSchema = z
             .string()
             .trim()
             .regex(/^\d+(\.\d+)?$/, "Token units, e.g. 0.01 (0 = free)"),
-          addressPatterns: z
-            .array(z.string().refine(isValidPattern, "Not a valid regex"))
-            .min(1, "Add at least one caller, or allow anyone"),
+          addressPatterns: z.array(
+            z.string().refine(isValidPattern, "Not a valid regex")
+          ),
+          collections: z
+            .array(
+              z.object({
+                network: z.string().regex(/^eip155:\d+$/),
+                address: z
+                  .string()
+                  .regex(evmAddress, "Must be a collection contract address"),
+              })
+            )
+            .max(20, "At most 20 collections"),
         })
       )
       .min(1, "Add at least one price"),
@@ -57,6 +67,13 @@ export const paymentReceiveRuleFormSchema = z
   .superRefine((data, ctx) => {
     const seen = new Set<string>()
     data.prices.forEach((row, index) => {
+      if (row.addressPatterns.length === 0 && row.collections.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Add at least one caller or collection, or allow anyone",
+          path: ["prices", index, "addressPatterns"],
+        })
+      }
       const price = canonicalUnits(row.price)
       if (seen.has(price)) {
         ctx.addIssue({

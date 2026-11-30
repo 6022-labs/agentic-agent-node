@@ -1,4 +1,4 @@
-import { ExternalLink, Globe } from "lucide-react"
+import { Boxes, ExternalLink, Globe } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import {
@@ -7,8 +7,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { config } from "@/configs/env"
-import { EVERYONE_PATTERN } from "@/models/payment-receive-policy"
-import { audienceLabel } from "@/lib/token-format"
+import {
+  EVERYONE_PATTERN,
+  type PaymentReceiveRulePriceCollection,
+} from "@/models/payment-receive-policy"
+import { audienceLabel, formatNetwork } from "@/lib/token-format"
 
 const PAYMENTS_DOCS_URL = `${config.docsBaseUrl}/docs/agent/payments`
 
@@ -63,6 +66,44 @@ export function AudienceBadge({
           {patterns.map((pattern, index) => (
             <li key={`${pattern}-${index}`} className="break-all">
               {pattern}
+            </li>
+          ))}
+        </ul>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+// CollectionsBadge folds a price's collections into one badge with a tooltip list.
+export function CollectionsBadge({
+  collections,
+}: {
+  collections: PaymentReceiveRulePriceCollection[]
+}) {
+  if (collections.length === 0) return null
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Show all ${collections.length} collections`}
+        >
+          <Badge variant="outline">
+            <Boxes />
+            {collections.length === 1
+              ? "1 collection"
+              : `${collections.length} collections`}
+          </Badge>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="block max-w-sm p-2">
+        <ul className="max-h-60 space-y-0.5 overflow-y-auto font-mono text-xs select-text">
+          {collections.map((collection) => (
+            <li
+              key={`${collection.network}:${collection.address}`}
+              className="break-all"
+            >
+              {collection.address} ({formatNetwork(collection.network)})
             </li>
           ))}
         </ul>

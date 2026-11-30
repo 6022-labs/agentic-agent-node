@@ -1056,7 +1056,7 @@ const docTemplate = `{
                         }
                     },
                     "502": {
-                        "description": "chain_rpc_unavailable",
+                        "description": "chain_rpc_unavailable or collection_lookup_failed",
                         "schema": {
                             "$ref": "#/definitions/errors.UnavailableError"
                         }
@@ -1126,7 +1126,7 @@ const docTemplate = `{
                         }
                     },
                     "502": {
-                        "description": "chain_rpc_unavailable",
+                        "description": "chain_rpc_unavailable or collection_lookup_failed",
                         "schema": {
                             "$ref": "#/definitions/errors.UnavailableError"
                         }
@@ -2004,6 +2004,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/errors.InternalError"
                         }
+                    },
+                    "502": {
+                        "description": "collection_membership_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
                     }
                 }
             }
@@ -2392,6 +2398,17 @@ const docTemplate = `{
                 }
             }
         },
+        "requests.SavePaymentReceiveRulePriceCollectionRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "network": {
+                    "type": "string"
+                }
+            }
+        },
         "requests.SavePaymentReceiveRulePriceRequest": {
             "type": "object",
             "properties": {
@@ -2399,6 +2416,12 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "collections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/requests.SavePaymentReceiveRulePriceCollectionRequest"
                     }
                 },
                 "price": {
@@ -3125,6 +3148,17 @@ const docTemplate = `{
                 }
             }
         },
+        "responses.PaymentReceiveRulePriceCollectionResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "network": {
+                    "type": "string"
+                }
+            }
+        },
         "responses.PaymentReceiveRulePriceResponse": {
             "type": "object",
             "properties": {
@@ -3132,6 +3166,12 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "collections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/responses.PaymentReceiveRulePriceCollectionResponse"
                     }
                 },
                 "price": {

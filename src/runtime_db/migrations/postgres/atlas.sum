@@ -1,4 +1,4 @@
-h1:fyCZJjKIIaSBnnJVp/1eqzChh+h4kWq/w+qudF3xRHU=
+h1:Md8DiVy0b4wmhT/SZH4NZu5iABK/Egn8ZK2CZ4qP/tw=
 20260721111609_initial.sql h1:JRHKmxyEwO4QaMYk4sEl579eUAihTC6wcChWNVIrRsU=
 20260725141200_add_mcp_connection_allowed_tool_patterns.sql h1:uDTchsmM2ZQX9sdwcI7GsHS1yVO8AHE8MmyMRP//JOk=
 20260807004810_add_self_tools.sql h1:Kbj4/sOH9PkLvRCwjA1uz7gvk1hB8j+Sj2ObLFlczWc=
@@ -9,3 +9,4 @@ h1:fyCZJjKIIaSBnnJVp/1eqzChh+h4kWq/w+qudF3xRHU=
 20261102205942_add_payment_spend_tables.sql h1:0kH7bwYf4O5MdFW7bDXvSy+iETEgYnRJ4ycYXvGlLtc=
 20261128183432_add_payment_receive_nonces.sql h1:Dz96S0PUPH+/Vyh8MwTTHKd0JgBjDZ+OAGBNaMSrmco=
 20261129180245_add_jobs.sql h1:foYTBV/+C93Nn+e61rylhRDhTY7pDhUMOm9/+dE2gIM=
+20261130130242_add_receive_price_collections.sql h1:whpSmUmt8W9Wtrk3FWRpN7VW+m3C65gw4loRTdv+d2U=

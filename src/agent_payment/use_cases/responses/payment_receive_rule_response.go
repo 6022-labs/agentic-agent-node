@@ -21,8 +21,15 @@ type PaymentReceiveRuleResponse struct {
 
 // PaymentReceiveRulePriceResponse is one price of a rule and the payers it applies to.
 type PaymentReceiveRulePriceResponse struct {
-	Price           string   `json:"price"`
-	AddressPatterns []string `json:"addressPatterns"`
+	Price           string                                      `json:"price"`
+	AddressPatterns []string                                    `json:"addressPatterns"`
+	Collections     []PaymentReceiveRulePriceCollectionResponse `json:"collections"`
+}
+
+// PaymentReceiveRulePriceCollectionResponse is a price's AgentCollection.
+type PaymentReceiveRulePriceCollectionResponse struct {
+	Network string `json:"network"`
+	Address string `json:"address"`
 }
 
 // ToPaymentReceiveRuleResponse joins the rule with its prices and its method config blob.
@@ -39,6 +46,7 @@ func ToPaymentReceiveRuleResponse(
 		out = append(out, PaymentReceiveRulePriceResponse{
 			Price:           prices[i].Price,
 			AddressPatterns: prices[i].AddressPatterns,
+			Collections:     ToPaymentReceiveRulePriceCollectionResponses(prices[i].Collections),
 		})
 	}
 	return &PaymentReceiveRuleResponse{
@@ -50,4 +58,17 @@ func ToPaymentReceiveRuleResponse(
 		CreatedAt: m.CreatedAt,
 		UpdatedAt: m.UpdatedAt,
 	}
+}
+
+func ToPaymentReceiveRulePriceCollectionResponses(
+	collections []models.PaymentReceiveRulePriceCollection,
+) []PaymentReceiveRulePriceCollectionResponse {
+	out := make([]PaymentReceiveRulePriceCollectionResponse, 0, len(collections))
+	for i := range collections {
+		out = append(out, PaymentReceiveRulePriceCollectionResponse{
+			Network: collections[i].Network,
+			Address: collections[i].Address,
+		})
+	}
+	return out
 }

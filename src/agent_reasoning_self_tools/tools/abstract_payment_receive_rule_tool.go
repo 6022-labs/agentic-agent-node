@@ -16,13 +16,16 @@ func NewAbstractPaymentReceiveRuleTool() *AbstractPaymentReceiveRuleTool {
 func (t *AbstractPaymentReceiveRuleTool) savePaymentReceiveRuleProperties() map[string]models.ToolInputSchemeProperty {
 	price := utils.ObjectProperty(
 		"{price (non-negative integer string in the asset's atomic units, 0 = free), " +
-			"addressPatterns (payer addresses in any case, or regexes written in lowercase; \".*\" = anyone)}.",
+			"addressPatterns (payer addresses in any case, or regexes written in lowercase; \".*\" = anyone), " +
+			"collections ([{network (CAIP-2), address}] of 6022 agent collections " +
+			"whose agent wallets also get this price)}; at least one pattern or collection.",
 	)
 	return map[string]models.ToolInputSchemeProperty{
 		"name": utils.StringProperty("Rule name (1-64 characters)."),
 		"prices": utils.ArrayProperty(
 			"At least one price, each amount at most once; a free match lets a payer in, otherwise they must "+
-				"sign exactly one price whose patterns match them. Only prices open to \".*\" are advertised in a 402.",
+				"sign exactly one price whose patterns or collections match them. "+
+				"Only prices open to \".*\" are advertised in a 402.",
 			price,
 		),
 		"method": utils.StringProperty("Payment method; defaults to x402."),

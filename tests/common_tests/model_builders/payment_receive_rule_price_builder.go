@@ -13,6 +13,7 @@ type PaymentReceiveRulePriceBuilder struct {
 	paymentReceiveRuleId uuid.UUID
 	price                string
 	addressPatterns      []string
+	collections          []models.PaymentReceiveRulePriceCollection
 }
 
 func NewPaymentReceiveRulePriceBuilder() *PaymentReceiveRulePriceBuilder {
@@ -21,6 +22,7 @@ func NewPaymentReceiveRulePriceBuilder() *PaymentReceiveRulePriceBuilder {
 		paymentReceiveRuleId: uuid.New(),
 		price:                "10000",
 		addressPatterns:      []string{strings.ToLower(common_tests.RandomEthAddress().Hex())},
+		collections:          []models.PaymentReceiveRulePriceCollection{},
 	}
 }
 
@@ -44,11 +46,19 @@ func (b *PaymentReceiveRulePriceBuilder) WithAddressPatterns(patterns []string) 
 	return b
 }
 
+func (b *PaymentReceiveRulePriceBuilder) WithCollections(
+	collections []models.PaymentReceiveRulePriceCollection,
+) *PaymentReceiveRulePriceBuilder {
+	b.collections = collections
+	return b
+}
+
 func (b *PaymentReceiveRulePriceBuilder) Build() *models.PaymentReceiveRulePrice {
 	return &models.PaymentReceiveRulePrice{
 		Id:                   b.id,
 		PaymentReceiveRuleId: b.paymentReceiveRuleId,
 		Price:                b.price,
 		AddressPatterns:      b.addressPatterns,
+		Collections:          b.collections,
 	}
 }

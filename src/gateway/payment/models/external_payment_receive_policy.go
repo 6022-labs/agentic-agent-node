@@ -18,8 +18,15 @@ type ExternalPaymentReceiveRule struct {
 
 // ExternalPaymentReceiveRulePrice mirrors one price of a runtime rule and the payers it applies to.
 type ExternalPaymentReceiveRulePrice struct {
-	Price           string   `json:"price"`
-	AddressPatterns []string `json:"addressPatterns"`
+	Price           string                                      `json:"price"`
+	AddressPatterns []string                                    `json:"addressPatterns"`
+	Collections     []ExternalPaymentReceiveRulePriceCollection `json:"collections"`
+}
+
+// ExternalPaymentReceiveRulePriceCollection mirrors a price's AgentCollection.
+type ExternalPaymentReceiveRulePriceCollection struct {
+	Network string `json:"network"`
+	Address string `json:"address"`
 }
 
 // ExternalPaymentReceivePolicyPayload mirrors the runtime's policy head.

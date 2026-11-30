@@ -105,7 +105,10 @@ func (r *AgentCollectionsManagerRequester) ListCollections(chainId string) ([]mo
 
 		for _, info := range res.Infos {
 			collections = append(collections, models.AgentCollection{
-				Address:        info.CollectionAddress.Hex(),
+				AgentCollectionRef: models.AgentCollectionRef{
+					ChainId: chainId,
+					Address: info.CollectionAddress,
+				},
 				Name:           info.Name,
 				Description:    info.Description,
 				ModeratorCount: helper.ToUint64(info.ModeratorCount),

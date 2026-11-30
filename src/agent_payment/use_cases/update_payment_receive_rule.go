@@ -3,6 +3,8 @@ package use_cases
 import (
 	"context"
 
+	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"
+
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/repositories"
 	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
@@ -14,6 +16,7 @@ import (
 
 type UpdatePaymentReceiveRule struct {
 	*AbstractPaymentUseCase
+	agentCollectionVerifier identity_interfaces.AgentCollectionVerifierInterface
 }
 
 func NewUpdatePaymentReceiveRule(
@@ -22,6 +25,7 @@ func NewUpdatePaymentReceiveRule(
 	paymentReceiveRulePriceRepository repositories.PaymentReceiveRulePriceRepositoryInterface,
 	paymentReceiveMethodStrategies payment_interfaces.PaymentReceiveMethodStrategiesInterface,
 	unitOfWorkFactory runtime_common_interfaces.UnitOfWorkFactoryInterface,
+	agentCollectionVerifier identity_interfaces.AgentCollectionVerifierInterface,
 ) *UpdatePaymentReceiveRule {
 	return &UpdatePaymentReceiveRule{
 		AbstractPaymentUseCase: NewAbstractPaymentUseCase(
@@ -31,6 +35,7 @@ func NewUpdatePaymentReceiveRule(
 			paymentReceiveMethodStrategies,
 			unitOfWorkFactory,
 		),
+		agentCollectionVerifier: agentCollectionVerifier,
 	}
 }
 
@@ -47,6 +52,9 @@ func (u *UpdatePaymentReceiveRule) Execute(
 		return nil, errors.NewValidationError("method", "unsupported payment method")
 	}
 	if err := strategy.Validate(ctx, &request.SavePaymentReceiveRuleRequest); err != nil {
+		return nil, err
+	}
+	if err := u.verifyCollections(u.agentCollectionVerifier, request.Prices); err != nil {
 		return nil, err
 	}
 

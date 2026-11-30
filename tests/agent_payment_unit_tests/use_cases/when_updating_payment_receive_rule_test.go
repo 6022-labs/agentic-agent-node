@@ -8,8 +8,10 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/use_cases/requests"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	identity_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_identity_mocks/services_mocks/interfaces_mocks"
 	payment_repositories_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_payment_mocks/repositories_mocks"
 	payment_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_payment_mocks/services_mocks/interfaces_mocks"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests/model_builders"
 	runtime_common_mocks "github.com/6022-labs/agentic-agent-node/tests/runtime_common_mocks/services_mocks/interfaces_mocks"
 	"github.com/google/uuid"
@@ -25,6 +27,7 @@ type WhenUpdatingPaymentReceiveRuleTestingSuite struct {
 	mockPaymentReceiveRuleRepository      *payment_repositories_mocks.MockPaymentReceiveRuleRepositoryInterface
 	mockPaymentReceiveRulePriceRepository *payment_repositories_mocks.MockPaymentReceiveRulePriceRepositoryInterface
 	mockStrategy                          *payment_interfaces_mocks.MockPaymentReceiveMethodStrategyInterface
+	mockAgentCollectionVerifier           *identity_interfaces_mocks.MockAgentCollectionVerifierInterface
 	mockUnitOfWorkFactory                 *runtime_common_mocks.MockUnitOfWorkFactoryInterface
 	mockUnitOfWork                        *runtime_common_mocks.MockUnitOfWorkInterface
 	unitOfWorkCtx                         context.Context
@@ -42,6 +45,7 @@ func WhenUpdatingPaymentReceiveRuleBeforeEach(t *testing.T) *WhenUpdatingPayment
 	mockPaymentReceiveRulePriceRepository :=
 		payment_repositories_mocks.NewMockPaymentReceiveRulePriceRepositoryInterface(mockController)
 	strategies, mockStrategy := newMockStrategies(mockController)
+	mockAgentCollectionVerifier := identity_interfaces_mocks.NewMockAgentCollectionVerifierInterface(mockController)
 	mockUnitOfWorkFactory := runtime_common_mocks.NewMockUnitOfWorkFactoryInterface(mockController)
 	mockUnitOfWork, unitOfWorkCtx := newMockUnitOfWork(mockController)
 
@@ -52,12 +56,14 @@ func WhenUpdatingPaymentReceiveRuleBeforeEach(t *testing.T) *WhenUpdatingPayment
 			mockPaymentReceiveRulePriceRepository,
 			strategies,
 			mockUnitOfWorkFactory,
+			mockAgentCollectionVerifier,
 		),
 
 		mockPaymentReceivePolicyProvider:      mockPaymentReceivePolicyProvider,
 		mockPaymentReceiveRuleRepository:      mockPaymentReceiveRuleRepository,
 		mockPaymentReceiveRulePriceRepository: mockPaymentReceiveRulePriceRepository,
 		mockStrategy:                          mockStrategy,
+		mockAgentCollectionVerifier:           mockAgentCollectionVerifier,
 		mockUnitOfWorkFactory:                 mockUnitOfWorkFactory,
 		mockUnitOfWork:                        mockUnitOfWork,
 		unitOfWorkCtx:                         unitOfWorkCtx,
@@ -108,6 +114,7 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 				suite.mockPaymentReceiveRulePriceRepository,
 				newUnsupportedMethodStrategies(gomock.NewController(t)),
 				suite.mockUnitOfWorkFactory,
+				suite.mockAgentCollectionVerifier,
 			)
 
 			rule, err := sut.Execute(ctx, generateUpdatePaymentReceiveRuleRequest(uuid.New()))
@@ -141,6 +148,35 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
 			assert.Equal(t, "config.network", validationErr.Field)
+		})
+	})
+
+	t.Run("Given a price's collection is not a 6022 agent collection", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenUpdatingPaymentReceiveRuleTestingSuite) {
+			suite.mockStrategy.EXPECT().Validate(gomock.Any(), gomock.Any()).Return(nil).Times(1)
+			suite.mockAgentCollectionVerifier.EXPECT().
+				VerifyAll(gomock.Any()).
+				Return(0, apperrors.ErrUnknownCollection).
+				Times(1)
+		}
+
+		t.Run("Should return the validation error before touching the rule", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingPaymentReceiveRuleBeforeEach(t)
+			initSuite(suite)
+
+			request := generateUpdatePaymentReceiveRuleRequest(uuid.New())
+			request.Prices = generateSavePaymentReceiveRuleRequestWithCollection(common_tests.RandomEthAddress()).Prices
+
+			rule, err := suite.sut.Execute(ctx, request)
+
+			assert.Nil(t, rule)
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationErr)
+			assert.Equal(t, "prices[1].collections[0].address", validationErr.Field)
 		})
 	})
 
@@ -622,6 +658,7 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 						PaymentReceiveRuleId: rule.Id,
 						Price:                "10000",
 						AddressPatterns:      []string{".*"},
+						Collections:          []models.PaymentReceiveRulePriceCollection{},
 					}).
 					Return(price, nil).
 					Times(1),

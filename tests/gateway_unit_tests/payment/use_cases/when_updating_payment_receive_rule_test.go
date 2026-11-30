@@ -163,7 +163,13 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 				DoAndReturn(func(_ context.Context, id string, rule *models.ExternalPaymentReceiveRule) (*models.ExternalPaymentReceiveRule, error) {
 					assert.Equal(t, "Renamed", rule.Name)
 					assert.Equal(t, []models.ExternalPaymentReceiveRulePrice{
-						{Price: "0", AddressPatterns: []string{"0xowner"}},
+						{
+							Price:           "0",
+							AddressPatterns: []string{"0xowner"},
+							Collections: []models.ExternalPaymentReceiveRulePriceCollection{
+								{Network: "eip155:137", Address: "0xcollection"},
+							},
+						},
 						{Price: "1000", AddressPatterns: []string{".*"}},
 					}, rule.Prices)
 					rule.Id = id
@@ -186,7 +192,13 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 						Name:   "Renamed",
 						Method: "x402",
 						Prices: []requests.SavePaymentReceiveRulePriceRequest{
-							{Price: "0", AddressPatterns: []string{"0xowner"}},
+							{
+								Price:           "0",
+								AddressPatterns: []string{"0xowner"},
+								Collections: []requests.SavePaymentReceiveRulePriceCollectionRequest{
+									{Network: "eip155:137", Address: "0xcollection"},
+								},
+							},
 							{Price: "1000", AddressPatterns: []string{".*"}},
 						},
 						Config: json.RawMessage(`{"network":"eip155:80002"}`),

@@ -2,6 +2,7 @@ package repositories_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,6 +114,36 @@ func TestWhenListingPaymentReceiveRulePricesByRuleId(t *testing.T) {
 					if assert.Len(t, prices, 2) {
 						assert.Equal(t, "2000", prices[0].Price)
 						assert.Equal(t, "0", prices[1].Price)
+					}
+				})
+			})
+
+			t.Run("Given a price open to collections", func(t *testing.T) {
+				t.Parallel()
+
+				t.Run("Should return its collections", func(t *testing.T) {
+					t.Parallel()
+					suite := WhenListingPaymentReceiveRulePricesByRuleIdBeforeEach(tc)
+					defer WhenListingPaymentReceiveRulePricesByRuleIdAfterEach(suite)
+
+					collections := []models.PaymentReceiveRulePriceCollection{{
+						Network: "eip155:137",
+						Address: strings.ToLower(common_tests.RandomEthAddress().Hex()),
+					}}
+					_, err := suite.sut.Create(
+						context.Background(),
+						model_builders.NewPaymentReceiveRulePriceBuilder().
+							WithPaymentReceiveRuleId(suite.rule.Id).
+							WithCollections(collections).
+							Build(),
+					)
+					assert.NoError(t, err)
+
+					prices, err := suite.sut.ListByRuleId(context.Background(), suite.rule.Id)
+
+					assert.NoError(t, err)
+					if assert.Len(t, prices, 1) {
+						assert.Equal(t, collections, prices[0].Collections)
 					}
 				})
 			})

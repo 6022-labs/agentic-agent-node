@@ -65,7 +65,7 @@ func (u *GetBlockchainConfig) facilitatorNetwork(chainId string) *string {
 		return nil
 	}
 	network := helpers.FormatCaip2(evmChainId)
-	if _, ok := u.paymentReceiveSettings.BaseUrlFor(network); !ok {
+	if _, ok := u.paymentReceiveSettings.Facilitators.BaseUrlFor(network); !ok {
 		return nil
 	}
 	return &network

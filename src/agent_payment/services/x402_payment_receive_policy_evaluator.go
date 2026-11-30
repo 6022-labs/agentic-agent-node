@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"strconv"
 	"strings"
 	"time"
 
+	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/repositories"
 	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	"github.com/ethereum/go-ethereum/common"
@@ -37,6 +40,7 @@ type X402PaymentReceivePolicyEvaluator struct {
 	paymentReceiveRuleX402ConfigRepository repositories.PaymentReceiveRuleX402ConfigRepositoryInterface
 	paymentReceiveRulePriceRepository      repositories.PaymentReceiveRulePriceRepositoryInterface
 	x402PaymentVerifier                    payment_interfaces.X402PaymentVerifierInterface
+	agentCollectionMembershipVerifier      identity_interfaces.AgentCollectionMembershipVerifierInterface
 	paymentReceiveSettings                 *runtime_common_settings.PaymentReceiveSettings
 }
 
@@ -46,6 +50,7 @@ func NewX402PaymentReceivePolicyEvaluator(
 	paymentReceiveRuleX402ConfigRepository repositories.PaymentReceiveRuleX402ConfigRepositoryInterface,
 	paymentReceiveRulePriceRepository repositories.PaymentReceiveRulePriceRepositoryInterface,
 	x402PaymentVerifier payment_interfaces.X402PaymentVerifierInterface,
+	agentCollectionMembershipVerifier identity_interfaces.AgentCollectionMembershipVerifierInterface,
 	paymentReceiveSettings *runtime_common_settings.PaymentReceiveSettings,
 ) *X402PaymentReceivePolicyEvaluator {
 	return &X402PaymentReceivePolicyEvaluator{
@@ -54,6 +59,7 @@ func NewX402PaymentReceivePolicyEvaluator(
 		paymentReceiveRuleX402ConfigRepository: paymentReceiveRuleX402ConfigRepository,
 		paymentReceiveRulePriceRepository:      paymentReceiveRulePriceRepository,
 		x402PaymentVerifier:                    x402PaymentVerifier,
+		agentCollectionMembershipVerifier:      agentCollectionMembershipVerifier,
 		paymentReceiveSettings:                 paymentReceiveSettings,
 	}
 }
@@ -68,12 +74,19 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 	}
 
 	// A JWT-proven caller only ever buys free access; anything priced needs a signature.
-	if len(credentials.Address) != 0 && e.matchesFreeOffer(offers, common.HexToAddress(credentials.Address)) {
-		return &payment_interfaces.PaymentReceiveAccessDecision{
-			Outcome: enums.PaymentReceiveAccessOutcomeFree,
-			Payer:   common.HexToAddress(credentials.Address).Hex(),
-			Accepts: e.advertisedRequirements(offers),
-		}, nil
+	if len(credentials.Address) != 0 {
+		free, err := e.matchesFreeOffer(offers, common.HexToAddress(credentials.Address))
+		if free {
+			return &payment_interfaces.PaymentReceiveAccessDecision{
+				Outcome: enums.PaymentReceiveAccessOutcomeFree,
+				Payer:   common.HexToAddress(credentials.Address).Hex(),
+				Accepts: e.advertisedRequirements(offers),
+			}, nil
+		}
+		// A failed collection read only matters if no signature decides the call.
+		if err != nil && len(credentials.PaymentSignature) == 0 {
+			return nil, err
+		}
 	}
 
 	if len(credentials.PaymentSignature) == 0 {
@@ -103,15 +116,14 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 		return e.paymentRequired(offers, "invalid_payment_signature"), nil
 	}
 	// The nonce is kept until the signature expires, so a far expiry would pin its row indefinitely.
-	maxValidity := time.Duration(e.paymentReceiveSettings.MaxTimeoutSecondsFor(payload.Accepted.Network)) * time.Second
+	maxValidity := time.Duration(
+		e.paymentReceiveSettings.Facilitators.MaxTimeoutSecondsFor(payload.Accepted.Network),
+	) * time.Second
 	if nonce.ExpiresAt.After(time.Now().Add(maxValidity + signerClockAheadTolerance)) {
 		return e.paymentRequired(offers, "authorization_validity_too_long"), nil
 	}
 
-	entitled := e.entitledOffers(offers, recovered, payer)
-	if len(entitled) == 0 {
-		return e.paymentRequired(offers, "no_matching_payment_requirements"), nil
-	}
+	entitled, membershipErr := e.entitledOffers(offers, recovered, payer, payload)
 	if lo.ContainsBy(entitled, func(offer *x402ReceiveOffer) bool { return offer.price.IsFree() }) {
 		return &payment_interfaces.PaymentReceiveAccessDecision{
 			Outcome: enums.PaymentReceiveAccessOutcomeFree,
@@ -122,10 +134,17 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 	}
 	settled, found := lo.Find(entitled, func(offer *x402ReceiveOffer) bool { return e.paysExactly(payload, offer) })
 	if !found {
+		// An unread collection might have entitled the payer.
+		if membershipErr != nil {
+			return nil, membershipErr
+		}
+		if len(entitled) == 0 {
+			return e.paymentRequired(offers, "no_matching_payment_requirements"), nil
+		}
 		return e.paymentRequired(offers, "invalid_exact_evm_payload_authorization_value_mismatch"), nil
 	}
 
-	baseUrl, _ := e.paymentReceiveSettings.BaseUrlFor(settled.config.Network)
+	baseUrl, _ := e.paymentReceiveSettings.Facilitators.BaseUrlFor(settled.config.Network)
 	return &payment_interfaces.PaymentReceiveAccessDecision{
 		Outcome: enums.PaymentReceiveAccessOutcomePayable,
 		Payer:   payer.Hex(),
@@ -238,13 +257,64 @@ func (e *X402PaymentReceivePolicyEvaluator) isPublic(price *models.PaymentReceiv
 	return false
 }
 
-func (e *X402PaymentReceivePolicyEvaluator) matchesFreeOffer(offers []x402ReceiveOffer, address common.Address) bool {
+// matchesFreeOffer returns the first failed collection read alongside a miss.
+func (e *X402PaymentReceivePolicyEvaluator) matchesFreeOffer(
+	offers []x402ReceiveOffer,
+	address common.Address,
+) (bool, error) {
+	var membershipErr error
 	for i := range offers {
-		if offers[i].price.Matches(address.Hex()) && offers[i].price.IsFree() {
-			return true
+		if !offers[i].price.IsFree() {
+			continue
+		}
+		if offers[i].price.Matches(address.Hex()) {
+			return true, nil
+		}
+		admitted, err := e.admitsByCollection(offers[i].price, address)
+		if err != nil {
+			membershipErr = lo.Ternary(membershipErr == nil, err, membershipErr)
+			continue
+		}
+		if admitted {
+			return true, nil
 		}
 	}
-	return false
+	return false, membershipErr
+}
+
+func (e *X402PaymentReceivePolicyEvaluator) admitsByCollection(
+	price *models.PaymentReceiveRulePrice,
+	address common.Address,
+) (bool, error) {
+	for _, collection := range price.Collections {
+		member, err := e.isCollectionMember(collection, address)
+		if err != nil {
+			return false, apperrors.NewUnavailableError(
+				"collection_membership_unavailable",
+				"could not read collection membership",
+				err,
+			)
+		}
+		if member {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (e *X402PaymentReceivePolicyEvaluator) isCollectionMember(
+	collection models.PaymentReceiveRulePriceCollection,
+	address common.Address,
+) (bool, error) {
+	chainId, err := helpers.ParseCaip2(collection.Network)
+	if err != nil {
+		return false, err
+	}
+	return e.agentCollectionMembershipVerifier.IsMember(
+		strconv.FormatUint(chainId, 10),
+		common.HexToAddress(collection.Address),
+		address,
+	)
 }
 
 // matchConfigs returns the tokens the payload could pay, once each.
@@ -298,29 +368,45 @@ func (e *X402PaymentReceivePolicyEvaluator) recoverAgainstCandidates(
 	return payer, recovered, nil
 }
 
-// entitledOffers are the payer's prices on a recovered token, skipping unsettleable paid ones.
+// entitledOffers reads collections only for free prices and the signed one.
 func (e *X402PaymentReceivePolicyEvaluator) entitledOffers(
 	offers []x402ReceiveOffer,
 	recovered []*models.PaymentReceiveRuleX402Config,
 	payer common.Address,
-) []*x402ReceiveOffer {
+	payload *x402.PaymentPayload,
+) ([]*x402ReceiveOffer, error) {
 	var entitled []*x402ReceiveOffer
+	var membershipErr error
 	for i := range offers {
 		candidate := &offers[i]
-		if !lo.Contains(recovered, candidate.config) || !candidate.price.Matches(payer.Hex()) {
+		if !lo.Contains(recovered, candidate.config) {
 			continue
 		}
 		if _, ok := new(big.Int).SetString(candidate.price.Price, 10); !ok || e.unsettleablePaidOffer(*candidate) {
 			continue
 		}
-		entitled = append(entitled, candidate)
+		if candidate.price.Matches(payer.Hex()) {
+			entitled = append(entitled, candidate)
+			continue
+		}
+		if !candidate.price.IsFree() && !e.paysExactly(payload, candidate) {
+			continue
+		}
+		admitted, err := e.admitsByCollection(candidate.price, payer)
+		if err != nil {
+			membershipErr = lo.Ternary(membershipErr == nil, err, membershipErr)
+			continue
+		}
+		if admitted {
+			entitled = append(entitled, candidate)
+		}
 	}
-	return entitled
+	return entitled, membershipErr
 }
 
 // unsettleablePaidOffer is a paid price whose network has no facilitator — never advertised or honored.
 func (e *X402PaymentReceivePolicyEvaluator) unsettleablePaidOffer(offer x402ReceiveOffer) bool {
-	_, hasFacilitator := e.paymentReceiveSettings.BaseUrlFor(offer.config.Network)
+	_, hasFacilitator := e.paymentReceiveSettings.Facilitators.BaseUrlFor(offer.config.Network)
 	return !offer.price.IsFree() && !hasFacilitator
 }
 
@@ -349,7 +435,7 @@ func (e *X402PaymentReceivePolicyEvaluator) toPaymentRequirements(offer x402Rece
 		Asset: common.HexToAddress(offer.config.Asset).Hex(),
 		PayTo: offer.config.PayTo,
 		// Free prices advertise it too: the evaluator refuses a signature that outlives it.
-		MaxTimeoutSeconds: e.paymentReceiveSettings.MaxTimeoutSecondsFor(offer.config.Network),
+		MaxTimeoutSeconds: e.paymentReceiveSettings.Facilitators.MaxTimeoutSecondsFor(offer.config.Network),
 		Extra:             extra,
 	}
 }
