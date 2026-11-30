@@ -26,7 +26,7 @@ import (
 type WhenSigningTypedDataTestingSuite struct {
 	sut *use_cases.SignTypedData
 
-	mockTypedDataSigner                 *identity_mocks.MockTypedDataSignerInterface
+	mockEip712Signer                    *identity_mocks.MockEip712SignerInterface
 	mockTypedDataSpendQuoter            *interfaces_mocks.MockTypedDataSpendQuoterInterface
 	mockX402PaymentSpendPolicyEvaluator *interfaces_mocks.MockX402PaymentSpendPolicyEvaluatorInterface
 }
@@ -34,7 +34,7 @@ type WhenSigningTypedDataTestingSuite struct {
 func WhenSigningTypedDataBeforeEach(t *testing.T) *WhenSigningTypedDataTestingSuite {
 	mockController := gomock.NewController(t)
 
-	mockTypedDataSigner := identity_mocks.NewMockTypedDataSignerInterface(mockController)
+	mockEip712Signer := identity_mocks.NewMockEip712SignerInterface(mockController)
 	mockTypedDataSpendQuoter := interfaces_mocks.NewMockTypedDataSpendQuoterInterface(mockController)
 	mockX402PaymentSpendPolicyEvaluator := interfaces_mocks.NewMockX402PaymentSpendPolicyEvaluatorInterface(
 		mockController,
@@ -42,12 +42,12 @@ func WhenSigningTypedDataBeforeEach(t *testing.T) *WhenSigningTypedDataTestingSu
 
 	return &WhenSigningTypedDataTestingSuite{
 		sut: use_cases.NewSignTypedData(
-			mockTypedDataSigner,
+			mockEip712Signer,
 			mockTypedDataSpendQuoter,
 			mockX402PaymentSpendPolicyEvaluator,
 			zap.NewNop(),
 		),
-		mockTypedDataSigner:                 mockTypedDataSigner,
+		mockEip712Signer:                    mockEip712Signer,
 		mockTypedDataSpendQuoter:            mockTypedDataSpendQuoter,
 		mockX402PaymentSpendPolicyEvaluator: mockX402PaymentSpendPolicyEvaluator,
 	}
@@ -134,7 +134,7 @@ func TestWhenSigningTypedData(t *testing.T) {
 		request := &requests.SignTypedDataRequest{TypedData: typedData}
 		initSuite := func(suite *WhenSigningTypedDataTestingSuite) {
 			suite.mockTypedDataSpendQuoter.EXPECT().Quote(typedData).Return(quote, amount, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().
+			suite.mockEip712Signer.EXPECT().
 				WalletAddress(ctx).
 				Return(common.Address{}, errors.New("node wallet not bootstrapped")).
 				Times(1)
@@ -163,7 +163,7 @@ func TestWhenSigningTypedData(t *testing.T) {
 		request := &requests.SignTypedDataRequest{TypedData: typedData}
 		initSuite := func(suite *WhenSigningTypedDataTestingSuite) {
 			suite.mockTypedDataSpendQuoter.EXPECT().Quote(typedData).Return(quote, amount, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
+			suite.mockEip712Signer.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
 			suite.mockX402PaymentSpendPolicyEvaluator.EXPECT().
 				Authorize(ctx, quote, amount).
 				Return(nil, apperrors.NewInternalError("spend_policy_failed", nil)).
@@ -192,7 +192,7 @@ func TestWhenSigningTypedData(t *testing.T) {
 		request := &requests.SignTypedDataRequest{TypedData: typedData}
 		initSuite := func(suite *WhenSigningTypedDataTestingSuite) {
 			suite.mockTypedDataSpendQuoter.EXPECT().Quote(typedData).Return(quote, amount, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
+			suite.mockEip712Signer.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
 			suite.mockX402PaymentSpendPolicyEvaluator.EXPECT().
 				Authorize(ctx, quote, amount).
 				Return(nil, apperrors.NewUnauthorizedError("spend_cap_exceeded", "")).
@@ -221,12 +221,12 @@ func TestWhenSigningTypedData(t *testing.T) {
 		request := &requests.SignTypedDataRequest{TypedData: typedData}
 		initSuite := func(suite *WhenSigningTypedDataTestingSuite) {
 			suite.mockTypedDataSpendQuoter.EXPECT().Quote(typedData).Return(quote, amount, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
+			suite.mockEip712Signer.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
 			suite.mockX402PaymentSpendPolicyEvaluator.EXPECT().
 				Authorize(ctx, quote, amount).
 				Return(reservation, nil).
 				Times(1)
-			suite.mockTypedDataSigner.EXPECT().
+			suite.mockEip712Signer.EXPECT().
 				SignTypedData(ctx, typedData).
 				Return("", errors.New("node wallet not bootstrapped")).
 				Times(1)
@@ -276,12 +276,12 @@ func TestWhenSigningTypedData(t *testing.T) {
 		request := &requests.SignTypedDataRequest{TypedData: typedData}
 		initSuite := func(suite *WhenSigningTypedDataTestingSuite) {
 			suite.mockTypedDataSpendQuoter.EXPECT().Quote(typedData).Return(quote, amount, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
+			suite.mockEip712Signer.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
 			suite.mockX402PaymentSpendPolicyEvaluator.EXPECT().
 				Authorize(ctx, quote, amount).
 				Return(reservation, nil).
 				Times(1)
-			suite.mockTypedDataSigner.EXPECT().
+			suite.mockEip712Signer.EXPECT().
 				SignTypedData(ctx, typedData).
 				Return("", errors.New("node wallet not bootstrapped")).
 				Times(1)
@@ -314,8 +314,8 @@ func TestWhenSigningTypedData(t *testing.T) {
 		request := &requests.SignTypedDataRequest{TypedData: typedData}
 		initSuite := func(suite *WhenSigningTypedDataTestingSuite) {
 			suite.mockTypedDataSpendQuoter.EXPECT().Quote(typedData).Return(nil, nil, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().
+			suite.mockEip712Signer.EXPECT().WalletAddress(ctx).Return(walletAddress, nil).Times(1)
+			suite.mockEip712Signer.EXPECT().
 				SignTypedData(ctx, typedData).
 				Return("", errors.New("node wallet not bootstrapped")).
 				Times(1)
@@ -345,8 +345,8 @@ func TestWhenSigningTypedData(t *testing.T) {
 		address := common_tests.RandomEthAddress()
 		initSuite := func(suite *WhenSigningTypedDataTestingSuite) {
 			suite.mockTypedDataSpendQuoter.EXPECT().Quote(typedData).Return(nil, nil, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().SignTypedData(ctx, typedData).Return("0xdead", nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().WalletAddress(ctx).Return(address, nil).Times(1)
+			suite.mockEip712Signer.EXPECT().SignTypedData(ctx, typedData).Return("0xdead", nil).Times(1)
+			suite.mockEip712Signer.EXPECT().WalletAddress(ctx).Return(address, nil).Times(1)
 		}
 
 		// No Authorize expectation: only token payloads are charged against the policy.
@@ -376,8 +376,8 @@ func TestWhenSigningTypedData(t *testing.T) {
 				Authorize(ctx, quote, amount).
 				Return(reservation, nil).
 				Times(1)
-			suite.mockTypedDataSigner.EXPECT().SignTypedData(ctx, typedData).Return("0xdead", nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().WalletAddress(ctx).Return(address, nil).Times(1)
+			suite.mockEip712Signer.EXPECT().SignTypedData(ctx, typedData).Return("0xdead", nil).Times(1)
+			suite.mockEip712Signer.EXPECT().WalletAddress(ctx).Return(address, nil).Times(1)
 		}
 
 		t.Run("Should return the signature and the signing address", func(t *testing.T) {

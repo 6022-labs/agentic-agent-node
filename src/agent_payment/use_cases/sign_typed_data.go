@@ -14,20 +14,20 @@ import (
 
 // SignTypedData signs any EIP-712 payload, charging the ones that move tokens against the spend policy first.
 type SignTypedData struct {
-	typedDataSigner                 identity_interfaces.TypedDataSignerInterface
+	eip712Signer                    identity_interfaces.Eip712SignerInterface
 	typedDataSpendQuoter            payment_interfaces.TypedDataSpendQuoterInterface
 	x402PaymentSpendPolicyEvaluator payment_interfaces.X402PaymentSpendPolicyEvaluatorInterface
 	logger                          *zap.Logger
 }
 
 func NewSignTypedData(
-	typedDataSigner identity_interfaces.TypedDataSignerInterface,
+	eip712Signer identity_interfaces.Eip712SignerInterface,
 	typedDataSpendQuoter payment_interfaces.TypedDataSpendQuoterInterface,
 	x402PaymentSpendPolicyEvaluator payment_interfaces.X402PaymentSpendPolicyEvaluatorInterface,
 	logger *zap.Logger,
 ) *SignTypedData {
 	return &SignTypedData{
-		typedDataSigner:                 typedDataSigner,
+		eip712Signer:                    eip712Signer,
 		typedDataSpendQuoter:            typedDataSpendQuoter,
 		x402PaymentSpendPolicyEvaluator: x402PaymentSpendPolicyEvaluator,
 		logger:                          logger,
@@ -47,7 +47,7 @@ func (u *SignTypedData) Execute(
 		return nil, err
 	}
 	// Read before any spend is recorded, so this failure never leaves one to give back.
-	address, err := u.typedDataSigner.WalletAddress(ctx)
+	address, err := u.eip712Signer.WalletAddress(ctx)
 	if err != nil {
 		return nil, errors.NewInternalError("wallet_address_unavailable", err)
 	}
@@ -65,7 +65,7 @@ func (u *SignTypedData) Execute(
 		}
 	}
 
-	signature, err := u.typedDataSigner.SignTypedData(ctx, request.TypedData)
+	signature, err := u.eip712Signer.SignTypedData(ctx, request.TypedData)
 	if err != nil {
 		// The caller's error matters more than a failed refund.
 		if reservation != nil {

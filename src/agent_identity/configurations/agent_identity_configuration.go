@@ -93,8 +93,8 @@ func AddAgentIdentityConfiguration(container *dig.Container) {
 	}
 
 	if err := container.Provide(
-		services.NewTypedDataSigner,
-		dig.As(new(identity_interfaces.TypedDataSignerInterface)),
+		services.NewEip712Signer,
+		dig.As(new(identity_interfaces.Eip712SignerInterface)),
 	); err != nil {
 		panic(err)
 	}

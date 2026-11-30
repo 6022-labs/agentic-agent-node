@@ -13,21 +13,21 @@ import (
 
 const digestLength = 32
 
-// TypedDataSigner signs EIP-712 digests; AgentCardSigner commits to a SHA-256 JWS digest instead.
-type TypedDataSigner struct {
+// Eip712Signer signs EIP-712 digests; AgentCardSigner commits to a SHA-256 JWS digest instead.
+type Eip712Signer struct {
 	*AbstractWalletSigner
 }
 
-func NewTypedDataSigner(
+func NewEip712Signer(
 	agentResolver identity_interfaces.AgentResolverInterface,
 	walletCredentialsStorage identity_interfaces.WalletCredentialsStorageInterface,
-) *TypedDataSigner {
-	return &TypedDataSigner{
+) *Eip712Signer {
+	return &Eip712Signer{
 		AbstractWalletSigner: NewAbstractWalletSigner(agentResolver, walletCredentialsStorage),
 	}
 }
 
-func (s *TypedDataSigner) SignDigest(ctx context.Context, digest []byte) ([]byte, error) {
+func (s *Eip712Signer) SignDigest(ctx context.Context, digest []byte) ([]byte, error) {
 	if len(digest) != digestLength {
 		return nil, fmt.Errorf("digest must be %d bytes", digestLength)
 	}
@@ -46,7 +46,7 @@ func (s *TypedDataSigner) SignDigest(ctx context.Context, digest []byte) ([]byte
 	return signature, nil
 }
 
-func (s *TypedDataSigner) SignTypedData(ctx context.Context, typedData *apitypes.TypedData) (string, error) {
+func (s *Eip712Signer) SignTypedData(ctx context.Context, typedData *apitypes.TypedData) (string, error) {
 	digest, _, err := apitypes.TypedDataAndHash(*typedData)
 	if err != nil {
 		return "", fmt.Errorf("hash typed data: %w", err)
@@ -59,7 +59,7 @@ func (s *TypedDataSigner) SignTypedData(ctx context.Context, typedData *apitypes
 	return hexutil.Encode(signature), nil
 }
 
-func (s *TypedDataSigner) WalletAddress(ctx context.Context) (common.Address, error) {
+func (s *Eip712Signer) WalletAddress(ctx context.Context) (common.Address, error) {
 	key, err := s.load(ctx)
 	if err != nil {
 		return common.Address{}, err
