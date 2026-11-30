@@ -2,9 +2,13 @@ package requests
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
 )
+
+// maxRuleCollections bounds on-chain reads per save.
+const maxRuleCollections = 50
 
 // SavePaymentReceiveRuleRequest prices one token: Config names it, validated by the method's strategy.
 type SavePaymentReceiveRuleRequest struct {
@@ -30,6 +34,22 @@ func (a *SavePaymentReceiveRuleRequest) ValidateAndSanitize() error {
 			return errors.NewValidationError("prices", "each price may appear only once")
 		}
 		seen[a.Prices[i].Price] = true
+	}
+	return a.validateCollectionCount()
+}
+
+func (a *SavePaymentReceiveRuleRequest) validateCollectionCount() error {
+	distinct := map[SavePaymentReceiveRulePriceCollectionRequest]bool{}
+	for i := range a.Prices {
+		for _, collection := range a.Prices[i].Collections {
+			distinct[collection] = true
+		}
+	}
+	if len(distinct) > maxRuleCollections {
+		return errors.NewValidationError(
+			"prices",
+			fmt.Sprintf("at most %d distinct collections across all prices", maxRuleCollections),
+		)
 	}
 	return nil
 }

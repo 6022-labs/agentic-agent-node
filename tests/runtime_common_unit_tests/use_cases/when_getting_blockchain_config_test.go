@@ -38,7 +38,9 @@ func WhenGettingBlockchainConfigBeforeEach(_ *testing.T) *WhenGettingBlockchainC
 		&token6022,
 		&ensRegistries,
 		&settings.PaymentReceiveSettings{
-			"eip155:80002": {BaseUrl: "https://x402-amoy.polygon.technology"},
+			Facilitators: settings.PaymentFacilitatorsSettings{
+				"eip155:80002": {BaseUrl: "https://x402-amoy.polygon.technology"},
+			},
 		},
 	)
 

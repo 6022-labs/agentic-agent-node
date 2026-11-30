@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/tooltip"
 import {
   AudienceBadge,
+  CollectionsBadge,
   DocsLink,
 } from "@/components/dashboard/payments/address-chips"
 import type {
@@ -416,11 +417,14 @@ function PricesCell({
       {visible.map((row) => (
         <div key={row.price} className="flex min-w-0 items-center gap-2">
           <PriceLabel price={row.price} token={token} settleable={settleable} />
-          <AudienceBadge
-            patterns={row.addressPatterns}
-            anyoneLabel="public"
-            noun="callers"
-          />
+          {row.addressPatterns.length > 0 ? (
+            <AudienceBadge
+              patterns={row.addressPatterns}
+              anyoneLabel="public"
+              noun="callers"
+            />
+          ) : null}
+          <CollectionsBadge collections={row.collections} />
         </div>
       ))}
       {hidden.length > 0 ? (
@@ -441,7 +445,16 @@ function PricesCell({
                     ? "free"
                     : formatTokenAmount(row.price, token)}
                   {" — "}
-                  {audienceLabel(row.addressPatterns, "public")}
+                  {[
+                    row.addressPatterns.length > 0
+                      ? audienceLabel(row.addressPatterns, "public")
+                      : null,
+                    row.collections.length > 0
+                      ? `${row.collections.length} collection${row.collections.length === 1 ? "" : "s"}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                 </li>
               ))}
             </ul>

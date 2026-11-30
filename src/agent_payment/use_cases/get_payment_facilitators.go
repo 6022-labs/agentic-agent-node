@@ -19,5 +19,5 @@ func NewGetPaymentFacilitators(
 }
 
 func (u *GetPaymentFacilitators) Execute(_ context.Context) (*responses.PaymentFacilitatorsResponse, error) {
-	return responses.ToPaymentFacilitatorsResponse(u.paymentReceiveSettings.Entries()), nil
+	return responses.ToPaymentFacilitatorsResponse(u.paymentReceiveSettings.Facilitators.Entries()), nil
 }

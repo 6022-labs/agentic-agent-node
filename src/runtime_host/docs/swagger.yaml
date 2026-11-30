@@ -189,11 +189,22 @@ definitions:
       payer:
         type: string
     type: object
+  requests.SavePaymentReceiveRulePriceCollectionRequest:
+    properties:
+      address:
+        type: string
+      network:
+        type: string
+    type: object
   requests.SavePaymentReceiveRulePriceRequest:
     properties:
       addressPatterns:
         items:
           type: string
+        type: array
+      collections:
+        items:
+          $ref: '#/definitions/requests.SavePaymentReceiveRulePriceCollectionRequest'
         type: array
       price:
         type: string
@@ -666,11 +677,22 @@ definitions:
       updatedAt:
         type: string
     type: object
+  responses.PaymentReceiveRulePriceCollectionResponse:
+    properties:
+      address:
+        type: string
+      network:
+        type: string
+    type: object
   responses.PaymentReceiveRulePriceResponse:
     properties:
       addressPatterns:
         items:
           type: string
+        type: array
+      collections:
+        items:
+          $ref: '#/definitions/responses.PaymentReceiveRulePriceCollectionResponse'
         type: array
       price:
         type: string
@@ -1512,7 +1534,7 @@ paths:
           schema:
             $ref: '#/definitions/errors.InternalError'
         "502":
-          description: chain_rpc_unavailable
+          description: chain_rpc_unavailable or collection_lookup_failed
           schema:
             $ref: '#/definitions/errors.UnavailableError'
       summary: Internal create payment rule
@@ -1583,7 +1605,7 @@ paths:
           schema:
             $ref: '#/definitions/errors.InternalError'
         "502":
-          description: chain_rpc_unavailable
+          description: chain_rpc_unavailable or collection_lookup_failed
           schema:
             $ref: '#/definitions/errors.UnavailableError'
       summary: Internal update payment rule
@@ -2130,6 +2152,10 @@ paths:
           description: access_evaluation_failed
           schema:
             $ref: '#/definitions/errors.InternalError'
+        "502":
+          description: collection_membership_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
       summary: Internal authorize payment receive access
       tags:
       - Internal

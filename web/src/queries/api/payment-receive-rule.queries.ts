@@ -36,6 +36,7 @@ const fromWire = (wire: PaymentReceiveRuleWire): PaymentReceiveRule => ({
   prices: (wire.prices ?? []).map((price) => ({
     price: price.price,
     addressPatterns: price.addressPatterns ?? [],
+    collections: price.collections ?? [],
   })),
 })
 

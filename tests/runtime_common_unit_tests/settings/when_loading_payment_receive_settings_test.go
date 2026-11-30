@@ -30,11 +30,11 @@ func TestWhenLoadingPaymentReceiveSettings(t *testing.T) {
 
 			result := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains())
 
-			amoy, ok := result.BaseUrlFor("eip155:80002")
+			amoy, ok := result.Facilitators.BaseUrlFor("eip155:80002")
 			assert.True(t, ok)
 			assert.Equal(t, "https://x402-amoy.polygon.technology", amoy)
 
-			base, ok := result.BaseUrlFor("eip155:84532")
+			base, ok := result.Facilitators.BaseUrlFor("eip155:84532")
 			assert.True(t, ok)
 			assert.Equal(t, "https://x402.org/facilitator", base)
 		})
@@ -44,7 +44,7 @@ func TestWhenLoadingPaymentReceiveSettings(t *testing.T) {
 
 			result := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains())
 
-			assert.Equal(t, []string{"eip155:80002", "eip155:84532"}, result.Networks())
+			assert.Equal(t, []string{"eip155:80002", "eip155:84532"}, result.Facilitators.Networks())
 		})
 	})
 
@@ -62,7 +62,7 @@ func TestWhenLoadingPaymentReceiveSettings(t *testing.T) {
 		t.Run("Should keep the explicit timeout", func(t *testing.T) {
 			t.Parallel()
 
-			entries := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains()).Entries()
+			entries := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains()).Facilitators.Entries()
 
 			if assert.Len(t, entries, 2) {
 				assert.Equal(t, "eip155:80002", entries[0].Network)
@@ -73,7 +73,7 @@ func TestWhenLoadingPaymentReceiveSettings(t *testing.T) {
 		t.Run("Should default the missing timeout", func(t *testing.T) {
 			t.Parallel()
 
-			entries := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains()).Entries()
+			entries := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains()).Facilitators.Entries()
 
 			if assert.Len(t, entries, 2) {
 				assert.Equal(t, "eip155:84532", entries[1].Network)
@@ -86,8 +86,8 @@ func TestWhenLoadingPaymentReceiveSettings(t *testing.T) {
 
 			result := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains())
 
-			assert.Equal(t, 120, result.MaxTimeoutSecondsFor("eip155:80002"))
-			assert.Equal(t, 60, result.MaxTimeoutSecondsFor("eip155:84532"))
+			assert.Equal(t, 120, result.Facilitators.MaxTimeoutSecondsFor("eip155:80002"))
+			assert.Equal(t, 60, result.Facilitators.MaxTimeoutSecondsFor("eip155:84532"))
 		})
 	})
 
@@ -101,10 +101,10 @@ func TestWhenLoadingPaymentReceiveSettings(t *testing.T) {
 
 			result := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains())
 
-			baseUrl, ok := result.BaseUrlFor("eip155:8453")
+			baseUrl, ok := result.Facilitators.BaseUrlFor("eip155:8453")
 			assert.False(t, ok)
 			assert.Empty(t, baseUrl)
-			assert.Empty(t, result.Networks())
+			assert.Empty(t, result.Facilitators.Networks())
 		})
 
 		// Free prices on that network still bound how long their signatures live.
@@ -113,7 +113,7 @@ func TestWhenLoadingPaymentReceiveSettings(t *testing.T) {
 
 			result := settings.NewPaymentReceiveSettings(zap.NewNop(), k, reachableChains())
 
-			assert.Equal(t, 60, result.MaxTimeoutSecondsFor("eip155:8453"))
+			assert.Equal(t, 60, result.Facilitators.MaxTimeoutSecondsFor("eip155:8453"))
 		})
 	})
 

@@ -10,6 +10,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/use_cases/requests"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	interface_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_identity_mocks/services_mocks/interfaces_mocks"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 )
@@ -116,12 +117,27 @@ func TestWhenListingAgentCollections(t *testing.T) {
 	t.Run("Given the manager governs two collections", func(t *testing.T) {
 		t.Parallel()
 
+		alpha := common_tests.RandomEthAddress()
+		beta := common_tests.RandomEthAddress()
+
 		initSuite := func(suite *WhenListingAgentCollectionsTestingSuite) {
 			suite.mockAgentCollectionsManagerRequester.EXPECT().
 				ListCollections(gomock.Any()).
 				Return([]models.AgentCollection{
-					{Address: "0xaaa", Name: "alpha", Description: "first", ModeratorCount: 2, NextTokenId: 7},
-					{Address: "0xbbb", Name: "beta", Description: "second", ModeratorCount: 0, NextTokenId: 1},
+					{
+						AgentCollectionRef: models.AgentCollectionRef{ChainId: "80002", Address: alpha},
+						Name:               "alpha",
+						Description:        "first",
+						ModeratorCount:     2,
+						NextTokenId:        7,
+					},
+					{
+						AgentCollectionRef: models.AgentCollectionRef{ChainId: "80002", Address: beta},
+						Name:               "beta",
+						Description:        "second",
+						ModeratorCount:     0,
+						NextTokenId:        1,
+					},
 				}, nil)
 		}
 
@@ -140,7 +156,7 @@ func TestWhenListingAgentCollections(t *testing.T) {
 			assert.Len(t, resp.Collections, 2)
 			assert.Equal(t, "alpha", resp.Collections[0].Name)
 			assert.Equal(t, uint64(2), resp.Collections[0].ModeratorCount)
-			assert.Equal(t, "0xbbb", resp.Collections[1].Address)
+			assert.Equal(t, beta.Hex(), resp.Collections[1].Address)
 			assert.Equal(t, uint64(1), resp.Collections[1].NextTokenId)
 		})
 	})

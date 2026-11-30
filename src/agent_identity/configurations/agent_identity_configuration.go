@@ -131,6 +131,20 @@ func AddAgentIdentityConfiguration(container *dig.Container) {
 		panic(err)
 	}
 
+	if err := container.Provide(
+		services.NewAgentCollectionVerifier,
+		dig.As(new(identity_interfaces.AgentCollectionVerifierInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
+		services.NewAgentCollectionMembershipVerifier,
+		dig.As(new(identity_interfaces.AgentCollectionMembershipVerifierInterface)),
+	); err != nil {
+		panic(err)
+	}
+
 	if err := container.Provide(services.NewBootstrapRunner); err != nil {
 		panic(err)
 	}

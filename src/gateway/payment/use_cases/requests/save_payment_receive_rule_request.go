@@ -16,8 +16,15 @@ type SavePaymentReceiveRuleRequest struct {
 
 // SavePaymentReceiveRulePriceRequest is one price of a rule and the payers it applies to.
 type SavePaymentReceiveRulePriceRequest struct {
-	Price           string   `json:"price"`
-	AddressPatterns []string `json:"addressPatterns"`
+	Price           string                                         `json:"price"`
+	AddressPatterns []string                                       `json:"addressPatterns"`
+	Collections     []SavePaymentReceiveRulePriceCollectionRequest `json:"collections"`
+}
+
+// SavePaymentReceiveRulePriceCollectionRequest names a price's AgentCollection.
+type SavePaymentReceiveRulePriceCollectionRequest struct {
+	Network string `json:"network"`
+	Address string `json:"address"`
 }
 
 // ToExternalPaymentReceiveRule maps the request onto the runtime's payment-receive-rule payload.
@@ -27,6 +34,7 @@ func (r *SavePaymentReceiveRuleRequest) ToExternalPaymentReceiveRule() *models.E
 		prices = append(prices, models.ExternalPaymentReceiveRulePrice{
 			Price:           price.Price,
 			AddressPatterns: price.AddressPatterns,
+			Collections:     r.toExternalCollections(price.Collections),
 		})
 	}
 	return &models.ExternalPaymentReceiveRule{
@@ -35,4 +43,20 @@ func (r *SavePaymentReceiveRuleRequest) ToExternalPaymentReceiveRule() *models.E
 		Prices: prices,
 		Config: r.Config,
 	}
+}
+
+func (r *SavePaymentReceiveRuleRequest) toExternalCollections(
+	collections []SavePaymentReceiveRulePriceCollectionRequest,
+) []models.ExternalPaymentReceiveRulePriceCollection {
+	if collections == nil {
+		return nil
+	}
+	external := make([]models.ExternalPaymentReceiveRulePriceCollection, 0, len(collections))
+	for _, collection := range collections {
+		external = append(external, models.ExternalPaymentReceiveRulePriceCollection{
+			Network: collection.Network,
+			Address: collection.Address,
+		})
+	}
+	return external
 }

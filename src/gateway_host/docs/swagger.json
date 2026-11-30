@@ -2613,7 +2613,24 @@
                         "type": "string"
                     }
                 },
+                "collections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ExternalPaymentReceiveRulePriceCollection"
+                    }
+                },
                 "price": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.ExternalPaymentReceiveRulePriceCollection": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "network": {
                     "type": "string"
                 }
             }
@@ -2870,6 +2887,17 @@
                 }
             }
         },
+        "requests.SavePaymentReceiveRulePriceCollectionRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "network": {
+                    "type": "string"
+                }
+            }
+        },
         "requests.SavePaymentReceiveRulePriceRequest": {
             "type": "object",
             "properties": {
@@ -2877,6 +2905,12 @@
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "collections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/requests.SavePaymentReceiveRulePriceCollectionRequest"
                     }
                 },
                 "price": {

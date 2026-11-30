@@ -5,7 +5,6 @@ import (
 
 	"github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	"github.com/6022-labs/agentic-agent-node/tests/agent_identity_blockchain_integration_tests/fixtures"
-	"github.com/ethereum/go-ethereum/common"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity_blockchain/services"
 	"github.com/stretchr/testify/assert"
@@ -53,7 +52,7 @@ func TestWhenListingCollections(t *testing.T) {
 
 			assert.NoError(t, err)
 			if assert.Len(t, collections, 1) {
-				assert.Equal(t, suite.fixture.stack.Collection.Hex(), common.HexToAddress(collections[0].Address).Hex())
+				assert.Equal(t, suite.fixture.stack.Collection, collections[0].Address)
 			}
 		})
 

@@ -9,16 +9,21 @@ import (
 	"github.com/holiman/uint256"
 )
 
+// maxPriceCollections bounds on-chain reads per price.
+const maxPriceCollections = 20
+
 // SavePaymentReceiveRulePriceRequest is one price of a rule and the payers it applies to.
 type SavePaymentReceiveRulePriceRequest struct {
-	Price           string   `json:"price"`
-	AddressPatterns []string `json:"addressPatterns"`
+	Price           string                                         `json:"price"`
+	AddressPatterns []string                                       `json:"addressPatterns"`
+	Collections     []SavePaymentReceiveRulePriceCollectionRequest `json:"collections"`
 }
 
 // ValidateAndSanitize canonicalizes the row; index names it in error fields.
 func (a *SavePaymentReceiveRulePriceRequest) ValidateAndSanitize(index int) error {
 	priceField := fmt.Sprintf("prices[%d].price", index)
 	patternsField := fmt.Sprintf("prices[%d].addressPatterns", index)
+	collectionsField := fmt.Sprintf("prices[%d].collections", index)
 
 	price, err := uint256.FromDecimal(strings.TrimSpace(a.Price))
 	if err != nil {
@@ -30,10 +35,10 @@ func (a *SavePaymentReceiveRulePriceRequest) ValidateAndSanitize(index int) erro
 	// Canonical so "01" and "1" cannot be two rows of one price.
 	a.Price = price.Dec()
 
-	if len(a.AddressPatterns) == 0 {
+	if len(a.AddressPatterns) == 0 && len(a.Collections) == 0 {
 		return errors.NewValidationError(
 			patternsField,
-			"at least one pattern is required (\".*\" opens it to everyone)",
+			"at least one pattern or collection is required (\".*\" opens it to everyone)",
 		)
 	}
 	patterns, err := payment_helpers.SanitizeAddressPatterns(patternsField, a.AddressPatterns)
@@ -41,5 +46,25 @@ func (a *SavePaymentReceiveRulePriceRequest) ValidateAndSanitize(index int) erro
 		return err
 	}
 	a.AddressPatterns = patterns
+	return a.sanitizeCollections(collectionsField)
+}
+
+func (a *SavePaymentReceiveRulePriceRequest) sanitizeCollections(field string) error {
+	if len(a.Collections) > maxPriceCollections {
+		return errors.NewValidationError(field, fmt.Sprintf("at most %d collections", maxPriceCollections))
+	}
+	collections := make([]SavePaymentReceiveRulePriceCollectionRequest, 0, len(a.Collections))
+	seen := make(map[SavePaymentReceiveRulePriceCollectionRequest]bool, len(a.Collections))
+	for i := range a.Collections {
+		if err := a.Collections[i].ValidateAndSanitize(fmt.Sprintf("%s[%d]", field, i)); err != nil {
+			return err
+		}
+		if seen[a.Collections[i]] {
+			continue
+		}
+		seen[a.Collections[i]] = true
+		collections = append(collections, a.Collections[i])
+	}
+	a.Collections = collections
 	return nil
 }

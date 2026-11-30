@@ -58,7 +58,18 @@ definitions:
         items:
           type: string
         type: array
+      collections:
+        items:
+          $ref: '#/definitions/models.ExternalPaymentReceiveRulePriceCollection'
+        type: array
       price:
+        type: string
+    type: object
+  models.ExternalPaymentReceiveRulePriceCollection:
+    properties:
+      address:
+        type: string
+      network:
         type: string
     type: object
   requests.A2AMessage:
@@ -231,11 +242,22 @@ definitions:
           $ref: '#/definitions/requests.InputMessage'
         type: array
     type: object
+  requests.SavePaymentReceiveRulePriceCollectionRequest:
+    properties:
+      address:
+        type: string
+      network:
+        type: string
+    type: object
   requests.SavePaymentReceiveRulePriceRequest:
     properties:
       addressPatterns:
         items:
           type: string
+        type: array
+      collections:
+        items:
+          $ref: '#/definitions/requests.SavePaymentReceiveRulePriceCollectionRequest'
         type: array
       price:
         type: string

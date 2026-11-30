@@ -10,7 +10,9 @@ import (
 	"go.uber.org/zap"
 )
 
-const PaymentReceiveSettingsKey = "payment.receive.facilitators"
+const PaymentReceiveSettingsKey = "payment.receive"
+
+const paymentFacilitatorsSettingsKey = PaymentReceiveSettingsKey + ".facilitators"
 
 // legacyPaymentReceiveSettingsKey is refused loudly; keeping it would silently settle nothing.
 const legacyPaymentReceiveSettingsKey = "payment.facilitators"
@@ -25,14 +27,27 @@ type PaymentFacilitator struct {
 	MaxTimeoutSeconds int    `koanf:"max_timeout_seconds"`
 }
 
-// PaymentReceiveSettings holds the x402 facilitators by CAIP-2 network; each needs an RPC in blockchain.evm_chains.
-type PaymentReceiveSettings map[string]PaymentFacilitator
+// PaymentReceiveSettings mirrors payment.receive.
+type PaymentReceiveSettings struct {
+	Facilitators PaymentFacilitatorsSettings
+}
+
+// PaymentFacilitatorsSettings holds the x402 facilitators by CAIP-2 network; each needs an EVM chain RPC.
+type PaymentFacilitatorsSettings map[string]PaymentFacilitator
 
 func NewPaymentReceiveSettings(
 	logger *zap.Logger,
 	k *koanf.Koanf,
 	evmChainsSettings *EvmChainsSettings,
 ) *PaymentReceiveSettings {
+	return &PaymentReceiveSettings{Facilitators: NewPaymentFacilitatorsSettings(logger, k, evmChainsSettings)}
+}
+
+func NewPaymentFacilitatorsSettings(
+	logger *zap.Logger,
+	k *koanf.Koanf,
+	evmChainsSettings *EvmChainsSettings,
+) PaymentFacilitatorsSettings {
 	if k.Exists(legacyPaymentReceiveSettingsKey) {
 		logger.Fatal(
 			"payment.facilitators moved to payment.receive.facilitators; " +
@@ -42,14 +57,14 @@ func NewPaymentReceiveSettings(
 
 	configByChainId := map[string]*PaymentFacilitator{}
 	if err := k.UnmarshalWithConf(
-		PaymentReceiveSettingsKey,
+		paymentFacilitatorsSettingsKey,
 		&configByChainId,
 		koanf.UnmarshalConf{Tag: "koanf"},
 	); err != nil {
 		logger.Fatal("failed to unmarshal payment facilitators settings", zap.Error(err))
 	}
 
-	settings := PaymentReceiveSettings{}
+	settings := PaymentFacilitatorsSettings{}
 	for chainIdKey, facilitator := range configByChainId {
 		chainIdKey = strings.TrimSpace(chainIdKey)
 		if facilitator == nil {
@@ -85,35 +100,27 @@ func NewPaymentReceiveSettings(
 		}
 	}
 
-	return &settings
+	return settings
 }
 
 // BaseUrlFor returns the facilitator base URL for a network, if configured.
-func (s *PaymentReceiveSettings) BaseUrlFor(network string) (string, bool) {
-	if s == nil {
-		return "", false
-	}
-	facilitator, ok := (*s)[network]
+func (s PaymentFacilitatorsSettings) BaseUrlFor(network string) (string, bool) {
+	facilitator, ok := s[network]
 	return facilitator.BaseUrl, ok
 }
 
 // MaxTimeoutSecondsFor is the longest a signature on the network may live; no facilitator means the default.
-func (s *PaymentReceiveSettings) MaxTimeoutSecondsFor(network string) int {
-	if s != nil {
-		if facilitator, ok := (*s)[network]; ok {
-			return facilitator.MaxTimeoutSeconds
-		}
+func (s PaymentFacilitatorsSettings) MaxTimeoutSecondsFor(network string) int {
+	if facilitator, ok := s[network]; ok {
+		return facilitator.MaxTimeoutSeconds
 	}
 	return defaultMaxTimeoutSeconds
 }
 
 // Networks lists the configured networks, sorted (map iteration is unordered).
-func (s *PaymentReceiveSettings) Networks() []string {
-	if s == nil {
-		return nil
-	}
-	networks := make([]string, 0, len(*s))
-	for network := range *s {
+func (s PaymentFacilitatorsSettings) Networks() []string {
+	networks := make([]string, 0, len(s))
+	for network := range s {
 		networks = append(networks, network)
 	}
 	sort.Strings(networks)
@@ -121,11 +128,11 @@ func (s *PaymentReceiveSettings) Networks() []string {
 }
 
 // Entries lists the facilitators in sorted-network order, each tagged with its network.
-func (s *PaymentReceiveSettings) Entries() []PaymentFacilitator {
+func (s PaymentFacilitatorsSettings) Entries() []PaymentFacilitator {
 	networks := s.Networks()
 	entries := make([]PaymentFacilitator, len(networks))
 	for i, network := range networks {
-		facilitator := (*s)[network]
+		facilitator := s[network]
 		facilitator.Network = network
 		entries[i] = facilitator
 	}

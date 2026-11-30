@@ -86,4 +86,28 @@ func TestWhenValidatingSavePaymentReceiveRuleRequest(t *testing.T) {
 		})
 	})
 
+	t.Run("Given more distinct collections across prices than allowed", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return a ValidationError on the prices field", func(t *testing.T) {
+			t.Parallel()
+
+			req := generateSavePaymentReceiveRuleRequest()
+			req.Prices = append(req.Prices, requests.SavePaymentReceiveRulePriceRequest{Price: "20000"})
+			for i := range req.Prices {
+				for range 20 {
+					req.Prices[i].Collections = append(req.Prices[i].Collections,
+						requests.SavePaymentReceiveRulePriceCollectionRequest{
+							Network: "eip155:137",
+							Address: common_tests.RandomEthAddress().Hex(),
+						})
+				}
+			}
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, req.ValidateAndSanitize(), &validationErr)
+			assert.Equal(t, "prices", validationErr.Field)
+		})
+	})
+
 }

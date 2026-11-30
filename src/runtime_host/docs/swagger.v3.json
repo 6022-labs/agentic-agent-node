@@ -285,11 +285,29 @@
                 },
                 "type": "object"
             },
+            "requests.SavePaymentReceiveRulePriceCollectionRequest": {
+                "properties": {
+                    "address": {
+                        "type": "string"
+                    },
+                    "network": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
             "requests.SavePaymentReceiveRulePriceRequest": {
                 "properties": {
                     "addressPatterns": {
                         "items": {
                             "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "collections": {
+                        "items": {
+                            "$ref": "#/components/schemas/requests.SavePaymentReceiveRulePriceCollectionRequest"
                         },
                         "type": "array",
                         "uniqueItems": false
@@ -1035,11 +1053,29 @@
                 },
                 "type": "object"
             },
+            "responses.PaymentReceiveRulePriceCollectionResponse": {
+                "properties": {
+                    "address": {
+                        "type": "string"
+                    },
+                    "network": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
             "responses.PaymentReceiveRulePriceResponse": {
                 "properties": {
                     "addressPatterns": {
                         "items": {
                             "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "collections": {
+                        "items": {
+                            "$ref": "#/components/schemas/responses.PaymentReceiveRulePriceCollectionResponse"
                         },
                         "type": "array",
                         "uniqueItems": false
@@ -2675,7 +2711,7 @@
                                 }
                             }
                         },
-                        "description": "chain_rpc_unavailable"
+                        "description": "chain_rpc_unavailable or collection_lookup_failed"
                     }
                 },
                 "summary": "Internal create payment rule",
@@ -2828,7 +2864,7 @@
                                 }
                             }
                         },
-                        "description": "chain_rpc_unavailable"
+                        "description": "chain_rpc_unavailable or collection_lookup_failed"
                     }
                 },
                 "summary": "Internal update payment rule",
@@ -3959,6 +3995,16 @@
                             }
                         },
                         "description": "access_evaluation_failed"
+                    },
+                    "502": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.UnavailableError"
+                                }
+                            }
+                        },
+                        "description": "collection_membership_unavailable"
                     }
                 },
                 "summary": "Internal authorize payment receive access",

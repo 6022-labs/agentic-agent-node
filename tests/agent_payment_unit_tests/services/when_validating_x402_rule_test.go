@@ -23,10 +23,15 @@ type WhenValidatingX402RuleTestingSuite struct {
 }
 
 func WhenValidatingX402RuleBeforeEach(t *testing.T) *WhenValidatingX402RuleTestingSuite {
-	return validatingX402RuleSuite(t, &runtime_common_settings.PaymentReceiveSettings{
-		"eip155:80002": {BaseUrl: "https://x402-amoy.polygon.technology"},
-		"eip155:84532": {BaseUrl: "https://x402.org/facilitator"},
-	})
+	return validatingX402RuleSuite(
+		t,
+		&runtime_common_settings.PaymentReceiveSettings{
+			Facilitators: runtime_common_settings.PaymentFacilitatorsSettings{
+				"eip155:80002": {BaseUrl: "https://x402-amoy.polygon.technology"},
+				"eip155:84532": {BaseUrl: "https://x402.org/facilitator"},
+			},
+		},
+	)
 }
 
 // validatingX402RuleSuite builds the suite with a given facilitator config; only chains 80002 and 84532 are reachable.

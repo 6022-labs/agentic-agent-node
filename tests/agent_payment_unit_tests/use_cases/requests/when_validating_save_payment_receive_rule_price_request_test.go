@@ -6,6 +6,7 @@ import (
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/use_cases/requests"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -64,7 +65,7 @@ func TestWhenValidatingSavePaymentReceiveRulePriceRequest(t *testing.T) {
 		})
 	})
 
-	t.Run("Given no address pattern", func(t *testing.T) {
+	t.Run("Given neither an address pattern nor a collection", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should return a ValidationError on the row's addressPatterns field", func(t *testing.T) {
@@ -91,6 +92,80 @@ func TestWhenValidatingSavePaymentReceiveRulePriceRequest(t *testing.T) {
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, req.ValidateAndSanitize(0), &validationErr)
 			assert.Equal(t, "prices[0].addressPatterns", validationErr.Field)
+		})
+	})
+
+	t.Run("Given more collections than allowed", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return a ValidationError on the row's collections field", func(t *testing.T) {
+			t.Parallel()
+
+			req := generateSavePaymentReceiveRulePriceRequest()
+			for range 21 {
+				req.Collections = append(req.Collections, requests.SavePaymentReceiveRulePriceCollectionRequest{
+					Network: "eip155:137",
+					Address: common_tests.RandomEthAddress().Hex(),
+				})
+			}
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, req.ValidateAndSanitize(0), &validationErr)
+			assert.Equal(t, "prices[0].collections", validationErr.Field)
+		})
+	})
+
+	t.Run("Given an invalid collection", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return a ValidationError naming the collection", func(t *testing.T) {
+			t.Parallel()
+
+			req := generateSavePaymentReceiveRulePriceRequest()
+			req.Collections = []requests.SavePaymentReceiveRulePriceCollectionRequest{
+				{Network: "eip155:137", Address: common_tests.RandomEthAddress().Hex()},
+				{Network: "eip155:137", Address: "0xnope"},
+			}
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, req.ValidateAndSanitize(2), &validationErr)
+			assert.Equal(t, "prices[2].collections[1].address", validationErr.Field)
+		})
+	})
+
+	t.Run("Given only collections", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should accept the price", func(t *testing.T) {
+			t.Parallel()
+
+			req := generateSavePaymentReceiveRulePriceRequest()
+			req.AddressPatterns = nil
+			req.Collections = []requests.SavePaymentReceiveRulePriceCollectionRequest{
+				{Network: "eip155:137", Address: common_tests.RandomEthAddress().Hex()},
+			}
+
+			assert.NoError(t, req.ValidateAndSanitize(0))
+		})
+	})
+
+	t.Run("Given the same collection twice in different case", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should keep it once", func(t *testing.T) {
+			t.Parallel()
+
+			address := common_tests.RandomEthAddress().Hex()
+			req := generateSavePaymentReceiveRulePriceRequest()
+			req.Collections = []requests.SavePaymentReceiveRulePriceCollectionRequest{
+				{Network: "eip155:137", Address: address},
+				{Network: "eip155:137", Address: strings.ToLower(address)},
+			}
+
+			assert.NoError(t, req.ValidateAndSanitize(0))
+			assert.Equal(t, []requests.SavePaymentReceiveRulePriceCollectionRequest{
+				{Network: "eip155:137", Address: strings.ToLower(address)},
+			}, req.Collections)
 		})
 	})
 

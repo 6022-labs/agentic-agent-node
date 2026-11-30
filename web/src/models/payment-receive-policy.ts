@@ -1,7 +1,14 @@
-// PaymentReceiveRulePrice is what callers matching addressPatterns pay per call, in atomic units; "0" is free.
+// PaymentReceiveRulePriceCollection admits every agent wallet of an agent collection.
+export type PaymentReceiveRulePriceCollection = {
+  network: string
+  address: string
+}
+
+// PaymentReceiveRulePrice is what callers matching addressPatterns or collections pay per call, in atomic units; "0" is free.
 export type PaymentReceiveRulePrice = {
   price: string
   addressPatterns: string[]
+  collections: PaymentReceiveRulePriceCollection[]
 }
 
 // PaymentReceiveRule is the flat view model of one token's rule; the query layer maps the wire config blob.
@@ -88,7 +95,7 @@ export function isPublicPrice(price: PaymentReceiveRulePrice): boolean {
   return price.addressPatterns.includes(EVERYONE_PATTERN)
 }
 
-// findFreeRule returns the rule granting the address free access, if any.
+// findFreeRule checks patterns only; collections need an on-chain read.
 export function findFreeRule(
   rules: PaymentReceiveRule[],
   address: string
