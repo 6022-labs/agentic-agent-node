@@ -3,6 +3,7 @@ package schema
 
 import (
 	agent_identity_models "github.com/6022-labs/agentic-agent-node/src/agent_identity/models"
+	agent_job_models "github.com/6022-labs/agentic-agent-node/src/agent_job/models"
 	agent_knowledge_models "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models"
 	agent_payment_models "github.com/6022-labs/agentic-agent-node/src/agent_payment/models"
 )
@@ -32,5 +33,7 @@ func Models() []any {
 		&agent_payment_models.PaymentSpendRule{},
 		&agent_payment_models.PaymentSpendRuleX402Config{},
 		&agent_payment_models.PaymentSpendRuleWindow{},
+
+		&agent_job_models.Job{},
 	}
 }

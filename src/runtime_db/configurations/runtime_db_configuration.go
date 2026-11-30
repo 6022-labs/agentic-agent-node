@@ -2,6 +2,7 @@ package configurations
 
 import (
 	identity_repositories "github.com/6022-labs/agentic-agent-node/src/agent_identity/repositories"
+	job_repositories "github.com/6022-labs/agentic-agent-node/src/agent_job/repositories"
 	knowledge_repositories "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/repositories"
 	payment_repositories "github.com/6022-labs/agentic-agent-node/src/agent_payment/repositories"
 	reasoning_repositories "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/repositories"
@@ -139,6 +140,12 @@ func AddRuntimeDbConfiguration(container *dig.Container) {
 	if err := container.Provide(
 		repositories.NewPaymentReceiveNonceRepository,
 		dig.As(new(payment_repositories.PaymentReceiveNonceRepositoryInterface)),
+	); err != nil {
+		panic(err)
+	}
+	if err := container.Provide(
+		repositories.NewJobRepository,
+		dig.As(new(job_repositories.JobRepositoryInterface)),
 	); err != nil {
 		panic(err)
 	}

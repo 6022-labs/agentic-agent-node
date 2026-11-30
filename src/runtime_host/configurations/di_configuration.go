@@ -5,6 +5,7 @@ import (
 	agent_identity_blockchain_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity_blockchain/configurations"
 	agent_identity_http_ipfs_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity_http_ipfs/configurations"
 	agent_identity_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity_mvc/configurations"
+	agent_job_configurations "github.com/6022-labs/agentic-agent-node/src/agent_job/configurations"
 	agent_knowledge_configurations "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/configurations"
 	agent_knowledge_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_knowledge_mvc/configurations"
 	agent_payment_configurations "github.com/6022-labs/agentic-agent-node/src/agent_payment/configurations"
@@ -62,6 +63,7 @@ func ConfigureDI(config *koanf.Koanf) *dig.Container {
 	agent_knowledge_mvc_configurations.AddAgentKnowledgeMvcConfiguration(container)
 	agent_reasoning_mvc_configurations.AddAgentReasoningMvcConfiguration(container)
 	agent_reasoning_self_tools_configurations.AddAgentReasoningSelfToolsConfiguration(container)
+	agent_job_configurations.AddAgentJobConfiguration(container)
 
 	return container
 }
