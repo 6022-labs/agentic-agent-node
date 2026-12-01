@@ -97,9 +97,12 @@ type RequestsAppendConversationMessagesRequest struct {
 
 // RequestsAuthorizePaymentReceiveAccessRequest defines model for requests.AuthorizePaymentReceiveAccessRequest.
 type RequestsAuthorizePaymentReceiveAccessRequest struct {
-	// Address Address is a caller the gateway already proved (JWT); it grants free access only.
-	Address          *string `json:"address,omitempty"`
-	PaymentSignature *string `json:"paymentSignature,omitempty"`
+	// Address Address is a caller the gateway already proved; it grants free access only.
+	Address *string `json:"address,omitempty"`
+
+	// AddressProof AddressProof is set when a single-use proof proved Address; the free access it grants is claimed once.
+	AddressProof     *RequestsPaymentReceiveAddressProofRequest `json:"addressProof,omitempty"`
+	PaymentSignature *string                                    `json:"paymentSignature,omitempty"`
 }
 
 // RequestsAuthorizeRequest defines model for requests.AuthorizeRequest.
@@ -159,6 +162,12 @@ type RequestsInputMessage struct {
 	Content *string `json:"content,omitempty"`
 	Role    *string `json:"role,omitempty"`
 	Type    *string `json:"type,omitempty"`
+}
+
+// RequestsPaymentReceiveAddressProofRequest AddressProof is set when a single-use proof proved Address; the free access it grants is claimed once.
+type RequestsPaymentReceiveAddressProofRequest struct {
+	ExpiresAt *string `json:"expiresAt,omitempty"`
+	Nonce     *string `json:"nonce,omitempty"`
 }
 
 // RequestsReleasePaymentReceiveNonceRequest defines model for requests.ReleasePaymentReceiveNonceRequest.

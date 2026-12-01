@@ -41,7 +41,7 @@ var (
 type WhenSigningX402PaymentTestingSuite struct {
 	sut *services.X402PaymentSigner
 
-	mockTypedDataSigner        *identity_mocks.MockTypedDataSignerInterface
+	mockEip712Signer           *identity_mocks.MockEip712SignerInterface
 	mockPermit2ApprovalEnsurer *interfaces_mocks.MockPermit2ApprovalEnsurerInterface
 	mockSpendPolicyEvaluator   *interfaces_mocks.MockX402PaymentSpendPolicyEvaluatorInterface
 	walletKey                  *ecdsa.PrivateKey
@@ -55,19 +55,19 @@ func WhenSigningX402PaymentBeforeEach(t *testing.T) *WhenSigningX402PaymentTesti
 	assert.NoError(t, err)
 	walletAddress := crypto.PubkeyToAddress(walletKey.PublicKey)
 
-	mockTypedDataSigner := identity_mocks.NewMockTypedDataSignerInterface(mockController)
+	mockEip712Signer := identity_mocks.NewMockEip712SignerInterface(mockController)
 	mockPermit2ApprovalEnsurer := interfaces_mocks.NewMockPermit2ApprovalEnsurerInterface(mockController)
 	mockSpendPolicyEvaluator := interfaces_mocks.NewMockX402PaymentSpendPolicyEvaluatorInterface(mockController)
 
 	suite := &WhenSigningX402PaymentTestingSuite{
 		sut: services.NewX402PaymentSigner(
-			mockTypedDataSigner,
+			mockEip712Signer,
 			mockPermit2ApprovalEnsurer,
 			mockSpendPolicyEvaluator,
 			newSpendSettings(),
 			zap.NewNop(),
 		),
-		mockTypedDataSigner:        mockTypedDataSigner,
+		mockEip712Signer:           mockEip712Signer,
 		mockPermit2ApprovalEnsurer: mockPermit2ApprovalEnsurer,
 		mockSpendPolicyEvaluator:   mockSpendPolicyEvaluator,
 		walletKey:                  walletKey,
@@ -79,8 +79,8 @@ func WhenSigningX402PaymentBeforeEach(t *testing.T) *WhenSigningX402PaymentTesti
 
 // expectWalletSigning lets the wallet sign the real digest, so the gateway verifier can be pointed at the result.
 func (s *WhenSigningX402PaymentTestingSuite) expectWalletSigning() {
-	s.mockTypedDataSigner.EXPECT().WalletAddress(gomock.Any()).Return(s.walletAddress, nil).AnyTimes()
-	s.mockTypedDataSigner.EXPECT().
+	s.mockEip712Signer.EXPECT().WalletAddress(gomock.Any()).Return(s.walletAddress, nil).AnyTimes()
+	s.mockEip712Signer.EXPECT().
 		SignDigest(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, digest []byte) ([]byte, error) {
 			signature, err := crypto.Sign(digest, s.walletKey)
@@ -299,7 +299,7 @@ func TestWhenSigningX402Payment(t *testing.T) {
 				Authorize(gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(reservation, nil).
 				Times(1)
-			suite.mockTypedDataSigner.EXPECT().
+			suite.mockEip712Signer.EXPECT().
 				WalletAddress(ctx).
 				Return(common.Address{}, errors.New("node wallet not bootstrapped")).
 				Times(1)
@@ -392,8 +392,8 @@ func TestWhenSigningX402Payment(t *testing.T) {
 				Authorize(gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(reservation, nil).
 				Times(1)
-			suite.mockTypedDataSigner.EXPECT().WalletAddress(ctx).Return(suite.walletAddress, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().
+			suite.mockEip712Signer.EXPECT().WalletAddress(ctx).Return(suite.walletAddress, nil).Times(1)
+			suite.mockEip712Signer.EXPECT().
 				SignDigest(ctx, gomock.Any()).
 				Return(nil, errors.New("vault sealed")).
 				Times(1)
@@ -433,8 +433,8 @@ func TestWhenSigningX402Payment(t *testing.T) {
 				Authorize(gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(reservation, nil).
 				Times(1)
-			suite.mockTypedDataSigner.EXPECT().WalletAddress(ctx).Return(suite.walletAddress, nil).Times(1)
-			suite.mockTypedDataSigner.EXPECT().
+			suite.mockEip712Signer.EXPECT().WalletAddress(ctx).Return(suite.walletAddress, nil).Times(1)
+			suite.mockEip712Signer.EXPECT().
 				SignDigest(ctx, gomock.Any()).
 				Return(nil, errors.New("vault sealed")).
 				Times(1)

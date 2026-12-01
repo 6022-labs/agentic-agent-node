@@ -42,6 +42,7 @@ func (u *AuthorizePaymentReceiveAccess) Execute(
 		ctx,
 		&payment_interfaces.PaymentReceiveAccessCredentials{
 			Address:          request.Address,
+			AddressProof:     u.addressProof(request),
 			PaymentSignature: request.PaymentSignature,
 		},
 	)
@@ -64,6 +65,18 @@ func (u *AuthorizePaymentReceiveAccess) Execute(
 		}), nil
 	}
 	return responses.ToAuthorizePaymentReceiveAccessResponse(decision), nil
+}
+
+func (u *AuthorizePaymentReceiveAccess) addressProof(
+	request *requests.AuthorizePaymentReceiveAccessRequest,
+) *payment_interfaces.PaymentReceiveAddressProof {
+	if request.AddressProof == nil {
+		return nil
+	}
+	return &payment_interfaces.PaymentReceiveAddressProof{
+		Nonce:     request.AddressProof.Nonce,
+		ExpiresAt: *request.AddressProof.ExpiresAt,
+	}
 }
 
 // expiredNonceGrace keeps a row past its expiry: the verifier still accepts a signature during its last second.

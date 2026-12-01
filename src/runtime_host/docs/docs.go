@@ -2243,8 +2243,16 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "address": {
-                    "description": "Address is a caller the gateway already proved (JWT); it grants free access only.",
+                    "description": "Address is a caller the gateway already proved; it grants free access only.",
                     "type": "string"
+                },
+                "addressProof": {
+                    "description": "AddressProof is set when a single-use proof proved Address; the free access it grants is claimed once.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/requests.PaymentReceiveAddressProofRequest"
+                        }
+                    ]
                 },
                 "paymentSignature": {
                     "type": "string"
@@ -2383,6 +2391,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "requests.PaymentReceiveAddressProofRequest": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "type": "string"
+                },
+                "nonce": {
                     "type": "string"
                 }
             }

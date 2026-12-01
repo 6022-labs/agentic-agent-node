@@ -26,7 +26,7 @@ const nonceLength = 32
 
 // X402PaymentSigner signs an x402 payment, only ever for the quoted payee and amount.
 type X402PaymentSigner struct {
-	typedDataSigner                 identity_interfaces.TypedDataSignerInterface
+	eip712Signer                    identity_interfaces.Eip712SignerInterface
 	permit2ApprovalEnsurer          interfaces.Permit2ApprovalEnsurerInterface
 	x402PaymentSpendPolicyEvaluator interfaces.X402PaymentSpendPolicyEvaluatorInterface
 	paymentSpendSettings            *settings.PaymentSpendSettings
@@ -34,14 +34,14 @@ type X402PaymentSigner struct {
 }
 
 func NewX402PaymentSigner(
-	typedDataSigner identity_interfaces.TypedDataSignerInterface,
+	eip712Signer identity_interfaces.Eip712SignerInterface,
 	permit2ApprovalEnsurer interfaces.Permit2ApprovalEnsurerInterface,
 	x402PaymentSpendPolicyEvaluator interfaces.X402PaymentSpendPolicyEvaluatorInterface,
 	paymentSpendSettings *settings.PaymentSpendSettings,
 	logger *zap.Logger,
 ) *X402PaymentSigner {
 	return &X402PaymentSigner{
-		typedDataSigner:                 typedDataSigner,
+		eip712Signer:                    eip712Signer,
 		permit2ApprovalEnsurer:          permit2ApprovalEnsurer,
 		x402PaymentSpendPolicyEvaluator: x402PaymentSpendPolicyEvaluator,
 		paymentSpendSettings:            paymentSpendSettings,
@@ -111,7 +111,7 @@ func (s *X402PaymentSigner) signAuthorized(
 	amount *big.Int,
 	chainId int64,
 ) (*interfaces.X402SignedPayment, error) {
-	payer, err := s.typedDataSigner.WalletAddress(ctx)
+	payer, err := s.eip712Signer.WalletAddress(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func (s *X402PaymentSigner) signEip3009(
 		return x402.ExactEvmPayload{}, err
 	}
 
-	signature, err := s.typedDataSigner.SignDigest(ctx, digest)
+	signature, err := s.eip712Signer.SignDigest(ctx, digest)
 	if err != nil {
 		return x402.ExactEvmPayload{}, err
 	}
@@ -241,7 +241,7 @@ func (s *X402PaymentSigner) signPermit2(
 		return x402.ExactEvmPayload{}, err
 	}
 
-	signature, err := s.typedDataSigner.SignDigest(ctx, digest)
+	signature, err := s.eip712Signer.SignDigest(ctx, digest)
 	if err != nil {
 		return x402.ExactEvmPayload{}, err
 	}

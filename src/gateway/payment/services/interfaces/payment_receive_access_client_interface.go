@@ -8,11 +8,10 @@ import (
 
 // PaymentReceiveAccessClientInterface is the gateway-side port for the runtime's access decision.
 type PaymentReceiveAccessClientInterface interface {
-	// Authorize sends whichever credential the caller presented; both may be empty.
+	// Authorize sends whichever credentials the caller presented; all may be empty.
 	Authorize(
 		ctx context.Context,
-		address string,
-		paymentSignature string,
+		credentials *models.ExternalPaymentReceiveAccessCredentials,
 	) (*models.ExternalPaymentReceiveAccessDecision, error)
 	// Release frees a nonce Authorize claimed, so the caller can retry a request that failed.
 	Release(ctx context.Context, payer string, nonce string) error

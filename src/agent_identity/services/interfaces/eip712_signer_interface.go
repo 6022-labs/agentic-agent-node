@@ -7,9 +7,9 @@ import (
 	"github.com/ethereum/go-ethereum/signer/core/apitypes"
 )
 
-// TypedDataSignerInterface signs EIP-712 payloads with the node's EVM wallet key.
+// Eip712SignerInterface signs EIP-712 payloads with the node's EVM wallet key.
 // Signatures come back with v as 27/28, the encoding on-chain verifiers expect.
-type TypedDataSignerInterface interface {
+type Eip712SignerInterface interface {
 	// SignDigest signs an already-hashed 32-byte EIP-712 digest, returning 65 bytes.
 	SignDigest(ctx context.Context, digest []byte) ([]byte, error)
 	// SignTypedData hashes then signs; SignDigest takes an already-hashed digest.

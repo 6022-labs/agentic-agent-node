@@ -256,6 +256,46 @@ func TestWhenAuthorizingPaymentReceiveAccess(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a caller a single-use proof proved", func(t *testing.T) {
+		t.Parallel()
+
+		payer := common_tests.RandomEthAddress().Hex()
+		expiresAt := time.Now().Add(time.Minute).Truncate(time.Second)
+
+		initSuite := func(suite *WhenAuthorizingPaymentReceiveAccessTestingSuite) {
+			suite.mockEvaluator.EXPECT().
+				Evaluate(gomock.Any(), &payment_interfaces.PaymentReceiveAccessCredentials{
+					Address: payer,
+					AddressProof: &payment_interfaces.PaymentReceiveAddressProof{
+						Nonce:     "proof:0123456789abcdef0123456789abcdef",
+						ExpiresAt: expiresAt,
+					},
+				}).
+				Return(&payment_interfaces.PaymentReceiveAccessDecision{
+					Outcome: enums.PaymentReceiveAccessOutcomePaymentRequired,
+				}, nil).
+				Times(1)
+		}
+
+		// The Evaluate expectation in initSuite is the assertion.
+		t.Run("Should hand the address proof to the evaluator", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(context.Background(), &requests.AuthorizePaymentReceiveAccessRequest{
+				Address: payer,
+				AddressProof: &requests.PaymentReceiveAddressProofRequest{
+					Nonce:     "proof:0123456789abcdef0123456789abcdef",
+					ExpiresAt: &expiresAt,
+				},
+			})
+
+			assert.NoError(t, err)
+		})
+	})
+
 	t.Run("Given a signature whose nonce is new", func(t *testing.T) {
 		t.Parallel()
 

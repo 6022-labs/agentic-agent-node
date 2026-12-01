@@ -18,15 +18,15 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
-type WhenSigningTypedDataTestingSuite struct {
-	sut *services.TypedDataSigner
+type WhenSigningEip712TypedDataTestingSuite struct {
+	sut *services.Eip712Signer
 
 	mockAgentResolver            *interfaces_mocks.MockAgentResolverInterface
 	mockWalletCredentialsStorage *interfaces_mocks.MockWalletCredentialsStorageInterface
 	walletPrivateKeyHex          string
 }
 
-func WhenSigningTypedDataBeforeEach(t *testing.T) *WhenSigningTypedDataTestingSuite {
+func WhenSigningEip712TypedDataBeforeEach(t *testing.T) *WhenSigningEip712TypedDataTestingSuite {
 	mockController := gomock.NewController(t)
 
 	mockAgentResolver := interfaces_mocks.NewMockAgentResolverInterface(mockController)
@@ -35,8 +35,8 @@ func WhenSigningTypedDataBeforeEach(t *testing.T) *WhenSigningTypedDataTestingSu
 	key, err := crypto.GenerateKey()
 	assert.NoError(t, err)
 
-	return &WhenSigningTypedDataTestingSuite{
-		sut: services.NewTypedDataSigner(
+	return &WhenSigningEip712TypedDataTestingSuite{
+		sut: services.NewEip712Signer(
 			mockAgentResolver,
 			mockWalletCredentialsStorage,
 		),
@@ -47,7 +47,7 @@ func WhenSigningTypedDataBeforeEach(t *testing.T) *WhenSigningTypedDataTestingSu
 }
 
 // expectWallet makes the Vault-backed lookup answer with the suite's generated key.
-func (s *WhenSigningTypedDataTestingSuite) expectWallet() {
+func (s *WhenSigningEip712TypedDataTestingSuite) expectWallet() {
 	agent := model_builders.NewAgentBuilder().Build()
 	s.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil).AnyTimes()
 	s.mockWalletCredentialsStorage.EXPECT().
@@ -74,10 +74,61 @@ func testTypedData() *apitypes.TypedData {
 	}
 }
 
-func TestWhenSigningTypedData(t *testing.T) {
+func TestWhenSigningEip712TypedData(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
+
+	t.Run("Given a digest of the wrong length", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should refuse to sign it", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSigningEip712TypedDataBeforeEach(t)
+
+			signature, err := suite.sut.SignDigest(ctx, []byte("short"))
+
+			assert.Nil(t, signature)
+			assert.ErrorContains(t, err, "32 bytes")
+		})
+	})
+
+	t.Run("Given the agent row cannot be read", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should propagate the failure", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSigningEip712TypedDataBeforeEach(t)
+			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(nil, errors.New("db down"))
+
+			address, err := suite.sut.WalletAddress(ctx)
+
+			assert.Equal(t, "0x0000000000000000000000000000000000000000", address.Hex())
+			assert.ErrorContains(t, err, "db down")
+		})
+	})
+
+	t.Run("Given the wallet is not bootstrapped", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should fail rather than sign with a generated key", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSigningEip712TypedDataBeforeEach(t)
+			agent := model_builders.NewAgentBuilder().Build()
+			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockWalletCredentialsStorage.EXPECT().
+				GetForId(gomock.Any(), agent.Id.String(), enums.AddressTypeEvm).
+				Return(nil, false, nil)
+
+			signature, err := suite.sut.SignTypedData(ctx, testTypedData())
+
+			assert.Empty(t, signature)
+			assert.ErrorContains(t, err, "not bootstrapped")
+		})
+	})
 
 	t.Run("Given a typed data payload and a bootstrapped wallet", func(t *testing.T) {
 		t.Parallel()
@@ -85,7 +136,7 @@ func TestWhenSigningTypedData(t *testing.T) {
 		t.Run("Should produce a signature that recovers to the wallet address", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenSigningTypedDataBeforeEach(t)
+			suite := WhenSigningEip712TypedDataBeforeEach(t)
 			suite.expectWallet()
 
 			signature, err := suite.sut.SignTypedData(ctx, testTypedData())
@@ -109,54 +160,4 @@ func TestWhenSigningTypedData(t *testing.T) {
 		})
 	})
 
-	t.Run("Given a digest of the wrong length", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("Should refuse to sign it", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenSigningTypedDataBeforeEach(t)
-
-			signature, err := suite.sut.SignDigest(ctx, []byte("short"))
-
-			assert.Nil(t, signature)
-			assert.ErrorContains(t, err, "32 bytes")
-		})
-	})
-
-	t.Run("Given the wallet is not bootstrapped", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("Should fail rather than sign with a generated key", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenSigningTypedDataBeforeEach(t)
-			agent := model_builders.NewAgentBuilder().Build()
-			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
-			suite.mockWalletCredentialsStorage.EXPECT().
-				GetForId(gomock.Any(), agent.Id.String(), enums.AddressTypeEvm).
-				Return(nil, false, nil)
-
-			signature, err := suite.sut.SignTypedData(ctx, testTypedData())
-
-			assert.Empty(t, signature)
-			assert.ErrorContains(t, err, "not bootstrapped")
-		})
-	})
-
-	t.Run("Given the agent row cannot be read", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("Should propagate the failure", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenSigningTypedDataBeforeEach(t)
-			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(nil, errors.New("db down"))
-
-			address, err := suite.sut.WalletAddress(ctx)
-
-			assert.Equal(t, "0x0000000000000000000000000000000000000000", address.Hex())
-			assert.ErrorContains(t, err, "db down")
-		})
-	})
 }

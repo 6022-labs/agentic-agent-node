@@ -73,7 +73,7 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 		return nil, err
 	}
 
-	// A JWT-proven caller only ever buys free access; anything priced needs a signature.
+	// A proven caller only ever buys free access; anything priced needs a signature.
 	if len(credentials.Address) != 0 {
 		free, err := e.matchesFreeOffer(offers, common.HexToAddress(credentials.Address))
 		if free {
@@ -81,6 +81,7 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 				Outcome: enums.PaymentReceiveAccessOutcomeFree,
 				Payer:   common.HexToAddress(credentials.Address).Hex(),
 				Accepts: e.advertisedRequirements(offers),
+				Nonce:   e.addressProofNonce(credentials),
 			}, nil
 		}
 		// A failed collection read only matters if no signature decides the call.
@@ -156,6 +157,19 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 		},
 		Nonce: nonce,
 	}, nil
+}
+
+// addressProofNonce is nil for an address proven without a single-use proof.
+func (e *X402PaymentReceivePolicyEvaluator) addressProofNonce(
+	credentials *payment_interfaces.PaymentReceiveAccessCredentials,
+) *payment_interfaces.PaymentReceiveSignedNonce {
+	if credentials.AddressProof == nil {
+		return nil
+	}
+	return &payment_interfaces.PaymentReceiveSignedNonce{
+		Value:     credentials.AddressProof.Nonce,
+		ExpiresAt: credentials.AddressProof.ExpiresAt,
+	}
 }
 
 // signedNonce reads the nonce in decimal, so its hex spellings can't pass as different nonces.
