@@ -963,6 +963,9 @@ definitions:
         type: array
       error:
         type: string
+      extensions:
+        additionalProperties: {}
+        type: object
       resource:
         $ref: '#/definitions/x402.ResourceInfo'
       x402Version:
@@ -1063,6 +1066,11 @@ paths:
         in: header
         name: PAYMENT-SIGNATURE
         type: string
+      - description: x402 sign-in-with-x proof (base64 JSON); proves a wallet for
+          a free price
+        in: header
+        name: SIGN-IN-WITH-X
+        type: string
       - description: A2A protocol version; only 1.0 is served
         in: header
         name: A2A-Version
@@ -1081,7 +1089,7 @@ paths:
           schema:
             $ref: '#/definitions/responses.A2AResponse'
         "402":
-          description: Payment Required
+          description: extensions carry a sign-in-with-x challenge
           headers:
             PAYMENT-REQUIRED:
               description: base64 x402 payment requirements
@@ -2582,6 +2590,11 @@ paths:
         in: header
         name: PAYMENT-SIGNATURE
         type: string
+      - description: x402 sign-in-with-x proof (base64 JSON); proves a wallet for
+          a free price
+        in: header
+        name: SIGN-IN-WITH-X
+        type: string
       - description: Conversation turn
         in: body
         name: request
@@ -2604,7 +2617,7 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "402":
-          description: Payment Required
+          description: extensions carry a sign-in-with-x challenge
           headers:
             PAYMENT-REQUIRED:
               description: base64 x402 payment requirements

@@ -1517,6 +1517,10 @@
                     "error": {
                         "type": "string"
                     },
+                    "extensions": {
+                        "additionalProperties": {},
+                        "type": "object"
+                    },
                     "resource": {
                         "$ref": "#/components/schemas/x402.ResourceInfo"
                     },
@@ -1689,6 +1693,14 @@
                         }
                     },
                     {
+                        "description": "x402 sign-in-with-x proof (base64 JSON); proves a wallet for a free price",
+                        "in": "header",
+                        "name": "SIGN-IN-WITH-X",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
                         "description": "A2A protocol version; only 1.0 is served",
                         "in": "header",
                         "name": "A2A-Version",
@@ -1736,7 +1748,7 @@
                                 }
                             }
                         },
-                        "description": "Payment Required",
+                        "description": "extensions carry a sign-in-with-x challenge",
                         "headers": {
                             "PAYMENT-REQUIRED": {
                                 "description": "base64 x402 payment requirements",
@@ -4853,6 +4865,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "description": "x402 sign-in-with-x proof (base64 JSON); proves a wallet for a free price",
+                        "in": "header",
+                        "name": "SIGN-IN-WITH-X",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "requestBody": {
@@ -4912,7 +4932,7 @@
                                 }
                             }
                         },
-                        "description": "Payment Required",
+                        "description": "extensions carry a sign-in-with-x challenge",
                         "headers": {
                             "PAYMENT-REQUIRED": {
                                 "description": "base64 x402 payment requirements",

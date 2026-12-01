@@ -107,6 +107,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "x402 sign-in-with-x proof (base64 JSON); proves a wallet for a free price",
+                        "name": "SIGN-IN-WITH-X",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
                         "description": "A2A protocol version; only 1.0 is served",
                         "name": "A2A-Version",
                         "in": "header"
@@ -129,7 +135,7 @@ const docTemplate = `{
                         }
                     },
                     "402": {
-                        "description": "Payment Required",
+                        "description": "extensions carry a sign-in-with-x challenge",
                         "schema": {
                             "$ref": "#/definitions/x402.PaymentRequired"
                         },
@@ -2493,6 +2499,12 @@ const docTemplate = `{
                         "in": "header"
                     },
                     {
+                        "type": "string",
+                        "description": "x402 sign-in-with-x proof (base64 JSON); proves a wallet for a free price",
+                        "name": "SIGN-IN-WITH-X",
+                        "in": "header"
+                    },
+                    {
                         "description": "Conversation turn",
                         "name": "request",
                         "in": "body",
@@ -2522,7 +2534,7 @@ const docTemplate = `{
                         }
                     },
                     "402": {
-                        "description": "Payment Required",
+                        "description": "extensions carry a sign-in-with-x challenge",
                         "schema": {
                             "$ref": "#/definitions/x402.PaymentRequired"
                         },
@@ -4021,6 +4033,10 @@ const docTemplate = `{
                 },
                 "error": {
                     "type": "string"
+                },
+                "extensions": {
+                    "type": "object",
+                    "additionalProperties": {}
                 },
                 "resource": {
                     "$ref": "#/definitions/x402.ResourceInfo"
