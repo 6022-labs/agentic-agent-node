@@ -18,6 +18,12 @@ type A2AReply struct {
 	ContextId string
 }
 
+// A2ACredentials are the x402 headers a call carries; both may be empty.
+type A2ACredentials struct {
+	PaymentSignature string
+	SignInWithX      string
+}
+
 // A2ARequesterInterface talks A2A to another agent over HTTP.
 type A2ARequesterInterface interface {
 	// FetchAgentCard reads the peer's A2A card; any failure is an error the caller may fall back from.
@@ -29,6 +35,6 @@ type A2ARequesterInterface interface {
 		endpointUrl string,
 		message string,
 		contextId string,
-		paymentSignature string,
+		credentials *A2ACredentials,
 	) (reply *A2AReply, paymentRequired *x402.PaymentRequired, err error)
 }

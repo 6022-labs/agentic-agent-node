@@ -22,6 +22,7 @@ func (t *CallAgentTool) Definition() *models.Tool {
 	return &models.Tool{
 		Name: "call_agent",
 		Description: "Send one message to another agent over A2A and get its reply. " +
+			"When the agent offers sign-in-with-x, your identity is proven automatically before any payment. " +
 			"An agent that wants payment or proof of who you are answers status \"payment_required\" " +
 			"with paymentRequired.accepts: " +
 			"pick one entry (amount 0 is free and only proves who you are), pass it to sign_x402_payment, " +

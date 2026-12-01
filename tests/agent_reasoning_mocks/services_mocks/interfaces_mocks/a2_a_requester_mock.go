@@ -58,9 +58,9 @@ func (mr *MockA2ARequesterInterfaceMockRecorder) FetchAgentCard(ctx, baseUrl any
 }
 
 // SendMessage mocks base method.
-func (m *MockA2ARequesterInterface) SendMessage(ctx context.Context, endpointUrl, message, contextId, paymentSignature string) (*interfaces.A2AReply, *x402.PaymentRequired, error) {
+func (m *MockA2ARequesterInterface) SendMessage(ctx context.Context, endpointUrl, message, contextId string, credentials *interfaces.A2ACredentials) (*interfaces.A2AReply, *x402.PaymentRequired, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SendMessage", ctx, endpointUrl, message, contextId, paymentSignature)
+	ret := m.ctrl.Call(m, "SendMessage", ctx, endpointUrl, message, contextId, credentials)
 	ret0, _ := ret[0].(*interfaces.A2AReply)
 	ret1, _ := ret[1].(*x402.PaymentRequired)
 	ret2, _ := ret[2].(error)
@@ -68,7 +68,7 @@ func (m *MockA2ARequesterInterface) SendMessage(ctx context.Context, endpointUrl
 }
 
 // SendMessage indicates an expected call of SendMessage.
-func (mr *MockA2ARequesterInterfaceMockRecorder) SendMessage(ctx, endpointUrl, message, contextId, paymentSignature any) *gomock.Call {
+func (mr *MockA2ARequesterInterfaceMockRecorder) SendMessage(ctx, endpointUrl, message, contextId, credentials any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendMessage", reflect.TypeOf((*MockA2ARequesterInterface)(nil).SendMessage), ctx, endpointUrl, message, contextId, paymentSignature)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendMessage", reflect.TypeOf((*MockA2ARequesterInterface)(nil).SendMessage), ctx, endpointUrl, message, contextId, credentials)
 }

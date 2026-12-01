@@ -59,6 +59,7 @@ func WhenSendingA2AMessageAfterEach(suite *WhenSendingA2AMessageTestingSuite) {
 
 func (suite *WhenSendingA2AMessageTestingSuite) send(
 	paymentSignature string,
+	signInWithX string,
 ) (*models.ExternalA2AResponse, *x402.PaymentRequired, error) {
 	return suite.sut.SendMessage(context.Background(), suite.server.URL+"/api/a2a", &models.ExternalA2ARequest{
 		JsonRpc: "2.0",
@@ -71,7 +72,7 @@ func (suite *WhenSendingA2AMessageTestingSuite) send(
 				Parts:     []models.ExternalA2APart{{Text: "hello"}},
 			},
 		},
-	}, paymentSignature)
+	}, paymentSignature, signInWithX)
 }
 
 func TestWhenSendingA2AMessage(t *testing.T) {
@@ -96,7 +97,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, _, err := suite.send("eyJ4NDAy")
+			_, _, err := suite.send("eyJ4NDAy", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, http.MethodPost, suite.capturedMethod)
@@ -109,7 +110,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, _, err := suite.send("eyJ4NDAy")
+			_, _, err := suite.send("eyJ4NDAy", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, "application/json", suite.capturedHeaders.Get("Content-Type"))
@@ -123,7 +124,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, _, err := suite.send("eyJ4NDAy")
+			_, _, err := suite.send("eyJ4NDAy", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, "eyJ4NDAy", suite.capturedHeaders.Get("PAYMENT-SIGNATURE"))
@@ -135,7 +136,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, _, err := suite.send("")
+			_, _, err := suite.send("", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, "1.0", suite.capturedHeaders.Get("A2A-Version"))
@@ -147,7 +148,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			response, _, err := suite.send("eyJ4NDAy")
+			response, _, err := suite.send("eyJ4NDAy", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, "hi there", response.Text())
@@ -159,7 +160,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			response, _, err := suite.send("eyJ4NDAy")
+			response, _, err := suite.send("eyJ4NDAy", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, "conversation-1", response.ContextId())
@@ -179,10 +180,75 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, _, err := suite.send("")
+			_, _, err := suite.send("", "")
 
 			assert.NoError(t, err)
 			assert.NotContains(t, suite.capturedHeaders, "Payment-Signature")
+		})
+	})
+
+	t.Run("Given a sign-in-with-x proof", func(t *testing.T) {
+		t.Parallel()
+
+		respond := func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"request-1","result":{"message":{"parts":[{"text":"hi"}]}}}`))
+		}
+
+		t.Run("Should send the SIGN-IN-WITH-X header", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
+			defer WhenSendingA2AMessageAfterEach(suite)
+
+			_, _, err := suite.send("", "c2lnbi1pbg==")
+
+			assert.NoError(t, err)
+			assert.Equal(t, "c2lnbi1pbg==", suite.capturedHeaders.Get("SIGN-IN-WITH-X"))
+		})
+
+		t.Run("Should omit the payment header", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
+			defer WhenSendingA2AMessageAfterEach(suite)
+
+			_, _, err := suite.send("", "c2lnbi1pbg==")
+
+			assert.NoError(t, err)
+			assert.NotContains(t, suite.capturedHeaders, "Payment-Signature")
+		})
+	})
+
+	t.Run("Given a 402 offering sign-in-with-x", func(t *testing.T) {
+		t.Parallel()
+
+		respond := func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusPaymentRequired)
+			_, _ = w.Write([]byte(`{"x402Version":2,"resource":{"url":"https://peer/api/a2a"},"accepts":[],` +
+				`"extensions":{"sign-in-with-x":{"info":{"domain":"peer","uri":"https://peer/api/a2a",` +
+				`"version":"1","nonce":"0123456789abcdef0123456789abcdef","issuedAt":"2026-11-30T10:00:00Z"},` +
+				`"supportedChains":[{"chainId":"eip155:8453","type":"eip191"}]}}}`))
+		}
+
+		t.Run("Should keep the challenge", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
+			defer WhenSendingA2AMessageAfterEach(suite)
+
+			_, paymentRequired, err := suite.send("", "")
+
+			assert.NoError(t, err)
+			assert.Equal(t, &x402.SignInWithXChallenge{
+				Info: x402.SignInWithXInfo{
+					Domain:   "peer",
+					Uri:      "https://peer/api/a2a",
+					Version:  "1",
+					Nonce:    "0123456789abcdef0123456789abcdef",
+					IssuedAt: "2026-11-30T10:00:00Z",
+				},
+				SupportedChains: []x402.SignInWithXChain{{ChainId: "eip155:8453", Type: "eip191"}},
+			}, paymentRequired.SignInWithX())
 		})
 	})
 
@@ -200,7 +266,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, 64, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, _, err := suite.send("")
+			_, _, err := suite.send("", "")
 
 			assert.ErrorContains(t, err, "exceeds the 64 byte limit")
 		})
@@ -222,7 +288,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, paymentRequired, err := suite.send("")
+			_, paymentRequired, err := suite.send("", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, []x402.PaymentRequirements{{
@@ -240,7 +306,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			response, _, err := suite.send("")
+			response, _, err := suite.send("", "")
 
 			assert.NoError(t, err)
 			assert.Nil(t, response)
@@ -266,7 +332,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, paymentRequired, err := suite.send("")
+			_, paymentRequired, err := suite.send("", "")
 
 			assert.NoError(t, err)
 			assert.Equal(
@@ -291,7 +357,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, paymentRequired, err := suite.send("")
+			_, paymentRequired, err := suite.send("", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, "no_matching_payment_requirements", paymentRequired.Error)
@@ -317,7 +383,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, paymentRequired, err := suite.send("")
+			_, paymentRequired, err := suite.send("", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, &x402.PaymentRequired{
@@ -342,7 +408,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, paymentRequired, err := suite.send("")
+			_, paymentRequired, err := suite.send("", "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, &x402.PaymentRequired{X402Version: x402.Version}, paymentRequired)
@@ -363,7 +429,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, _, err := suite.send("")
+			_, _, err := suite.send("", "")
 
 			assert.ErrorContains(t, err, "a2a request returned 502")
 		})
@@ -374,7 +440,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, _, err := suite.send("")
+			_, _, err := suite.send("", "")
 
 			assert.NotContains(t, err.Error(), "runtime unavailable")
 		})
@@ -393,7 +459,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t, maxResponseBytes, respond)
 			defer WhenSendingA2AMessageAfterEach(suite)
 
-			_, _, err := suite.send("")
+			_, _, err := suite.send("", "")
 
 			assert.ErrorContains(t, err, "failed to decode a2a response")
 		})

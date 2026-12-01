@@ -33,12 +33,14 @@ const (
 type A2AClientInterface interface {
 	// FetchAgentCard reads the peer's agent card; a peer that serves none is not an error to the caller.
 	FetchAgentCard(ctx context.Context, baseUrl string) (*models.ExternalAgentCard, error)
-	// SendMessage posts one JSON-RPC SendMessage. A 402 comes back as a quote with a nil response.
+	// SendMessage posts one JSON-RPC SendMessage with whichever x402 header is set. A 402 comes back as
+	// a quote, its extensions kept, with a nil response.
 	SendMessage(
 		ctx context.Context,
 		endpointUrl string,
 		request *models.ExternalA2ARequest,
 		paymentSignature string,
+		signInWithX string,
 	) (*models.ExternalA2AResponse, *x402.PaymentRequired, error)
 }
 
@@ -102,6 +104,7 @@ func (client *A2AClient) SendMessage(
 	endpointUrl string,
 	a2aRequest *models.ExternalA2ARequest,
 	paymentSignature string,
+	signInWithX string,
 ) (*models.ExternalA2AResponse, *x402.PaymentRequired, error) {
 	payload, err := json.Marshal(a2aRequest)
 	if err != nil {
@@ -118,6 +121,9 @@ func (client *A2AClient) SendMessage(
 	request.Header.Set(A2AVersionHeader, A2AVersion)
 	if len(strings.TrimSpace(paymentSignature)) != 0 {
 		request.Header.Set(PaymentSignatureHeader, paymentSignature)
+	}
+	if len(strings.TrimSpace(signInWithX)) != 0 {
+		request.Header.Set(x402.SignInWithXHeader, signInWithX)
 	}
 
 	response, err := client.httpClient.Do(request)
