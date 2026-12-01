@@ -5,12 +5,14 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/common/mvc"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
+	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/responses"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mvc/reasoning/middlewares"
-	core_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/core_mocks/services_mocks/interfaces_mocks"
 	payment_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/payment_mocks/services_mocks/interfaces_mocks"
+	use_cases_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/payment_mocks/use_cases_mocks"
 	metrics_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mvc_mocks/metrics_mocks/interfaces_mocks"
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
@@ -26,6 +28,7 @@ const (
 type WhenGatingAResponseTestingSuite struct {
 	sut *middlewares.ResponseAccessGateMiddleware
 
+	mockAuthorizeCallerAccess      *use_cases_mocks.MockAuthorizeCallerAccessInterface
 	mockPaymentReceiveAccessClient *payment_mocks.MockPaymentReceiveAccessClientInterface
 	mockX402FacilitatorClient      *payment_mocks.MockX402FacilitatorClientInterface
 }
@@ -33,6 +36,7 @@ type WhenGatingAResponseTestingSuite struct {
 func WhenGatingAResponseBeforeEach(t *testing.T) *WhenGatingAResponseTestingSuite {
 	mockController := gomock.NewController(t)
 
+	mockAuthorizeCallerAccess := use_cases_mocks.NewMockAuthorizeCallerAccessInterface(mockController)
 	mockPaymentReceiveAccessClient := payment_mocks.NewMockPaymentReceiveAccessClientInterface(mockController)
 	mockX402FacilitatorClient := payment_mocks.NewMockX402FacilitatorClientInterface(mockController)
 	mockPaymentMetrics := metrics_mocks.NewMockPaymentMetricsInterface(mockController)
@@ -41,7 +45,7 @@ func WhenGatingAResponseBeforeEach(t *testing.T) *WhenGatingAResponseTestingSuit
 
 	sut := middlewares.NewResponseAccessGateMiddleware(
 		zap.NewNop(),
-		core_mocks.NewMockJwtValidatorInterface(mockController),
+		mockAuthorizeCallerAccess,
 		mockPaymentReceiveAccessClient,
 		mockX402FacilitatorClient,
 		mockPaymentMetrics,
@@ -50,6 +54,7 @@ func WhenGatingAResponseBeforeEach(t *testing.T) *WhenGatingAResponseTestingSuit
 
 	return &WhenGatingAResponseTestingSuite{
 		sut:                            sut,
+		mockAuthorizeCallerAccess:      mockAuthorizeCallerAccess,
 		mockPaymentReceiveAccessClient: mockPaymentReceiveAccessClient,
 		mockX402FacilitatorClient:      mockX402FacilitatorClient,
 	}
@@ -89,9 +94,9 @@ func (s *WhenGatingAResponseTestingSuite) decide(outcome string) {
 			Verify(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&x402.VerifyResponse{IsValid: true}, nil)
 	}
-	s.mockPaymentReceiveAccessClient.EXPECT().
-		Authorize(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(decision, nil)
+	s.mockAuthorizeCallerAccess.EXPECT().
+		Execute(gomock.Any(), gomock.Any()).
+		Return(&responses.CallerAccessResponse{ExternalPaymentReceiveAccessDecision: decision}, nil)
 }
 
 func servedTurn(ctx fiber.Ctx) error {
@@ -109,6 +114,27 @@ func failedTurn(ctx fiber.Ctx) error {
 
 func TestWhenGatingAResponse(t *testing.T) {
 	t.Parallel()
+
+	t.Run("Given the access decision is unavailable", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should answer 502 without serving the turn", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			suite.mockAuthorizeCallerAccess.EXPECT().
+				Execute(gomock.Any(), gomock.Any()).
+				Return(nil, apperrors.NewUnavailableError(
+					"access_decision_unavailable",
+					"the access decision is unavailable",
+					assert.AnError,
+				))
+
+			status := suite.serve(t, servedTurn)
+
+			assert.Equal(t, http.StatusBadGateway, status)
+		})
+	})
 
 	t.Run("Given a payable call that served a turn", func(t *testing.T) {
 		t.Parallel()

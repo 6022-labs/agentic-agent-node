@@ -2,15 +2,16 @@ package middlewares
 
 import (
 	"context"
-	"strings"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
 	"github.com/6022-labs/agentic-agent-node/src/common/mvc"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
-	core_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/payment/services/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases"
+	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/requests"
+	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/responses"
 	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway_mvc/metrics/interfaces"
 	"github.com/gofiber/fiber/v3"
 	"go.uber.org/zap"
@@ -21,8 +22,6 @@ const (
 	PaymentSignatureHeader = "PAYMENT-SIGNATURE"
 	PaymentResponseHeader  = "PAYMENT-RESPONSE"
 
-	bearerPrefix = "Bearer "
-
 	// NotBillableLocal is set by a handler whose 2xx served nothing billable: no settlement, nonce released.
 	NotBillableLocal = "x402_not_billable"
 )
@@ -30,7 +29,7 @@ const (
 // ResponseAccessGateMiddleware executes the runtime's verdict; it holds no policy of its own.
 type ResponseAccessGateMiddleware struct {
 	logger                     *zap.Logger
-	jwtValidator               core_interfaces.JwtValidatorInterface
+	authorizeCallerAccess      use_cases.AuthorizeCallerAccessInterface
 	paymentReceiveAccessClient gateway_interfaces.PaymentReceiveAccessClientInterface
 	x402FacilitatorClient      gateway_interfaces.X402FacilitatorClientInterface
 	paymentMetrics             metrics_interfaces.PaymentMetricsInterface
@@ -39,7 +38,7 @@ type ResponseAccessGateMiddleware struct {
 
 func NewResponseAccessGateMiddleware(
 	logger *zap.Logger,
-	jwtValidator core_interfaces.JwtValidatorInterface,
+	authorizeCallerAccess use_cases.AuthorizeCallerAccessInterface,
 	paymentReceiveAccessClient gateway_interfaces.PaymentReceiveAccessClientInterface,
 	x402FacilitatorClient gateway_interfaces.X402FacilitatorClientInterface,
 	paymentMetrics metrics_interfaces.PaymentMetricsInterface,
@@ -47,7 +46,7 @@ func NewResponseAccessGateMiddleware(
 ) *ResponseAccessGateMiddleware {
 	return &ResponseAccessGateMiddleware{
 		logger:                     logger,
-		jwtValidator:               jwtValidator,
+		authorizeCallerAccess:      authorizeCallerAccess,
 		paymentReceiveAccessClient: paymentReceiveAccessClient,
 		x402FacilitatorClient:      x402FacilitatorClient,
 		paymentMetrics:             paymentMetrics,
@@ -56,17 +55,12 @@ func NewResponseAccessGateMiddleware(
 }
 
 func (m *ResponseAccessGateMiddleware) Handle(ctx fiber.Ctx) error {
-	decision, err := m.paymentReceiveAccessClient.Authorize(
-		ctx.Context(),
-		m.jwtAddress(ctx),
-		ctx.Get(PaymentSignatureHeader),
-	)
+	decision, err := m.authorizeCallerAccess.Execute(ctx.Context(), &requests.AuthorizeCallerAccessRequest{
+		Authorization:    ctx.Get(fiber.HeaderAuthorization),
+		PaymentSignature: ctx.Get(PaymentSignatureHeader),
+	})
 	if err != nil {
-		// This route is unauthenticated and the runtime's text can carry schema detail.
-		return m.errorWriter.Write(
-			ctx,
-			apperrors.NewUnavailableError("access_decision_unavailable", "the access decision is unavailable", err),
-		)
+		return m.errorWriter.Write(ctx, err)
 	}
 
 	switch decision.Outcome {
@@ -94,27 +88,10 @@ func (m *ResponseAccessGateMiddleware) unserved(ctx fiber.Ctx) bool {
 	return notBillable || ctx.Response().StatusCode() >= fiber.StatusBadRequest
 }
 
-// jwtAddress returns the bearer's proven address, or "" when there is no usable token.
-func (m *ResponseAccessGateMiddleware) jwtAddress(ctx fiber.Ctx) string {
-	header := ctx.Get(fiber.HeaderAuthorization)
-	if !strings.HasPrefix(header, bearerPrefix) {
-		return ""
-	}
-	token := strings.TrimSpace(header[len(bearerPrefix):])
-	if len(token) == 0 {
-		return ""
-	}
-	address, err := m.jwtValidator.Verify(token)
-	if err != nil {
-		return ""
-	}
-	return address.Hex()
-}
-
 // settle reports whether the caller got the answer, which is exactly when the payment settled.
 func (m *ResponseAccessGateMiddleware) settle(
 	ctx fiber.Ctx,
-	decision *models.ExternalPaymentReceiveAccessDecision,
+	decision *responses.CallerAccessResponse,
 ) (bool, error) {
 	settlement := decision.Settlement
 	if settlement == nil {
@@ -189,7 +166,7 @@ func (m *ResponseAccessGateMiddleware) settle(
 // releaseNonce lets the caller retry an unserved request with the same signature; a failure only logs.
 func (m *ResponseAccessGateMiddleware) releaseNonce(
 	ctx fiber.Ctx,
-	decision *models.ExternalPaymentReceiveAccessDecision,
+	decision *responses.CallerAccessResponse,
 ) {
 	if len(decision.Nonce) == 0 {
 		return
@@ -204,7 +181,7 @@ func (m *ResponseAccessGateMiddleware) releaseNonce(
 // paymentRequired wraps the runtime's advertised requirements in the spec 402.
 func (m *ResponseAccessGateMiddleware) paymentRequired(
 	ctx fiber.Ctx,
-	decision *models.ExternalPaymentReceiveAccessDecision,
+	decision *responses.CallerAccessResponse,
 ) error {
 	accepts := decision.Accepts
 	if accepts == nil {

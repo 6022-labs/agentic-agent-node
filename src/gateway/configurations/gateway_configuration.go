@@ -105,6 +105,15 @@ func addCoreConfiguration(container *dig.Container) {
 		panic(err)
 	}
 
+	// AuthorizeCallerAccess orders this group by each resolver's Priority.
+	if err := container.Provide(
+		core_services.NewJwtCallerResolver,
+		dig.As(new(core_interfaces.CallerResolverInterface)),
+		dig.Group("gateway_caller_resolvers"),
+	); err != nil {
+		panic(err)
+	}
+
 	useCaseProviders := []any{
 		core_use_cases.NewGetAuthChallenge,
 		core_use_cases.NewVerifyAuth,
@@ -160,6 +169,13 @@ func addKnowledgeConfiguration(container *dig.Container) {
 }
 
 func addPaymentConfiguration(container *dig.Container) {
+	if err := container.Provide(
+		payment_use_cases.NewAuthorizeCallerAccess,
+		dig.As(new(payment_use_cases.AuthorizeCallerAccessInterface)),
+	); err != nil {
+		panic(err)
+	}
+
 	useCaseProviders := []any{
 		payment_use_cases.NewGetPaymentReceivePolicy,
 		payment_use_cases.NewDeletePaymentReceivePolicy,
