@@ -53,7 +53,7 @@ func (r *A2ARequester) SendMessage(
 	endpointUrl string,
 	message string,
 	contextId string,
-	paymentSignature string,
+	credentials *reasoning_interfaces.A2ACredentials,
 ) (*reasoning_interfaces.A2AReply, *x402.PaymentRequired, error) {
 	request := &models.ExternalA2ARequest{
 		JsonRpc: "2.0",
@@ -70,7 +70,13 @@ func (r *A2ARequester) SendMessage(
 	}
 
 	start := time.Now()
-	response, paymentRequired, err := r.a2aClient.SendMessage(ctx, endpointUrl, request, paymentSignature)
+	response, paymentRequired, err := r.a2aClient.SendMessage(
+		ctx,
+		endpointUrl,
+		request,
+		credentials.PaymentSignature,
+		credentials.SignInWithX,
+	)
 	r.a2aMetrics.RecordSendMessage(ctx, endpointUrl, time.Since(start), err, paymentRequired != nil)
 	if err != nil {
 		return nil, nil, err

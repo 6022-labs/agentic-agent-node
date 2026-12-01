@@ -3,11 +3,11 @@ package services_test
 import (
 	"testing"
 
+	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/core/services"
 	core_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	core_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/core_mocks/services_mocks/interfaces_mocks"
-	"github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 )
@@ -35,7 +35,7 @@ func TestWhenResolvingJwtCaller(t *testing.T) {
 	t.Run("Given no authorization", func(t *testing.T) {
 		t.Parallel()
 
-		credentials := &core_interfaces.CallerCredentials{}
+		credentials := &core_interfaces.CallerCredentials{RoutePath: siwxRoutePath}
 
 		t.Run("Should resolve no caller", func(t *testing.T) {
 			t.Parallel()
@@ -52,24 +52,7 @@ func TestWhenResolvingJwtCaller(t *testing.T) {
 	t.Run("Given an authorization that is not a bearer token", func(t *testing.T) {
 		t.Parallel()
 
-		credentials := &core_interfaces.CallerCredentials{Authorization: "Basic abc"}
-
-		t.Run("Should resolve no caller", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenResolvingJwtCallerBeforeEach(t)
-
-			caller, err := suite.sut.Resolve(credentials)
-
-			assert.NoError(t, err)
-			assert.Nil(t, caller)
-		})
-	})
-
-	t.Run("Given an empty bearer token", func(t *testing.T) {
-		t.Parallel()
-
-		credentials := &core_interfaces.CallerCredentials{Authorization: "Bearer   "}
+		credentials := &core_interfaces.CallerCredentials{RoutePath: siwxRoutePath, Authorization: "Basic abc"}
 
 		t.Run("Should resolve no caller", func(t *testing.T) {
 			t.Parallel()
@@ -86,14 +69,13 @@ func TestWhenResolvingJwtCaller(t *testing.T) {
 	t.Run("Given a bearer token that does not verify", func(t *testing.T) {
 		t.Parallel()
 
-		credentials := &core_interfaces.CallerCredentials{Authorization: "Bearer a-token"}
+		credentials := &core_interfaces.CallerCredentials{RoutePath: siwxRoutePath, Authorization: "Bearer a-token"}
 
 		initSuite := func(suite *WhenResolvingJwtCallerTestingSuite) {
-			suite.mockJwtValidator.EXPECT().Verify("a-token").Return(common.Address{}, assert.AnError)
+			suite.mockJwtValidator.EXPECT().Verify("a-token").Return(common_tests.RandomEthAddress(), assert.AnError)
 		}
 
-		// An unusable session leaves the caller anonymous, so they can still pay.
-		t.Run("Should resolve no caller", func(t *testing.T) {
+		t.Run("Should return an UnauthorizedError", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenResolvingJwtCallerBeforeEach(t)
@@ -101,8 +83,10 @@ func TestWhenResolvingJwtCaller(t *testing.T) {
 
 			caller, err := suite.sut.Resolve(credentials)
 
-			assert.NoError(t, err)
 			assert.Nil(t, caller)
+			var unauthorizedError *apperrors.UnauthorizedError
+			assert.ErrorAs(t, err, &unauthorizedError)
+			assert.Equal(t, "invalid_token", unauthorizedError.Code)
 		})
 	})
 
@@ -110,13 +94,14 @@ func TestWhenResolvingJwtCaller(t *testing.T) {
 		t.Parallel()
 
 		owner := common_tests.RandomEthAddress()
-		credentials := &core_interfaces.CallerCredentials{Authorization: "Bearer a-token"}
+		credentials := &core_interfaces.CallerCredentials{RoutePath: siwxRoutePath, Authorization: "Bearer a-token"}
 
 		initSuite := func(suite *WhenResolvingJwtCallerTestingSuite) {
 			suite.mockJwtValidator.EXPECT().Verify("a-token").Return(owner, nil)
 		}
 
-		t.Run("Should resolve the bearer's address", func(t *testing.T) {
+		// A session is not single-use, so there is no proof to claim.
+		t.Run("Should resolve the bearer's address without a proof", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenResolvingJwtCallerBeforeEach(t)

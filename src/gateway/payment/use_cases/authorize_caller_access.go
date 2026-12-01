@@ -2,6 +2,7 @@ package use_cases
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sort"
 
@@ -25,6 +26,7 @@ type AuthorizeCallerAccessInterface interface {
 // AuthorizeCallerAccess proves the caller with the first resolver that can; the runtime alone decides access.
 type AuthorizeCallerAccess struct {
 	callerResolvers            []core_interfaces.CallerResolverInterface
+	signInWithXChallenger      core_interfaces.SignInWithXChallengerInterface
 	paymentReceiveAccessClient interfaces.PaymentReceiveAccessClientInterface
 }
 
@@ -32,6 +34,7 @@ type NewAuthorizeCallerAccessParams struct {
 	dig.In
 
 	CallerResolvers            []core_interfaces.CallerResolverInterface `group:"gateway_caller_resolvers"`
+	SignInWithXChallenger      core_interfaces.SignInWithXChallengerInterface
 	PaymentReceiveAccessClient interfaces.PaymentReceiveAccessClientInterface
 }
 
@@ -43,6 +46,7 @@ func NewAuthorizeCallerAccess(params NewAuthorizeCallerAccessParams) *AuthorizeC
 	})
 	return &AuthorizeCallerAccess{
 		callerResolvers:            callerResolvers,
+		signInWithXChallenger:      params.SignInWithXChallenger,
 		paymentReceiveAccessClient: params.PaymentReceiveAccessClient,
 	}
 }
@@ -51,7 +55,15 @@ func (u *AuthorizeCallerAccess) Execute(
 	ctx context.Context,
 	request *requests.AuthorizeCallerAccessRequest,
 ) (*responses.CallerAccessResponse, error) {
-	caller, err := u.resolveCaller(&core_interfaces.CallerCredentials{Authorization: request.Authorization})
+	if err := request.ValidateAndSanitize(); err != nil {
+		return nil, err
+	}
+
+	caller, refusalCode, err := u.resolveCaller(&core_interfaces.CallerCredentials{
+		RoutePath:     request.RoutePath,
+		Authorization: request.Authorization,
+		SignInWithX:   request.SignInWithX,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -75,21 +87,39 @@ func (u *AuthorizeCallerAccess) Execute(
 			err,
 		)
 	}
-	return &responses.CallerAccessResponse{ExternalPaymentReceiveAccessDecision: decision}, nil
+
+	response := &responses.CallerAccessResponse{ExternalPaymentReceiveAccessDecision: decision}
+	if decision.Outcome != models.PaymentReceiveAccessOutcomePaymentRequired {
+		return response, nil
+	}
+	if len(decision.ErrorCode) == 0 {
+		decision.ErrorCode = refusalCode
+	}
+	// The challenge is optional, so failing to issue it must not turn the 402 into an error.
+	if challenge, err := u.signInWithXChallenger.Challenge(ctx, request.RoutePath); err == nil {
+		response.SignInWithX = challenge
+	}
+	return response, nil
 }
 
-// resolveCaller returns the first proven caller, or nil when no resolver proves one.
+// resolveCaller returns the first proven caller, else the first refusal's code: a refused proof still lets them pay.
 func (u *AuthorizeCallerAccess) resolveCaller(
 	credentials *core_interfaces.CallerCredentials,
-) (*core_interfaces.ResolvedCaller, error) {
+) (*core_interfaces.ResolvedCaller, string, error) {
+	refusalCode := ""
 	for _, callerResolver := range u.callerResolvers {
 		caller, err := callerResolver.Resolve(credentials)
-		if err != nil {
-			return nil, err
-		}
-		if caller != nil {
-			return caller, nil
+		var unauthorizedError *apperrors.UnauthorizedError
+		switch {
+		case errors.As(err, &unauthorizedError):
+			if len(refusalCode) == 0 {
+				refusalCode = unauthorizedError.Code
+			}
+		case err != nil:
+			return nil, "", err
+		case caller != nil:
+			return caller, "", nil
 		}
 	}
-	return nil, nil
+	return nil, refusalCode, nil
 }

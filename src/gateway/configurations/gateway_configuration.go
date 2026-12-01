@@ -44,6 +44,10 @@ func addCoreConfiguration(container *dig.Container) {
 		panic(err)
 	}
 
+	if err := container.Provide(core_settings.NewSignInWithXSettings); err != nil {
+		panic(err)
+	}
+
 	if err := container.Provide(core_settings.NewIPFSGatewaysSettings); err != nil {
 		panic(err)
 	}
@@ -105,13 +109,33 @@ func addCoreConfiguration(container *dig.Container) {
 		panic(err)
 	}
 
-	// AuthorizeCallerAccess orders this group by each resolver's Priority.
 	if err := container.Provide(
-		core_services.NewJwtCallerResolver,
-		dig.As(new(core_interfaces.CallerResolverInterface)),
-		dig.Group("gateway_caller_resolvers"),
+		core_services.NewSignInWithXChallenger,
+		dig.As(new(core_interfaces.SignInWithXChallengerInterface)),
 	); err != nil {
 		panic(err)
+	}
+
+	if err := container.Provide(
+		core_services.NewSignInWithXVerifier,
+		dig.As(new(core_interfaces.SignInWithXVerifierInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	// AuthorizeCallerAccess orders this group by each resolver's Priority.
+	callerResolverProviders := []any{
+		core_services.NewJwtCallerResolver,
+		core_services.NewSignInWithXCallerResolver,
+	}
+	for _, p := range callerResolverProviders {
+		if err := container.Provide(
+			p,
+			dig.As(new(core_interfaces.CallerResolverInterface)),
+			dig.Group("gateway_caller_resolvers"),
+		); err != nil {
+			panic(err)
+		}
 	}
 
 	useCaseProviders := []any{

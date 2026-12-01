@@ -19,6 +19,7 @@ const (
 	sendMessage     = "hello"
 	sendContextId   = "conversation-1"
 	sendSignature   = "eyJ4NDAy"
+	sendSignIn      = "c2lnbi1pbg=="
 )
 
 type WhenSendingA2AMessageTestingSuite struct {
@@ -42,7 +43,13 @@ func WhenSendingA2AMessageBeforeEach(t *testing.T) *WhenSendingA2AMessageTesting
 }
 
 func (suite *WhenSendingA2AMessageTestingSuite) send() (*interfaces.A2AReply, *x402.PaymentRequired, error) {
-	return suite.sut.SendMessage(context.Background(), sendEndpointUrl, sendMessage, sendContextId, sendSignature)
+	return suite.sut.SendMessage(
+		context.Background(),
+		sendEndpointUrl,
+		sendMessage,
+		sendContextId,
+		&interfaces.A2ACredentials{PaymentSignature: sendSignature, SignInWithX: sendSignIn},
+	)
 }
 
 func TestWhenSendingA2AMessage(t *testing.T) {
@@ -55,7 +62,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 
 		initSuite := func(suite *WhenSendingA2AMessageTestingSuite) {
 			suite.mockA2AClient.EXPECT().
-				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature).
+				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature, sendSignIn).
 				Return(nil, nil, assert.AnError).
 				Times(1)
 			suite.mockA2AMetrics.EXPECT().
@@ -82,7 +89,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 
 		initSuite := func(suite *WhenSendingA2AMessageTestingSuite) {
 			suite.mockA2AClient.EXPECT().
-				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature).
+				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature, sendSignIn).
 				Return(nil, quote, nil).
 				Times(1)
 			suite.mockA2AMetrics.EXPECT().
@@ -108,7 +115,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 
 		initSuite := func(suite *WhenSendingA2AMessageTestingSuite) {
 			suite.mockA2AClient.EXPECT().
-				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature).
+				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature, sendSignIn).
 				Return(nil, nil, nil).
 				Times(1)
 			suite.mockA2AMetrics.EXPECT().
@@ -133,7 +140,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 
 		initSuite := func(suite *WhenSendingA2AMessageTestingSuite) {
 			suite.mockA2AClient.EXPECT().
-				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature).
+				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature, sendSignIn).
 				Return(&models.ExternalA2AResponse{
 					Error: &models.ExternalA2AError{Code: -32601, Message: "unsupported method"},
 				}, nil, nil).
@@ -160,7 +167,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 
 		initSuite := func(suite *WhenSendingA2AMessageTestingSuite) {
 			suite.mockA2AClient.EXPECT().
-				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature).
+				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature, sendSignIn).
 				Return(&models.ExternalA2AResponse{Result: &models.ExternalSendMessageResult{}}, nil, nil).
 				Times(1)
 			suite.mockA2AMetrics.EXPECT().
@@ -204,11 +211,12 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t)
 			initSuite(suite)
 			suite.mockA2AClient.EXPECT().
-				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature).
+				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature, sendSignIn).
 				DoAndReturn(func(
 					_ context.Context,
 					_ string,
 					request *models.ExternalA2ARequest,
+					_ string,
 					_ string,
 				) (*models.ExternalA2AResponse, *x402.PaymentRequired, error) {
 					assert.Equal(t, "SendMessage", request.Method)
@@ -230,7 +238,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 			suite := WhenSendingA2AMessageBeforeEach(t)
 			initSuite(suite)
 			suite.mockA2AClient.EXPECT().
-				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature).
+				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature, sendSignIn).
 				Return(response, nil, nil).
 				Times(1)
 

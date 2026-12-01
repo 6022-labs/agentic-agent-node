@@ -58,9 +58,9 @@ func (mr *MockA2AClientInterfaceMockRecorder) FetchAgentCard(ctx, baseUrl any) *
 }
 
 // SendMessage mocks base method.
-func (m *MockA2AClientInterface) SendMessage(ctx context.Context, endpointUrl string, request *models.ExternalA2ARequest, paymentSignature string) (*models.ExternalA2AResponse, *x402.PaymentRequired, error) {
+func (m *MockA2AClientInterface) SendMessage(ctx context.Context, endpointUrl string, request *models.ExternalA2ARequest, paymentSignature, signInWithX string) (*models.ExternalA2AResponse, *x402.PaymentRequired, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SendMessage", ctx, endpointUrl, request, paymentSignature)
+	ret := m.ctrl.Call(m, "SendMessage", ctx, endpointUrl, request, paymentSignature, signInWithX)
 	ret0, _ := ret[0].(*models.ExternalA2AResponse)
 	ret1, _ := ret[1].(*x402.PaymentRequired)
 	ret2, _ := ret[2].(error)
@@ -68,7 +68,7 @@ func (m *MockA2AClientInterface) SendMessage(ctx context.Context, endpointUrl st
 }
 
 // SendMessage indicates an expected call of SendMessage.
-func (mr *MockA2AClientInterfaceMockRecorder) SendMessage(ctx, endpointUrl, request, paymentSignature any) *gomock.Call {
+func (mr *MockA2AClientInterfaceMockRecorder) SendMessage(ctx, endpointUrl, request, paymentSignature, signInWithX any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendMessage", reflect.TypeOf((*MockA2AClientInterface)(nil).SendMessage), ctx, endpointUrl, request, paymentSignature)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendMessage", reflect.TypeOf((*MockA2AClientInterface)(nil).SendMessage), ctx, endpointUrl, request, paymentSignature, signInWithX)
 }

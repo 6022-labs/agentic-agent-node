@@ -56,8 +56,10 @@ func NewResponseAccessGateMiddleware(
 
 func (m *ResponseAccessGateMiddleware) Handle(ctx fiber.Ctx) error {
 	decision, err := m.authorizeCallerAccess.Execute(ctx.Context(), &requests.AuthorizeCallerAccessRequest{
+		RoutePath:        ctx.Route().Path,
 		Authorization:    ctx.Get(fiber.HeaderAuthorization),
 		PaymentSignature: ctx.Get(PaymentSignatureHeader),
+		SignInWithX:      ctx.Get(x402.SignInWithXHeader),
 	})
 	if err != nil {
 		return m.errorWriter.Write(ctx, err)
@@ -178,7 +180,7 @@ func (m *ResponseAccessGateMiddleware) releaseNonce(
 	}
 }
 
-// paymentRequired wraps the runtime's advertised requirements in the spec 402.
+// paymentRequired wraps the runtime's advertised requirements, and any sign-in challenge, in the spec 402.
 func (m *ResponseAccessGateMiddleware) paymentRequired(
 	ctx fiber.Ctx,
 	decision *responses.CallerAccessResponse,
@@ -196,6 +198,9 @@ func (m *ResponseAccessGateMiddleware) paymentRequired(
 		},
 		Accepts: accepts,
 		Error:   decision.ErrorCode,
+	}
+	if decision.SignInWithX != nil {
+		body.SetSignInWithX(decision.SignInWithX)
 	}
 	if encoded, err := x402.EncodeBase64Json(body); err == nil {
 		ctx.Set(PaymentRequiredHeader, encoded)

@@ -44,10 +44,11 @@ func (c *ResponseController) RegisterAuthenticatedRoutes(_ fiber.Router) {}
 // @Produce json
 // @Param Authorization header string false "Bearer JWT; a caller the policy lets in free needs no payment"
 // @Param PAYMENT-SIGNATURE header string false "x402 v2 payment payload (base64 JSON), required unless free"
+// @Param SIGN-IN-WITH-X header string false "x402 sign-in-with-x proof (base64 JSON); proves a wallet for a free price"
 // @Param request body requests.CreateResponseRequest true "Conversation turn"
 // @Success 200 {object} responses.Response
 // @Failure 400 {object} errors.ValidationError
-// @Failure 402 {object} x402.PaymentRequired
+// @Failure 402 {object} x402.PaymentRequired "extensions carry a sign-in-with-x challenge"
 // @Failure 409 {object} errors.ConflictError "conversation_unavailable or agent_not_minted"
 // @Failure 502 {object} errors.UnavailableError "access_decision_unavailable or facilitator_unavailable"
 // @Header 200 {string} PAYMENT-RESPONSE "base64 x402 settle response, paid requests only"

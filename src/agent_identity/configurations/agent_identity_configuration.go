@@ -100,6 +100,13 @@ func AddAgentIdentityConfiguration(container *dig.Container) {
 	}
 
 	if err := container.Provide(
+		services.NewEip191Signer,
+		dig.As(new(identity_interfaces.Eip191SignerInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
 		services.NewWalletCredentialsStorage,
 		dig.As(new(identity_interfaces.WalletCredentialsStorageInterface)),
 	); err != nil {

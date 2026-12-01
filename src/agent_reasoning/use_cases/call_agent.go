@@ -5,11 +5,14 @@ import (
 	"net/url"
 	"strings"
 
+	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/responses"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
+	"github.com/samber/lo"
 )
 
 // defaultA2APath is where a 6022 agent answers behind its nginx /api prefix when its card is unusable.
@@ -18,13 +21,17 @@ const defaultA2APath = "/api/a2a"
 // signableExtraKeys are the 402 extra fields SignX402PaymentRequest reads.
 var signableExtraKeys = []string{"assetTransferMethod", "name", "version"}
 
-// CallAgent runs one A2A turn; a priced peer answers with a quote, and paying is a separate decision.
+// CallAgent runs one A2A turn, signing in when the peer offers sign-in-with-x; paying is a separate decision.
 type CallAgent struct {
 	a2aRequester interfaces.A2ARequesterInterface
+	eip191Signer identity_interfaces.Eip191SignerInterface
 }
 
-func NewCallAgent(a2aRequester interfaces.A2ARequesterInterface) *CallAgent {
-	return &CallAgent{a2aRequester: a2aRequester}
+func NewCallAgent(
+	a2aRequester interfaces.A2ARequesterInterface,
+	eip191Signer identity_interfaces.Eip191SignerInterface,
+) *CallAgent {
+	return &CallAgent{a2aRequester: a2aRequester, eip191Signer: eip191Signer}
 }
 
 func (u *CallAgent) Execute(
@@ -42,10 +49,33 @@ func (u *CallAgent) Execute(
 		endpointUrl,
 		request.Message,
 		request.ContextId,
-		request.PaymentSignature,
+		&interfaces.A2ACredentials{PaymentSignature: request.PaymentSignature},
 	)
 	if err != nil {
 		return nil, errors.NewUnavailableError("agent_call_failed", "the agent could not be reached", err)
+	}
+
+	// A signed payment already identifies the caller; signing in then would only spend a second turn.
+	if paymentRequired != nil && len(request.PaymentSignature) == 0 {
+		signInWithXChallenge := paymentRequired.SignInWithX()
+		if signInWithXChallenge != nil {
+			signInWithX, err := u.signInWithX(ctx, endpointUrl, signInWithXChallenge)
+			if err != nil {
+				return nil, err
+			}
+			if len(signInWithX) != 0 {
+				reply, paymentRequired, err = u.a2aRequester.SendMessage(
+					ctx,
+					endpointUrl,
+					request.Message,
+					request.ContextId,
+					&interfaces.A2ACredentials{SignInWithX: signInWithX},
+				)
+				if err != nil {
+					return nil, errors.NewUnavailableError("agent_call_failed", "the agent could not be reached", err)
+				}
+			}
+		}
 	}
 
 	if paymentRequired != nil {
@@ -80,6 +110,58 @@ func (u *CallAgent) resolveEndpoint(ctx context.Context, baseUrl string) (endpoi
 		return baseUrl + defaultA2APath, card.Name
 	}
 	return card.EndpointUrl, card.Name
+}
+
+// signInWithX answers the peer's challenge; "" when this agent may not answer it.
+func (u *CallAgent) signInWithX(
+	ctx context.Context,
+	endpointUrl string,
+	challenge *x402.SignInWithXChallenge,
+) (string, error) {
+	if !u.isChallengeFor(endpointUrl, &challenge.Info) || challenge.Info.Validate() != nil {
+		return "", nil
+	}
+	chain, found := lo.Find(challenge.SupportedChains, func(chain x402.SignInWithXChain) bool {
+		_, err := helpers.ParseCaip2(chain.ChainId)
+		return chain.Type == x402.SignInWithXTypeEip191 && err == nil
+	})
+	if !found {
+		return "", nil
+	}
+	chainId, _ := helpers.ParseCaip2(chain.ChainId)
+
+	address, err := u.eip191Signer.WalletAddress(ctx)
+	if err != nil {
+		return "", errors.NewInternalError("agent_sign_in_failed", err)
+	}
+	message := x402.BuildSignInWithXMessage(&challenge.Info, address.Hex(), chainId)
+	signature, err := u.eip191Signer.SignMessage(ctx, message)
+	if err != nil {
+		return "", errors.NewInternalError("agent_sign_in_failed", err)
+	}
+	header, err := x402.EncodeBase64Json(&x402.SignInWithXProof{
+		SignInWithXInfo: challenge.Info,
+		Address:         address.Hex(),
+		ChainId:         chain.ChainId,
+		Type:            chain.Type,
+		Signature:       signature,
+	})
+	if err != nil {
+		return "", errors.NewInternalError("agent_sign_in_failed", err)
+	}
+	return header, nil
+}
+
+// isChallengeFor holds when the challenge names the endpoint being called, so no peer can relay another's.
+func (u *CallAgent) isChallengeFor(endpointUrl string, info *x402.SignInWithXInfo) bool {
+	endpoint, err := url.Parse(endpointUrl)
+	if err != nil {
+		return false
+	}
+	if !strings.EqualFold(info.Domain, endpoint.Host) {
+		return false
+	}
+	return u.sameOrigin(endpointUrl, info.Uri)
 }
 
 func (u *CallAgent) sameOrigin(baseUrl string, endpointUrl string) bool {

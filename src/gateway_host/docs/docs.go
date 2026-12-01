@@ -95,8 +95,20 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
+                        "description": "Bearer JWT; a caller the policy lets in free needs no payment",
+                        "name": "Authorization",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
                         "description": "x402 v2 payment payload (base64 JSON)",
                         "name": "PAYMENT-SIGNATURE",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "x402 sign-in-with-x proof (base64 JSON); proves a wallet for a free price",
+                        "name": "SIGN-IN-WITH-X",
                         "in": "header"
                     },
                     {
@@ -123,9 +135,21 @@ const docTemplate = `{
                         }
                     },
                     "402": {
-                        "description": "Payment Required",
+                        "description": "extensions carry a sign-in-with-x challenge",
                         "schema": {
                             "$ref": "#/definitions/x402.PaymentRequired"
+                        },
+                        "headers": {
+                            "PAYMENT-REQUIRED": {
+                                "type": "string",
+                                "description": "base64 x402 payment requirements"
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "access_decision_unavailable or facilitator_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
                         }
                     }
                 }
@@ -2475,6 +2499,12 @@ const docTemplate = `{
                         "in": "header"
                     },
                     {
+                        "type": "string",
+                        "description": "x402 sign-in-with-x proof (base64 JSON); proves a wallet for a free price",
+                        "name": "SIGN-IN-WITH-X",
+                        "in": "header"
+                    },
+                    {
                         "description": "Conversation turn",
                         "name": "request",
                         "in": "body",
@@ -2504,7 +2534,7 @@ const docTemplate = `{
                         }
                     },
                     "402": {
-                        "description": "Payment Required",
+                        "description": "extensions carry a sign-in-with-x challenge",
                         "schema": {
                             "$ref": "#/definitions/x402.PaymentRequired"
                         },
@@ -4003,6 +4033,10 @@ const docTemplate = `{
                 },
                 "error": {
                     "type": "string"
+                },
+                "extensions": {
+                    "type": "object",
+                    "additionalProperties": {}
                 },
                 "resource": {
                     "$ref": "#/definitions/x402.ResourceInfo"

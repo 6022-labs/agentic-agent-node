@@ -6,6 +6,7 @@ import (
 	"time"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 	core_models "github.com/6022-labs/agentic-agent-node/src/gateway/core/models"
 	core_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
@@ -19,39 +20,60 @@ import (
 )
 
 const (
-	callerAccessToken            = "Bearer a-token"
-	callerAccessPaymentSignature = "a-payment"
+	callerAccessRoute       = "/a2a"
+	callerAccessToken       = "Bearer a-token"
+	callerAccessSignInProof = "c2lnbi1pbg=="
+	callerAccessSignInNonce = "siwx:0123456789abcdef0123456789abcdef"
 )
 
 type WhenAuthorizingCallerAccessTestingSuite struct {
 	sut *use_cases.AuthorizeCallerAccess
 
-	mockFirstCallerResolver        *core_mocks.MockCallerResolverInterface
-	mockSecondCallerResolver       *core_mocks.MockCallerResolverInterface
+	mockJwtCallerResolver          *core_mocks.MockCallerResolverInterface
+	mockSignInWithXCallerResolver  *core_mocks.MockCallerResolverInterface
+	mockSignInWithXChallenger      *core_mocks.MockSignInWithXChallengerInterface
 	mockPaymentReceiveAccessClient *interfaces_mocks.MockPaymentReceiveAccessClientInterface
 }
 
 func WhenAuthorizingCallerAccessBeforeEach(t *testing.T) *WhenAuthorizingCallerAccessTestingSuite {
 	mockController := gomock.NewController(t)
 
-	mockFirstCallerResolver := core_mocks.NewMockCallerResolverInterface(mockController)
-	mockFirstCallerResolver.EXPECT().Priority().Return(10).AnyTimes()
-	mockSecondCallerResolver := core_mocks.NewMockCallerResolverInterface(mockController)
-	mockSecondCallerResolver.EXPECT().Priority().Return(20).AnyTimes()
+	mockJwtCallerResolver := core_mocks.NewMockCallerResolverInterface(mockController)
+	mockJwtCallerResolver.EXPECT().Priority().Return(10).AnyTimes()
+	mockSignInWithXCallerResolver := core_mocks.NewMockCallerResolverInterface(mockController)
+	mockSignInWithXCallerResolver.EXPECT().Priority().Return(20).AnyTimes()
+	mockSignInWithXChallenger := core_mocks.NewMockSignInWithXChallengerInterface(mockController)
 	mockPaymentReceiveAccessClient := interfaces_mocks.NewMockPaymentReceiveAccessClientInterface(mockController)
 
 	return &WhenAuthorizingCallerAccessTestingSuite{
 		// Listed out of order, as a dig group may hand them over: Priority must decide.
 		sut: use_cases.NewAuthorizeCallerAccess(use_cases.NewAuthorizeCallerAccessParams{
 			CallerResolvers: []core_interfaces.CallerResolverInterface{
-				mockSecondCallerResolver,
-				mockFirstCallerResolver,
+				mockSignInWithXCallerResolver,
+				mockJwtCallerResolver,
 			},
+			SignInWithXChallenger:      mockSignInWithXChallenger,
 			PaymentReceiveAccessClient: mockPaymentReceiveAccessClient,
 		}),
-		mockFirstCallerResolver:        mockFirstCallerResolver,
-		mockSecondCallerResolver:       mockSecondCallerResolver,
+		mockJwtCallerResolver:          mockJwtCallerResolver,
+		mockSignInWithXCallerResolver:  mockSignInWithXCallerResolver,
+		mockSignInWithXChallenger:      mockSignInWithXChallenger,
 		mockPaymentReceiveAccessClient: mockPaymentReceiveAccessClient,
+	}
+}
+
+func callerCredentials(authorization string, signInWithX string) *core_interfaces.CallerCredentials {
+	return &core_interfaces.CallerCredentials{
+		RoutePath:     callerAccessRoute,
+		Authorization: authorization,
+		SignInWithX:   signInWithX,
+	}
+}
+
+func paymentRequiredDecision() *models.ExternalPaymentReceiveAccessDecision {
+	return &models.ExternalPaymentReceiveAccessDecision{
+		Outcome: models.PaymentReceiveAccessOutcomePaymentRequired,
+		Accepts: []x402.PaymentRequirements{},
 	}
 }
 
@@ -59,20 +81,225 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	credentials := &core_interfaces.CallerCredentials{Authorization: callerAccessToken}
+
+	t.Run("Given an invalid request", func(t *testing.T) {
+		t.Parallel()
+
+		request := &requests.AuthorizeCallerAccessRequest{RoutePath: "a2a"}
+
+		t.Run("Should return a ValidationError", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+
+			response, err := suite.sut.Execute(ctx, request)
+
+			assert.Nil(t, response)
+			var validationError *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationError)
+			assert.Equal(t, "routePath", validationError.Field)
+		})
+	})
+
+	t.Run("Given a caller the JWT resolver proves", func(t *testing.T) {
+		t.Parallel()
+
+		owner := common_tests.RandomEthAddress().Hex()
+		request := &requests.AuthorizeCallerAccessRequest{
+			RoutePath:     callerAccessRoute,
+			Authorization: callerAccessToken,
+			SignInWithX:   callerAccessSignInProof,
+		}
+
+		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
+			suite.mockJwtCallerResolver.EXPECT().
+				Resolve(callerCredentials(callerAccessToken, callerAccessSignInProof)).
+				Return(&core_interfaces.ResolvedCaller{Address: owner}, nil)
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{Address: owner}).
+				Return(&models.ExternalPaymentReceiveAccessDecision{Outcome: models.PaymentReceiveAccessOutcomeFree}, nil).
+				Times(1)
+		}
+
+		// The Authorize expectation in initSuite is the assertion; the sign-in-with-x resolver expects no call.
+		t.Run("Should send the JWT's address without asking the sign-in-with-x resolver", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+		})
+	})
+
+	t.Run("Given a caller the sign-in-with-x resolver proves", func(t *testing.T) {
+		t.Parallel()
+
+		signer := common_tests.RandomEthAddress().Hex()
+		expiresAt := time.Now().Add(5 * time.Minute).Truncate(time.Second)
+		proof := &core_models.CallerAddressProof{Nonce: callerAccessSignInNonce, ExpiresAt: expiresAt}
+		request := &requests.AuthorizeCallerAccessRequest{
+			RoutePath:        callerAccessRoute,
+			PaymentSignature: "a-payment",
+			SignInWithX:      callerAccessSignInProof,
+		}
+
+		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
+			suite.mockJwtCallerResolver.EXPECT().
+				Resolve(callerCredentials("", callerAccessSignInProof)).
+				Return(nil, nil)
+			suite.mockSignInWithXCallerResolver.EXPECT().
+				Resolve(callerCredentials("", callerAccessSignInProof)).
+				Return(&core_interfaces.ResolvedCaller{Address: signer, Proof: proof}, nil)
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{
+					Address: signer,
+					AddressProof: &models.ExternalPaymentReceiveAddressProof{
+						Nonce:     callerAccessSignInNonce,
+						ExpiresAt: expiresAt,
+					},
+					PaymentSignature: "a-payment",
+				}).
+				Return(&models.ExternalPaymentReceiveAccessDecision{
+					Outcome: models.PaymentReceiveAccessOutcomeFree,
+					Payer:   signer,
+					Nonce:   callerAccessSignInNonce,
+				}, nil).
+				Times(1)
+		}
+
+		// The Authorize expectation in initSuite is the assertion.
+		t.Run("Should send the signer with the proof to claim", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+		})
+	})
+
+	t.Run("Given a JWT the JWT resolver refuses and a caller the sign-in-with-x resolver proves", func(t *testing.T) {
+		t.Parallel()
+
+		signer := common_tests.RandomEthAddress().Hex()
+		request := &requests.AuthorizeCallerAccessRequest{
+			RoutePath:     callerAccessRoute,
+			Authorization: callerAccessToken,
+			SignInWithX:   callerAccessSignInProof,
+		}
+
+		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
+			suite.mockJwtCallerResolver.EXPECT().
+				Resolve(gomock.Any()).
+				Return(nil, apperrors.NewUnauthorizedError("invalid_token", "the bearer token is invalid"))
+			suite.mockSignInWithXCallerResolver.EXPECT().
+				Resolve(gomock.Any()).
+				Return(&core_interfaces.ResolvedCaller{Address: signer}, nil)
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{Address: signer}).
+				Return(paymentRequiredDecision(), nil).
+				Times(1)
+			suite.mockSignInWithXChallenger.EXPECT().Challenge(ctx, callerAccessRoute).Return(nil, nil)
+		}
+
+		t.Run("Should send the signer and drop the refusal code", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+
+			response, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+			assert.Empty(t, response.ErrorCode)
+		})
+	})
+
+	t.Run("Given a sign-in-with-x proof the sign-in-with-x resolver refuses", func(t *testing.T) {
+		t.Parallel()
+
+		request := &requests.AuthorizeCallerAccessRequest{
+			RoutePath:   callerAccessRoute,
+			SignInWithX: callerAccessSignInProof,
+		}
+
+		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
+			suite.mockJwtCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockSignInWithXCallerResolver.EXPECT().
+				Resolve(gomock.Any()).
+				Return(nil, apperrors.NewUnauthorizedError("invalid_siwx_expired", "the proof has expired"))
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{}).
+				Return(paymentRequiredDecision(), nil).
+				Times(1)
+			suite.mockSignInWithXChallenger.EXPECT().Challenge(ctx, callerAccessRoute).Return(nil, nil)
+		}
+
+		// A 402 rather than a 401, so the caller can still pay.
+		t.Run("Should require payment with the proof's refusal code", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+
+			response, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+			assert.Equal(t, models.PaymentReceiveAccessOutcomePaymentRequired, response.Outcome)
+			assert.Equal(t, "invalid_siwx_expired", response.ErrorCode)
+		})
+	})
+
+	t.Run("Given a refused sign-in-with-x proof and a refused payment signature", func(t *testing.T) {
+		t.Parallel()
+
+		request := &requests.AuthorizeCallerAccessRequest{
+			RoutePath:        callerAccessRoute,
+			PaymentSignature: "a-payment",
+			SignInWithX:      callerAccessSignInProof,
+		}
+
+		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
+			suite.mockJwtCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockSignInWithXCallerResolver.EXPECT().
+				Resolve(gomock.Any()).
+				Return(nil, apperrors.NewUnauthorizedError("invalid_siwx_expired", "the proof has expired"))
+			decision := paymentRequiredDecision()
+			decision.ErrorCode = "authorization_expired"
+			suite.mockPaymentReceiveAccessClient.EXPECT().Authorize(ctx, gomock.Any()).Return(decision, nil)
+			suite.mockSignInWithXChallenger.EXPECT().Challenge(ctx, callerAccessRoute).Return(nil, nil)
+		}
+
+		t.Run("Should keep the runtime's refusal code", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+
+			response, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+			assert.Equal(t, "authorization_expired", response.ErrorCode)
+		})
+	})
 
 	t.Run("Given a resolver that fails unexpectedly", func(t *testing.T) {
 		t.Parallel()
 
-		request := &requests.AuthorizeCallerAccessRequest{Authorization: callerAccessToken}
+		request := &requests.AuthorizeCallerAccessRequest{RoutePath: callerAccessRoute}
 
 		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
-			suite.mockFirstCallerResolver.EXPECT().
-				Resolve(credentials).
+			suite.mockJwtCallerResolver.EXPECT().
+				Resolve(gomock.Any()).
 				Return(nil, apperrors.NewInternalError("boom", assert.AnError))
 		}
 
-		t.Run("Should return the resolver's error", func(t *testing.T) {
+		t.Run("Should return the error rather than refuse", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAuthorizingCallerAccessBeforeEach(t)
@@ -87,132 +314,22 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 		})
 	})
 
-	t.Run("Given a caller the first resolver proves", func(t *testing.T) {
-		t.Parallel()
-
-		owner := common_tests.RandomEthAddress().Hex()
-		request := &requests.AuthorizeCallerAccessRequest{
-			Authorization:    callerAccessToken,
-			PaymentSignature: callerAccessPaymentSignature,
-		}
-
-		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
-			suite.mockFirstCallerResolver.EXPECT().
-				Resolve(credentials).
-				Return(&core_interfaces.ResolvedCaller{Address: owner}, nil)
-			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{
-					Address:          owner,
-					PaymentSignature: callerAccessPaymentSignature,
-				}).
-				Return(&models.ExternalPaymentReceiveAccessDecision{Outcome: models.PaymentReceiveAccessOutcomeFree}, nil).
-				Times(1)
-		}
-
-		// The Authorize expectation in initSuite is the assertion; the second resolver expects no call.
-		t.Run("Should send its address without asking the second resolver", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenAuthorizingCallerAccessBeforeEach(t)
-			initSuite(suite)
-
-			_, err := suite.sut.Execute(ctx, request)
-
-			assert.NoError(t, err)
-		})
-	})
-
-	t.Run("Given a caller only the second resolver proves", func(t *testing.T) {
-		t.Parallel()
-
-		signer := common_tests.RandomEthAddress().Hex()
-		request := &requests.AuthorizeCallerAccessRequest{Authorization: callerAccessToken}
-
-		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
-			suite.mockFirstCallerResolver.EXPECT().Resolve(credentials).Return(nil, nil)
-			suite.mockSecondCallerResolver.EXPECT().
-				Resolve(credentials).
-				Return(&core_interfaces.ResolvedCaller{Address: signer}, nil)
-			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{Address: signer}).
-				Return(&models.ExternalPaymentReceiveAccessDecision{Outcome: models.PaymentReceiveAccessOutcomeFree}, nil).
-				Times(1)
-		}
-
-		// The Authorize expectation in initSuite is the assertion.
-		t.Run("Should send the second resolver's address", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenAuthorizingCallerAccessBeforeEach(t)
-			initSuite(suite)
-
-			_, err := suite.sut.Execute(ctx, request)
-
-			assert.NoError(t, err)
-		})
-	})
-
-	t.Run("Given a caller a resolver proves with a single-use proof", func(t *testing.T) {
-		t.Parallel()
-
-		signer := common_tests.RandomEthAddress().Hex()
-		expiresAt := time.Now().Add(time.Minute).Truncate(time.Second)
-		request := &requests.AuthorizeCallerAccessRequest{Authorization: callerAccessToken}
-
-		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
-			suite.mockFirstCallerResolver.EXPECT().
-				Resolve(credentials).
-				Return(&core_interfaces.ResolvedCaller{
-					Address: signer,
-					Proof: &core_models.CallerAddressProof{
-						Nonce:     "proof:0123456789abcdef0123456789abcdef",
-						ExpiresAt: expiresAt,
-					},
-				}, nil)
-			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{
-					Address: signer,
-					AddressProof: &models.ExternalPaymentReceiveAddressProof{
-						Nonce:     "proof:0123456789abcdef0123456789abcdef",
-						ExpiresAt: expiresAt,
-					},
-				}).
-				Return(&models.ExternalPaymentReceiveAccessDecision{Outcome: models.PaymentReceiveAccessOutcomeFree}, nil).
-				Times(1)
-		}
-
-		// The Authorize expectation in initSuite is the assertion.
-		t.Run("Should send its address with the proof", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenAuthorizingCallerAccessBeforeEach(t)
-			initSuite(suite)
-
-			_, err := suite.sut.Execute(ctx, request)
-
-			assert.NoError(t, err)
-		})
-	})
-
 	t.Run("Given no resolver proves the caller", func(t *testing.T) {
 		t.Parallel()
 
 		request := &requests.AuthorizeCallerAccessRequest{
-			Authorization:    callerAccessToken,
-			PaymentSignature: callerAccessPaymentSignature,
+			RoutePath:        callerAccessRoute,
+			PaymentSignature: "a-payment",
 		}
 
 		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
-			suite.mockFirstCallerResolver.EXPECT().Resolve(credentials).Return(nil, nil)
-			suite.mockSecondCallerResolver.EXPECT().Resolve(credentials).Return(nil, nil)
+			suite.mockJwtCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockSignInWithXCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
 			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{
-					PaymentSignature: callerAccessPaymentSignature,
-				}).
-				Return(&models.ExternalPaymentReceiveAccessDecision{
-					Outcome: models.PaymentReceiveAccessOutcomePaymentRequired,
-				}, nil).
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{PaymentSignature: "a-payment"}).
+				Return(paymentRequiredDecision(), nil).
 				Times(1)
+			suite.mockSignInWithXChallenger.EXPECT().Challenge(ctx, callerAccessRoute).Return(nil, nil)
 		}
 
 		// The Authorize expectation in initSuite is the assertion.
@@ -231,13 +348,13 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 	t.Run("Given the runtime call fails", func(t *testing.T) {
 		t.Parallel()
 
-		request := &requests.AuthorizeCallerAccessRequest{Authorization: callerAccessToken}
+		request := &requests.AuthorizeCallerAccessRequest{RoutePath: callerAccessRoute}
 
 		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
-			suite.mockFirstCallerResolver.EXPECT().Resolve(credentials).Return(nil, nil)
-			suite.mockSecondCallerResolver.EXPECT().Resolve(credentials).Return(nil, nil)
+			suite.mockJwtCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockSignInWithXCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
 			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{}).
+				Authorize(ctx, gomock.Any()).
 				Return(nil, apperrors.NewInternalError("schema detail", assert.AnError))
 		}
 
@@ -256,27 +373,20 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the runtime decides", func(t *testing.T) {
+	t.Run("Given the runtime grants access", func(t *testing.T) {
 		t.Parallel()
 
-		payer := common_tests.RandomEthAddress().Hex()
-		request := &requests.AuthorizeCallerAccessRequest{Authorization: callerAccessToken}
-		decision := &models.ExternalPaymentReceiveAccessDecision{
-			Outcome: models.PaymentReceiveAccessOutcomeFree,
-			Payer:   payer,
-			Nonce:   "42",
-		}
+		request := &requests.AuthorizeCallerAccessRequest{RoutePath: callerAccessRoute}
 
 		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
-			suite.mockFirstCallerResolver.EXPECT().
-				Resolve(credentials).
-				Return(&core_interfaces.ResolvedCaller{Address: payer}, nil)
+			suite.mockJwtCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockSignInWithXCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
 			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{Address: payer}).
-				Return(decision, nil)
+				Authorize(ctx, gomock.Any()).
+				Return(&models.ExternalPaymentReceiveAccessDecision{Outcome: models.PaymentReceiveAccessOutcomeFree}, nil)
 		}
 
-		t.Run("Should return the runtime's decision", func(t *testing.T) {
+		t.Run("Should offer no sign-in challenge", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAuthorizingCallerAccessBeforeEach(t)
@@ -285,7 +395,69 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 			response, err := suite.sut.Execute(ctx, request)
 
 			assert.NoError(t, err)
-			assert.Same(t, decision, response.ExternalPaymentReceiveAccessDecision)
+			assert.Nil(t, response.SignInWithX)
+		})
+	})
+
+	t.Run("Given the runtime requires payment and issuing a challenge fails", func(t *testing.T) {
+		t.Parallel()
+
+		request := &requests.AuthorizeCallerAccessRequest{RoutePath: callerAccessRoute}
+
+		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
+			suite.mockJwtCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockSignInWithXCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Authorize(ctx, gomock.Any()).
+				Return(paymentRequiredDecision(), nil)
+			suite.mockSignInWithXChallenger.EXPECT().
+				Challenge(ctx, callerAccessRoute).
+				Return(nil, assert.AnError)
+		}
+
+		// The challenge is optional: the caller can still pay.
+		t.Run("Should require payment without a sign-in challenge", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+
+			response, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+			assert.Equal(t, models.PaymentReceiveAccessOutcomePaymentRequired, response.Outcome)
+			assert.Nil(t, response.SignInWithX)
+		})
+	})
+
+	t.Run("Given the runtime requires payment", func(t *testing.T) {
+		t.Parallel()
+
+		request := &requests.AuthorizeCallerAccessRequest{RoutePath: callerAccessRoute}
+		challenge := &x402.SignInWithXChallenge{Info: x402.SignInWithXInfo{Nonce: "0123456789abcdef"}}
+
+		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
+			suite.mockJwtCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockSignInWithXCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Authorize(ctx, gomock.Any()).
+				Return(paymentRequiredDecision(), nil)
+			suite.mockSignInWithXChallenger.EXPECT().
+				Challenge(ctx, callerAccessRoute).
+				Return(challenge, nil).
+				Times(1)
+		}
+
+		t.Run("Should offer a sign-in challenge for the route", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+
+			response, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+			assert.Equal(t, challenge, response.SignInWithX)
 		})
 	})
 }

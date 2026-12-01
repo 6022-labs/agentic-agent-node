@@ -1,6 +1,9 @@
 package middlewares_test
 
 import (
+	"encoding/base64"
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -9,6 +12,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/common/mvc"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
+	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/responses"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mvc/reasoning/middlewares"
 	payment_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/payment_mocks/services_mocks/interfaces_mocks"
@@ -21,8 +25,9 @@ import (
 )
 
 const (
-	gatePayer = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
-	gateNonce = "42"
+	gatePayer       = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
+	gateNonce       = "42"
+	gateSignInProof = "c2lnbi1pbg=="
 )
 
 type WhenGatingAResponseTestingSuite struct {
@@ -63,6 +68,11 @@ func WhenGatingAResponseBeforeEach(t *testing.T) *WhenGatingAResponseTestingSuit
 // serve runs one request through the gate in front of handler and returns the status.
 func (s *WhenGatingAResponseTestingSuite) serve(t *testing.T, handler fiber.Handler) int {
 	t.Helper()
+	return s.serveResponse(t, handler).StatusCode
+}
+
+func (s *WhenGatingAResponseTestingSuite) serveResponse(t *testing.T, handler fiber.Handler) *http.Response {
+	t.Helper()
 	header, err := x402.EncodeBase64Json(&x402.PaymentPayload{
 		X402Version: x402.Version,
 		Accepted:    &x402.PaymentRequirements{Scheme: x402.SchemeExact, Network: "eip155:80002"},
@@ -73,9 +83,10 @@ func (s *WhenGatingAResponseTestingSuite) serve(t *testing.T, handler fiber.Hand
 	app.Post("/a2a", s.sut.Handle, handler)
 	request := httptest.NewRequest(http.MethodPost, "/a2a", nil)
 	request.Header.Set(middlewares.PaymentSignatureHeader, header)
+	request.Header.Set(x402.SignInWithXHeader, gateSignInProof)
 	resp, err := app.Test(request)
 	assert.NoError(t, err)
-	return resp.StatusCode
+	return resp
 }
 
 func (s *WhenGatingAResponseTestingSuite) decide(outcome string) {
@@ -114,27 +125,6 @@ func failedTurn(ctx fiber.Ctx) error {
 
 func TestWhenGatingAResponse(t *testing.T) {
 	t.Parallel()
-
-	t.Run("Given the access decision is unavailable", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("Should answer 502 without serving the turn", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenGatingAResponseBeforeEach(t)
-			suite.mockAuthorizeCallerAccess.EXPECT().
-				Execute(gomock.Any(), gomock.Any()).
-				Return(nil, apperrors.NewUnavailableError(
-					"access_decision_unavailable",
-					"the access decision is unavailable",
-					assert.AnError,
-				))
-
-			status := suite.serve(t, servedTurn)
-
-			assert.Equal(t, http.StatusBadGateway, status)
-		})
-	})
 
 	t.Run("Given a payable call that served a turn", func(t *testing.T) {
 		t.Parallel()
@@ -222,6 +212,112 @@ func TestWhenGatingAResponse(t *testing.T) {
 			status := suite.serve(t, servedTurn)
 
 			assert.Equal(t, http.StatusOK, status)
+		})
+	})
+
+	t.Run("Given any call", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenGatingAResponseTestingSuite) {
+			suite.mockAuthorizeCallerAccess.EXPECT().
+				Execute(gomock.Any(), gomock.Cond(func(request *requests.AuthorizeCallerAccessRequest) bool {
+					return request.RoutePath == "/a2a" && request.SignInWithX == gateSignInProof &&
+						len(request.PaymentSignature) != 0
+				})).
+				Return(&responses.CallerAccessResponse{
+					ExternalPaymentReceiveAccessDecision: &models.ExternalPaymentReceiveAccessDecision{
+						Outcome: models.PaymentReceiveAccessOutcomeFree,
+						Payer:   gatePayer,
+					},
+				}, nil).
+				Times(1)
+		}
+
+		// The Execute expectation in initSuite is the assertion.
+		t.Run("Should hand the route and every credential header to the use case", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			initSuite(suite)
+
+			status := suite.serve(t, servedTurn)
+
+			assert.Equal(t, http.StatusOK, status)
+		})
+	})
+
+	t.Run("Given the access decision fails", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenGatingAResponseTestingSuite) {
+			suite.mockAuthorizeCallerAccess.EXPECT().
+				Execute(gomock.Any(), gomock.Any()).
+				Return(nil, apperrors.NewUnavailableError("access_decision_unavailable", "down", nil))
+		}
+
+		t.Run("Should answer 502", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			initSuite(suite)
+
+			status := suite.serve(t, servedTurn)
+
+			assert.Equal(t, http.StatusBadGateway, status)
+		})
+	})
+
+	t.Run("Given a refusal offering sign-in-with-x", func(t *testing.T) {
+		t.Parallel()
+
+		challenge := &x402.SignInWithXChallenge{
+			Info: x402.SignInWithXInfo{
+				Domain: "agent.example.com",
+				Nonce:  "0123456789abcdef0123456789abcdef",
+			},
+			SupportedChains: []x402.SignInWithXChain{{ChainId: "eip155:8453", Type: x402.SignInWithXTypeEip191}},
+		}
+
+		initSuite := func(suite *WhenGatingAResponseTestingSuite) {
+			suite.mockAuthorizeCallerAccess.EXPECT().
+				Execute(gomock.Any(), gomock.Any()).
+				Return(&responses.CallerAccessResponse{
+					ExternalPaymentReceiveAccessDecision: &models.ExternalPaymentReceiveAccessDecision{
+						Outcome: models.PaymentReceiveAccessOutcomePaymentRequired,
+					},
+					SignInWithX: challenge,
+				}, nil)
+		}
+
+		t.Run("Should offer the challenge in the body's extensions", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			initSuite(suite)
+
+			resp := suite.serveResponse(t, servedTurn)
+
+			assert.Equal(t, http.StatusPaymentRequired, resp.StatusCode)
+			body, err := io.ReadAll(resp.Body)
+			assert.NoError(t, err)
+			var paymentRequired x402.PaymentRequired
+			assert.NoError(t, json.Unmarshal(body, &paymentRequired))
+			assert.Equal(t, challenge, paymentRequired.SignInWithX())
+		})
+
+		t.Run("Should offer the challenge in the PAYMENT-REQUIRED header's extensions", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			initSuite(suite)
+
+			resp := suite.serveResponse(t, servedTurn)
+
+			decoded, err := base64.StdEncoding.DecodeString(resp.Header.Get(middlewares.PaymentRequiredHeader))
+			assert.NoError(t, err)
+			var paymentRequired x402.PaymentRequired
+			assert.NoError(t, json.Unmarshal(decoded, &paymentRequired))
+			assert.Equal(t, challenge, paymentRequired.SignInWithX())
 		})
 	})
 }
