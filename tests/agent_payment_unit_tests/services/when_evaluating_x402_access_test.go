@@ -324,6 +324,59 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a caller proven by a single-use proof a free rule covers", func(t *testing.T) {
+		t.Parallel()
+
+		expiresAt := time.Now().Add(5 * time.Minute).Truncate(time.Second)
+
+		// A proof can be replayed until it expires, so the free access it buys is claimed once.
+		t.Run("Should carry the proof's nonce as given and its expiry", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			caller := crypto.PubkeyToAddress(suite.callerKey.PublicKey)
+			suite.expectRules(scopedRule("0", strings.ToLower(caller.Hex())))
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				Address: caller.Hex(),
+				AddressProof: &payment_interfaces.PaymentReceiveAddressProof{
+					Nonce:     "proof:0123456789abcdef0123456789abcdef",
+					ExpiresAt: expiresAt,
+				},
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
+			assert.Equal(t, &payment_interfaces.PaymentReceiveSignedNonce{
+				Value:     "proof:0123456789abcdef0123456789abcdef",
+				ExpiresAt: expiresAt,
+			}, decision.Nonce)
+		})
+	})
+
+	t.Run("Given a caller proven by a single-use proof no free rule covers", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should require payment without a nonce", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenEvaluatingX402AccessBeforeEach(t)
+			suite.expectRules(scopedRule("0", strings.ToLower(common_tests.RandomEthAddress().Hex())))
+
+			decision, err := suite.sut.Evaluate(ctx, &payment_interfaces.PaymentReceiveAccessCredentials{
+				Address: crypto.PubkeyToAddress(suite.callerKey.PublicKey).Hex(),
+				AddressProof: &payment_interfaces.PaymentReceiveAddressProof{
+					Nonce:     "proof:0123456789abcdef0123456789abcdef",
+					ExpiresAt: time.Now().Add(5 * time.Minute),
+				},
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePaymentRequired, decision.Outcome)
+			assert.Nil(t, decision.Nonce)
+		})
+	})
+
 	t.Run("Given a JWT-proven caller a free price's collection covers", func(t *testing.T) {
 		t.Parallel()
 

@@ -10,11 +10,6 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/gateway_http_runtime/helpers"
 )
 
-type authorizePaymentReceiveAccessBody struct {
-	Address          string `json:"address,omitempty"`
-	PaymentSignature string `json:"paymentSignature,omitempty"`
-}
-
 type releasePaymentReceiveNonceBody struct {
 	Payer string `json:"payer"`
 	Nonce string `json:"nonce"`
@@ -30,11 +25,10 @@ func NewHttpPaymentReceiveAccessClient(client clients.ClientWithResponsesInterfa
 
 func (c *HttpPaymentReceiveAccessClient) Authorize(
 	ctx context.Context,
-	address string,
-	paymentSignature string,
+	credentials *models.ExternalPaymentReceiveAccessCredentials,
 ) (*models.ExternalPaymentReceiveAccessDecision, error) {
 	// Hand-marshalled: the generated body is a union type.
-	body, err := json.Marshal(authorizePaymentReceiveAccessBody{Address: address, PaymentSignature: paymentSignature})
+	body, err := json.Marshal(credentials)
 	if err != nil {
 		return nil, helpers.MapRuntimeError(err)
 	}

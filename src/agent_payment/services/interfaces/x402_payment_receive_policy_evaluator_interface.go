@@ -8,11 +8,18 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 )
 
-// PaymentReceiveAccessCredentials is whatever the caller presented; both fields may be empty.
+// PaymentReceiveAccessCredentials is whatever the caller presented; every field may be empty.
 type PaymentReceiveAccessCredentials struct {
-	// Address is a caller the gateway already proved (JWT); it buys free access only.
+	// Address is a caller the gateway already proved; it buys free access only.
 	Address          string
+	AddressProof     *PaymentReceiveAddressProof
 	PaymentSignature string
+}
+
+// PaymentReceiveAddressProof is set when Address was proven by a single-use proof, claimed once.
+type PaymentReceiveAddressProof struct {
+	Nonce     string
+	ExpiresAt time.Time
 }
 
 // PaymentReceiveAccessDecision is the verdict plus what executing it needs.
@@ -22,11 +29,11 @@ type PaymentReceiveAccessDecision struct {
 	ErrorCode  string
 	Accepts    []x402.PaymentRequirements
 	Settlement *PaymentReceiveSettlement
-	// Nonce is set when a signature granted access, so it can be spent once.
+	// Nonce is set when a signature or an address proof granted access, so it can be spent once.
 	Nonce *PaymentReceiveSignedNonce
 }
 
-// PaymentReceiveSignedNonce is a signature's nonce, in decimal, and when that signature expires.
+// PaymentReceiveSignedNonce is a signature's or address proof's nonce and when it expires.
 type PaymentReceiveSignedNonce struct {
 	Value     string
 	ExpiresAt time.Time

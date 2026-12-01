@@ -61,6 +61,20 @@ type ExternalPaymentReceiveAccessDecision struct {
 	Nonce string `json:"nonce,omitempty"`
 }
 
+// ExternalPaymentReceiveAccessCredentials is the body of POST /internal/payment/receive/access; all may be empty.
+type ExternalPaymentReceiveAccessCredentials struct {
+	// Address is a caller the gateway proved; it buys free access only.
+	Address          string                              `json:"address,omitempty"`
+	AddressProof     *ExternalPaymentReceiveAddressProof `json:"addressProof,omitempty"`
+	PaymentSignature string                              `json:"paymentSignature,omitempty"`
+}
+
+// ExternalPaymentReceiveAddressProof is set when a single-use proof proved Address; the runtime claims it once.
+type ExternalPaymentReceiveAddressProof struct {
+	Nonce     string    `json:"nonce"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
 // ExternalPaymentReceiveSettlement is what verifying and settling a payable request needs.
 type ExternalPaymentReceiveSettlement struct {
 	Requirements       x402.PaymentRequirements `json:"requirements"`

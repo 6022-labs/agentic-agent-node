@@ -88,9 +88,14 @@ definitions:
   requests.AuthorizePaymentReceiveAccessRequest:
     properties:
       address:
-        description: Address is a caller the gateway already proved (JWT); it grants
-          free access only.
+        description: Address is a caller the gateway already proved; it grants free
+          access only.
         type: string
+      addressProof:
+        allOf:
+        - $ref: '#/definitions/requests.PaymentReceiveAddressProofRequest'
+        description: AddressProof is set when a single-use proof proved Address; the
+          free access it grants is claimed once.
       paymentSignature:
         type: string
     type: object
@@ -180,6 +185,13 @@ definitions:
       role:
         type: string
       type:
+        type: string
+    type: object
+  requests.PaymentReceiveAddressProofRequest:
+    properties:
+      expiresAt:
+        type: string
+      nonce:
         type: string
     type: object
   requests.ReleasePaymentReceiveNonceRequest:

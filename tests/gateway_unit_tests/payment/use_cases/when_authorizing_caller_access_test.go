@@ -3,8 +3,10 @@ package use_cases_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	core_models "github.com/6022-labs/agentic-agent-node/src/gateway/core/models"
 	core_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases"
@@ -99,7 +101,10 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 				Resolve(credentials).
 				Return(&core_interfaces.ResolvedCaller{Address: owner}, nil)
 			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, owner, callerAccessPaymentSignature).
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{
+					Address:          owner,
+					PaymentSignature: callerAccessPaymentSignature,
+				}).
 				Return(&models.ExternalPaymentReceiveAccessDecision{Outcome: models.PaymentReceiveAccessOutcomeFree}, nil).
 				Times(1)
 		}
@@ -129,13 +134,55 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 				Resolve(credentials).
 				Return(&core_interfaces.ResolvedCaller{Address: signer}, nil)
 			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, signer, "").
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{Address: signer}).
 				Return(&models.ExternalPaymentReceiveAccessDecision{Outcome: models.PaymentReceiveAccessOutcomeFree}, nil).
 				Times(1)
 		}
 
 		// The Authorize expectation in initSuite is the assertion.
 		t.Run("Should send the second resolver's address", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+		})
+	})
+
+	t.Run("Given a caller a resolver proves with a single-use proof", func(t *testing.T) {
+		t.Parallel()
+
+		signer := common_tests.RandomEthAddress().Hex()
+		expiresAt := time.Now().Add(time.Minute).Truncate(time.Second)
+		request := &requests.AuthorizeCallerAccessRequest{Authorization: callerAccessToken}
+
+		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
+			suite.mockFirstCallerResolver.EXPECT().
+				Resolve(credentials).
+				Return(&core_interfaces.ResolvedCaller{
+					Address: signer,
+					Proof: &core_models.CallerAddressProof{
+						Nonce:     "proof:0123456789abcdef0123456789abcdef",
+						ExpiresAt: expiresAt,
+					},
+				}, nil)
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{
+					Address: signer,
+					AddressProof: &models.ExternalPaymentReceiveAddressProof{
+						Nonce:     "proof:0123456789abcdef0123456789abcdef",
+						ExpiresAt: expiresAt,
+					},
+				}).
+				Return(&models.ExternalPaymentReceiveAccessDecision{Outcome: models.PaymentReceiveAccessOutcomeFree}, nil).
+				Times(1)
+		}
+
+		// The Authorize expectation in initSuite is the assertion.
+		t.Run("Should send its address with the proof", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAuthorizingCallerAccessBeforeEach(t)
@@ -159,7 +206,9 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 			suite.mockFirstCallerResolver.EXPECT().Resolve(credentials).Return(nil, nil)
 			suite.mockSecondCallerResolver.EXPECT().Resolve(credentials).Return(nil, nil)
 			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, "", callerAccessPaymentSignature).
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{
+					PaymentSignature: callerAccessPaymentSignature,
+				}).
 				Return(&models.ExternalPaymentReceiveAccessDecision{
 					Outcome: models.PaymentReceiveAccessOutcomePaymentRequired,
 				}, nil).
@@ -188,7 +237,7 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 			suite.mockFirstCallerResolver.EXPECT().Resolve(credentials).Return(nil, nil)
 			suite.mockSecondCallerResolver.EXPECT().Resolve(credentials).Return(nil, nil)
 			suite.mockPaymentReceiveAccessClient.EXPECT().
-				Authorize(ctx, "", "").
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{}).
 				Return(nil, apperrors.NewInternalError("schema detail", assert.AnError))
 		}
 
@@ -222,7 +271,9 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 			suite.mockFirstCallerResolver.EXPECT().
 				Resolve(credentials).
 				Return(&core_interfaces.ResolvedCaller{Address: payer}, nil)
-			suite.mockPaymentReceiveAccessClient.EXPECT().Authorize(ctx, payer, "").Return(decision, nil)
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Authorize(ctx, &models.ExternalPaymentReceiveAccessCredentials{Address: payer}).
+				Return(decision, nil)
 		}
 
 		t.Run("Should return the runtime's decision", func(t *testing.T) {

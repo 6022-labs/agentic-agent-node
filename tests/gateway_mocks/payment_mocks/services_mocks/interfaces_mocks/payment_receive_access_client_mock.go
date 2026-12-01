@@ -42,18 +42,18 @@ func (m *MockPaymentReceiveAccessClientInterface) EXPECT() *MockPaymentReceiveAc
 }
 
 // Authorize mocks base method.
-func (m *MockPaymentReceiveAccessClientInterface) Authorize(ctx context.Context, address, paymentSignature string) (*models.ExternalPaymentReceiveAccessDecision, error) {
+func (m *MockPaymentReceiveAccessClientInterface) Authorize(ctx context.Context, credentials *models.ExternalPaymentReceiveAccessCredentials) (*models.ExternalPaymentReceiveAccessDecision, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Authorize", ctx, address, paymentSignature)
+	ret := m.ctrl.Call(m, "Authorize", ctx, credentials)
 	ret0, _ := ret[0].(*models.ExternalPaymentReceiveAccessDecision)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Authorize indicates an expected call of Authorize.
-func (mr *MockPaymentReceiveAccessClientInterfaceMockRecorder) Authorize(ctx, address, paymentSignature any) *gomock.Call {
+func (mr *MockPaymentReceiveAccessClientInterfaceMockRecorder) Authorize(ctx, credentials any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Authorize", reflect.TypeOf((*MockPaymentReceiveAccessClientInterface)(nil).Authorize), ctx, address, paymentSignature)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Authorize", reflect.TypeOf((*MockPaymentReceiveAccessClientInterface)(nil).Authorize), ctx, credentials)
 }
 
 // Release mocks base method.

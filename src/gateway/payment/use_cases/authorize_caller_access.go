@@ -7,6 +7,7 @@ import (
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	core_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/responses"
@@ -54,12 +55,18 @@ func (u *AuthorizeCallerAccess) Execute(
 	if err != nil {
 		return nil, err
 	}
-	address := ""
+	credentials := &models.ExternalPaymentReceiveAccessCredentials{PaymentSignature: request.PaymentSignature}
 	if caller != nil {
-		address = caller.Address
+		credentials.Address = caller.Address
+		if caller.Proof != nil {
+			credentials.AddressProof = &models.ExternalPaymentReceiveAddressProof{
+				Nonce:     caller.Proof.Nonce,
+				ExpiresAt: caller.Proof.ExpiresAt,
+			}
+		}
 	}
 
-	decision, err := u.paymentReceiveAccessClient.Authorize(ctx, address, request.PaymentSignature)
+	decision, err := u.paymentReceiveAccessClient.Authorize(ctx, credentials)
 	if err != nil {
 		// This route is unauthenticated and the runtime's text can carry schema detail.
 		return nil, apperrors.NewUnavailableError(

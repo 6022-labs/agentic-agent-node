@@ -2,6 +2,7 @@ package requests_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/use_cases/requests"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
@@ -70,6 +71,66 @@ func TestWhenValidatingAuthorizePaymentReceiveAccessRequest(t *testing.T) {
 			assert.NoError(t, request.ValidateAndSanitize())
 			assert.Equal(t, address, request.Address)
 			assert.Equal(t, "a-header", request.PaymentSignature)
+		})
+	})
+
+	t.Run("Given an address proof without an address", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return a validation error on the address field", func(t *testing.T) {
+			t.Parallel()
+
+			expiresAt := time.Now().Add(time.Minute)
+			request := &requests.AuthorizePaymentReceiveAccessRequest{
+				AddressProof: &requests.PaymentReceiveAddressProofRequest{
+					Nonce:     "proof:0123456789abcdef0123456789abcdef",
+					ExpiresAt: &expiresAt,
+				},
+			}
+
+			err := request.ValidateAndSanitize()
+
+			var validationError *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationError)
+			assert.Equal(t, "address", validationError.Field)
+		})
+	})
+
+	t.Run("Given an invalid address proof", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return the address proof's validation error", func(t *testing.T) {
+			t.Parallel()
+
+			request := &requests.AuthorizePaymentReceiveAccessRequest{
+				Address:      common_tests.RandomEthAddress().Hex(),
+				AddressProof: &requests.PaymentReceiveAddressProofRequest{Nonce: "proof:0123456789abcdef"},
+			}
+
+			err := request.ValidateAndSanitize()
+
+			var validationError *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationError)
+			assert.Equal(t, "addressProof.expiresAt", validationError.Field)
+		})
+	})
+
+	t.Run("Given an address proof with its address", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should be accepted", func(t *testing.T) {
+			t.Parallel()
+
+			expiresAt := time.Now().Add(time.Minute)
+			request := &requests.AuthorizePaymentReceiveAccessRequest{
+				Address: common_tests.RandomEthAddress().Hex(),
+				AddressProof: &requests.PaymentReceiveAddressProofRequest{
+					Nonce:     "proof:0123456789abcdef0123456789abcdef",
+					ExpiresAt: &expiresAt,
+				},
+			}
+
+			assert.NoError(t, request.ValidateAndSanitize())
 		})
 	})
 }
