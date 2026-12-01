@@ -2,6 +2,8 @@
 // (github.com/x402-foundation/x402, specs/x402-specification-v2.md).
 package x402
 
+import "encoding/json"
+
 const (
 	Version     = 2
 	SchemeExact = "exact"
@@ -35,6 +37,7 @@ type PaymentRequired struct {
 	Resource    ResourceInfo          `json:"resource"`
 	Accepts     []PaymentRequirements `json:"accepts"`
 	Error       string                `json:"error,omitempty"`
+	Extensions  map[string]any        `json:"extensions,omitempty"`
 }
 
 // ExactEvmPayload carries exactly one signed authorization, per the asset's
@@ -118,4 +121,29 @@ type SettleResponse struct {
 	Transaction string `json:"transaction,omitempty"`
 	Network     string `json:"network,omitempty"`
 	Payer       string `json:"payer,omitempty"`
+}
+
+// SetSignInWithX offers the challenge in the 402's extensions.
+func (p *PaymentRequired) SetSignInWithX(challenge *SignInWithXChallenge) {
+	if p.Extensions == nil {
+		p.Extensions = map[string]any{}
+	}
+	p.Extensions[SignInWithXExtensionKey] = challenge
+}
+
+// SignInWithX reads the offered challenge; nil when the 402 offers none or an undecodable one.
+func (p *PaymentRequired) SignInWithX() *SignInWithXChallenge {
+	raw, found := p.Extensions[SignInWithXExtensionKey]
+	if !found {
+		return nil
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return nil
+	}
+	var challenge SignInWithXChallenge
+	if err := json.Unmarshal(encoded, &challenge); err != nil {
+		return nil
+	}
+	return &challenge
 }
