@@ -1114,6 +1114,11 @@ paths:
         an agent that keeps no tasks; streaming, push notifications and the extended card are unsupported.
         x402-gated like /responses. Failures are JSON-RPC errors with HTTP 200; payment stays HTTP 402.
       parameters:
+      - description: Bearer JWT; a caller the policy lets in free needs no payment
+        in: header
+        name: Authorization
+        schema:
+          type: string
       - description: x402 v2 payment payload (base64 JSON)
         in: header
         name: PAYMENT-SIGNATURE
@@ -1148,6 +1153,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/x402.PaymentRequired'
           description: Payment Required
+          headers:
+            PAYMENT-REQUIRED:
+              description: base64 x402 payment requirements
+              schema:
+                type: string
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: access_decision_unavailable or facilitator_unavailable
       summary: A2A JSON-RPC endpoint
       tags:
       - A2A

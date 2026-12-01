@@ -95,6 +95,12 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
+                        "description": "Bearer JWT; a caller the policy lets in free needs no payment",
+                        "name": "Authorization",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
                         "description": "x402 v2 payment payload (base64 JSON)",
                         "name": "PAYMENT-SIGNATURE",
                         "in": "header"
@@ -126,6 +132,18 @@ const docTemplate = `{
                         "description": "Payment Required",
                         "schema": {
                             "$ref": "#/definitions/x402.PaymentRequired"
+                        },
+                        "headers": {
+                            "PAYMENT-REQUIRED": {
+                                "type": "string",
+                                "description": "base64 x402 payment requirements"
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "access_decision_unavailable or facilitator_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
                         }
                     }
                 }

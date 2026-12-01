@@ -46,11 +46,14 @@ func (c *A2AMessageController) RegisterAuthenticatedRoutes(_ fiber.Router) {}
 // @Tags A2A
 // @Accept json
 // @Produce json
+// @Param Authorization header string false "Bearer JWT; a caller the policy lets in free needs no payment"
 // @Param PAYMENT-SIGNATURE header string false "x402 v2 payment payload (base64 JSON)"
 // @Param A2A-Version header string false "A2A protocol version; only 1.0 is served"
 // @Param request body requests.A2ARequest true "JSON-RPC request"
 // @Success 200 {object} responses.A2AResponse "result (SendMessageResult, ListTasksResult) or a JSON-RPC error"
 // @Failure 402 {object} x402.PaymentRequired
+// @Failure 502 {object} errors.UnavailableError "access_decision_unavailable or facilitator_unavailable"
+// @Header 402 {string} PAYMENT-REQUIRED "base64 x402 payment requirements"
 // @Router /a2a [post]
 func (c *A2AMessageController) Handle(ctx fiber.Ctx) error {
 	raw := ctx.Body()
