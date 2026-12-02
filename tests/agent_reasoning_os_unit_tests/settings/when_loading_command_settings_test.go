@@ -3,24 +3,21 @@ package settings_test
 import (
 	"testing"
 
-	reasoning_settings "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/settings"
+	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	"github.com/knadh/koanf/providers/confmap"
 	"github.com/knadh/koanf/v2"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
 )
 
-// loopSettings supplies the budget the command ceiling is warned against.
-func loopSettings() *reasoning_settings.InferenceLoopSettings {
-	return reasoning_settings.NewInferenceLoopSettings(zap.NewNop(), koanf.New("."))
-}
-
 func TestWhenLoadingCommandSettings(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Given configured limits", func(t *testing.T) {
 		t.Parallel()
+
+		inferenceLoopSettings := &runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300}
 
 		k := koanf.New(".")
 		_ = k.Load(confmap.Provider(map[string]any{
@@ -36,7 +33,7 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 		t.Run("Should load them", func(t *testing.T) {
 			t.Parallel()
 
-			result := settings.NewCommandSettings(zap.NewNop(), k, loopSettings())
+			result := settings.NewCommandSettings(zap.NewNop(), k, inferenceLoopSettings)
 
 			assert.Equal(t, 30, result.DefaultTimeoutSeconds)
 			assert.Equal(t, 90, result.MaxTimeoutSeconds)
@@ -51,10 +48,12 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 	t.Run("Given no configuration", func(t *testing.T) {
 		t.Parallel()
 
+		inferenceLoopSettings := &runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300}
+
 		t.Run("Should fall back to the defaults", func(t *testing.T) {
 			t.Parallel()
 
-			result := settings.NewCommandSettings(zap.NewNop(), koanf.New("."), loopSettings())
+			result := settings.NewCommandSettings(zap.NewNop(), koanf.New("."), inferenceLoopSettings)
 
 			assert.Equal(t, 120, result.DefaultTimeoutSeconds)
 			assert.Equal(t, 240, result.MaxTimeoutSeconds)
@@ -69,6 +68,8 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 	t.Run("Given non-positive or blank values", func(t *testing.T) {
 		t.Parallel()
 
+		inferenceLoopSettings := &runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300}
+
 		k := koanf.New(".")
 		_ = k.Load(confmap.Provider(map[string]any{
 			"command.max_output_chars":         0,
@@ -78,7 +79,7 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 		t.Run("Should replace each with its default", func(t *testing.T) {
 			t.Parallel()
 
-			result := settings.NewCommandSettings(zap.NewNop(), k, loopSettings())
+			result := settings.NewCommandSettings(zap.NewNop(), k, inferenceLoopSettings)
 
 			assert.Equal(t, 30_000, result.MaxOutputChars)
 			assert.Equal(t, 8, result.MaxBackgroundProcesses)
@@ -87,6 +88,8 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 
 	t.Run("Given a ceiling below the per-call default", func(t *testing.T) {
 		t.Parallel()
+
+		inferenceLoopSettings := &runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300}
 
 		k := koanf.New(".")
 		_ = k.Load(confmap.Provider(map[string]any{
@@ -99,7 +102,7 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 			func(t *testing.T) {
 				t.Parallel()
 
-				result := settings.NewCommandSettings(zap.NewNop(), k, loopSettings())
+				result := settings.NewCommandSettings(zap.NewNop(), k, inferenceLoopSettings)
 
 				assert.Equal(t, 300, result.MaxTimeoutSeconds)
 			},
@@ -109,6 +112,8 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 	t.Run("Given a ceiling at or above the loop budget", func(t *testing.T) {
 		t.Parallel()
 
+		inferenceLoopSettings := &runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300}
+
 		k := koanf.New(".")
 		_ = k.Load(confmap.Provider(map[string]any{
 			"command.max_timeout_seconds": 600,
@@ -117,7 +122,7 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 		t.Run("Should warn but keep the operator value", func(t *testing.T) {
 			t.Parallel()
 
-			result := settings.NewCommandSettings(zap.NewNop(), k, loopSettings())
+			result := settings.NewCommandSettings(zap.NewNop(), k, inferenceLoopSettings)
 
 			assert.Equal(t, 600, result.MaxTimeoutSeconds)
 		})
@@ -125,6 +130,8 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 
 	t.Run("Given auto-backgrounding turned off", func(t *testing.T) {
 		t.Parallel()
+
+		inferenceLoopSettings := &runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300}
 
 		k := koanf.New(".")
 		_ = k.Load(confmap.Provider(map[string]any{
@@ -134,7 +141,7 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 		t.Run("Should keep the zero rather than treat it as unset", func(t *testing.T) {
 			t.Parallel()
 
-			result := settings.NewCommandSettings(zap.NewNop(), k, loopSettings())
+			result := settings.NewCommandSettings(zap.NewNop(), k, inferenceLoopSettings)
 
 			assert.Equal(t, 0, result.DefaultYieldSeconds)
 		})
@@ -142,6 +149,8 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 
 	t.Run("Given a negative yield delay", func(t *testing.T) {
 		t.Parallel()
+
+		inferenceLoopSettings := &runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300}
 
 		k := koanf.New(".")
 		_ = k.Load(confmap.Provider(map[string]any{
@@ -151,7 +160,7 @@ func TestWhenLoadingCommandSettings(t *testing.T) {
 		t.Run("Should replace it with the default", func(t *testing.T) {
 			t.Parallel()
 
-			result := settings.NewCommandSettings(zap.NewNop(), k, loopSettings())
+			result := settings.NewCommandSettings(zap.NewNop(), k, inferenceLoopSettings)
 
 			assert.Equal(t, 30, result.DefaultYieldSeconds)
 		})

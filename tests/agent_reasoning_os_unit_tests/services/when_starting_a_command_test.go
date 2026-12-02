@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	reasoning_settings "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/services"
 	os_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/services/interfaces"
 	os_settings "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/settings"
+	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	"github.com/knadh/koanf/v2"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
@@ -28,7 +28,7 @@ func WhenStartingACommandBeforeEach(t *testing.T) *WhenStartingACommandTestingSu
 	commandSettings := os_settings.NewCommandSettings(
 		zap.NewNop(),
 		koanf.New("."),
-		reasoning_settings.NewInferenceLoopSettings(zap.NewNop(), koanf.New(".")),
+		&runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300},
 	)
 	osSettings.Workdir = workdir
 

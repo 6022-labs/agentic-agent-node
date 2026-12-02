@@ -11,11 +11,11 @@ import (
 	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/metrics/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
-	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	traces_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/traces/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/utils"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	runtime_services_interfaces "github.com/6022-labs/agentic-agent-node/src/runtime_common/services/interfaces"
+	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	"go.uber.org/zap"
 )
 
@@ -26,7 +26,7 @@ type InferenceLoop struct {
 	llmExecutor           interfaces.LLMExecutorInterface
 	mcpRequester          interfaces.McpRequesterInterface
 	selfToolRegistry      interfaces.SelfToolRegistryInterface
-	inferenceLoopSettings *settings.InferenceLoopSettings
+	inferenceLoopSettings *runtime_common_settings.InferenceLoopSettings
 	reasoningMetrics      metrics_interfaces.ReasoningMetricsInterface
 	reasoningTracer       traces_interfaces.ReasoningTracerInterface
 	emojiDecoder          runtime_services_interfaces.EmojiDecoderInterface
@@ -37,7 +37,7 @@ func NewInferenceLoop(
 	llmExecutor interfaces.LLMExecutorInterface,
 	mcpRequester interfaces.McpRequesterInterface,
 	selfToolRegistry interfaces.SelfToolRegistryInterface,
-	inferenceLoopSettings *settings.InferenceLoopSettings,
+	inferenceLoopSettings *runtime_common_settings.InferenceLoopSettings,
 	reasoningMetrics metrics_interfaces.ReasoningMetricsInterface,
 	reasoningTracer traces_interfaces.ReasoningTracerInterface,
 	emojiDecoder runtime_services_interfaces.EmojiDecoderInterface,

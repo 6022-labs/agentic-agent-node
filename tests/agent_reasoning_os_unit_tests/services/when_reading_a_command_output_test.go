@@ -3,11 +3,11 @@ package services_test
 import (
 	"testing"
 
-	reasoning_settings "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/services"
 	os_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/services/interfaces"
 	os_settings "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/settings"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	metrics_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_reasoning_os_mocks/metrics_mocks/interfaces_mocks"
 	services_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_reasoning_os_mocks/services_mocks/interfaces_mocks"
 	"github.com/google/uuid"
@@ -40,7 +40,7 @@ func WhenReadingACommandOutputBeforeEach(t *testing.T) *WhenReadingACommandOutpu
 	commandSettings := os_settings.NewCommandSettings(
 		zap.NewNop(),
 		k,
-		reasoning_settings.NewInferenceLoopSettings(zap.NewNop(), koanf.New(".")),
+		&runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300},
 	)
 	mockCommandRunner := services_mocks.NewMockCommandRunnerInterface(mockController)
 	mockCommandHandle := services_mocks.NewMockCommandHandleInterface(mockController)

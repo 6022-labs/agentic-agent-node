@@ -17,8 +17,11 @@ const paymentFacilitatorsSettingsKey = PaymentReceiveSettingsKey + ".facilitator
 // legacyPaymentReceiveSettingsKey is refused loudly; keeping it would silently settle nothing.
 const legacyPaymentReceiveSettingsKey = "payment.facilitators"
 
-// defaultMaxTimeoutSeconds is the settlement window when an entry sets none.
+// defaultMaxTimeoutSeconds bounds signatures on a network with no facilitator, which only free prices accept.
 const defaultMaxTimeoutSeconds = 60
+
+// settlementMarginSeconds covers the verify before a paid turn and the settlement (up to 75 s) after it.
+const settlementMarginSeconds = 90
 
 // PaymentFacilitator is one network's x402 facilitator; the timeout is network-level.
 type PaymentFacilitator struct {
@@ -39,14 +42,18 @@ func NewPaymentReceiveSettings(
 	logger *zap.Logger,
 	k *koanf.Koanf,
 	evmChainsSettings *EvmChainsSettings,
+	inferenceLoopSettings *InferenceLoopSettings,
 ) *PaymentReceiveSettings {
-	return &PaymentReceiveSettings{Facilitators: NewPaymentFacilitatorsSettings(logger, k, evmChainsSettings)}
+	return &PaymentReceiveSettings{
+		Facilitators: NewPaymentFacilitatorsSettings(logger, k, evmChainsSettings, inferenceLoopSettings),
+	}
 }
 
 func NewPaymentFacilitatorsSettings(
 	logger *zap.Logger,
 	k *koanf.Koanf,
 	evmChainsSettings *EvmChainsSettings,
+	inferenceLoopSettings *InferenceLoopSettings,
 ) PaymentFacilitatorsSettings {
 	if k.Exists(legacyPaymentReceiveSettingsKey) {
 		logger.Fatal(
@@ -63,6 +70,9 @@ func NewPaymentFacilitatorsSettings(
 	); err != nil {
 		logger.Fatal("failed to unmarshal payment facilitators settings", zap.Error(err))
 	}
+
+	// A paid turn settles after its inference, so its signature must outlive the longest turn.
+	turnMaxTimeoutSeconds := inferenceLoopSettings.MaxDurationSeconds + settlementMarginSeconds
 
 	settings := PaymentFacilitatorsSettings{}
 	for chainIdKey, facilitator := range configByChainId {
@@ -92,7 +102,17 @@ func NewPaymentFacilitatorsSettings(
 
 		maxTimeoutSeconds := facilitator.MaxTimeoutSeconds
 		if maxTimeoutSeconds <= 0 {
-			maxTimeoutSeconds = defaultMaxTimeoutSeconds
+			maxTimeoutSeconds = turnMaxTimeoutSeconds
+		}
+		// Not raised: the operator chose it, but a paid turn running past it fails to settle and its work is lost.
+		if maxTimeoutSeconds < turnMaxTimeoutSeconds {
+			logger.Warn(
+				"payment facilitator max_timeout_seconds is below inference_loop.max_duration_seconds plus "+
+					"the settlement margin, so a paid turn running that long fails to settle",
+				zap.String("chainId", chainIdKey),
+				zap.Int("max_timeout_seconds", maxTimeoutSeconds),
+				zap.Int("inference_loop.max_duration_seconds", inferenceLoopSettings.MaxDurationSeconds),
+			)
 		}
 		settings[helpers.FormatCaip2(chainId)] = PaymentFacilitator{
 			BaseUrl:           baseUrl,

@@ -1,7 +1,7 @@
 package settings
 
 import (
-	reasoning_settings "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
+	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	"github.com/knadh/koanf/v2"
 	"go.uber.org/zap"
 )
@@ -23,7 +23,7 @@ type CommandSettings struct {
 func NewCommandSettings(
 	logger *zap.Logger,
 	k *koanf.Koanf,
-	inferenceLoopSettings *reasoning_settings.InferenceLoopSettings,
+	inferenceLoopSettings *runtime_common_settings.InferenceLoopSettings,
 ) *CommandSettings {
 	settings := CommandSettings{
 		DefaultTimeoutSeconds:    120,
