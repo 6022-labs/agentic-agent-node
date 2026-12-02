@@ -8,6 +8,8 @@ import (
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	core_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
+	core_settings "github.com/6022-labs/agentic-agent-node/src/gateway/core/settings"
+	identity_settings "github.com/6022-labs/agentic-agent-node/src/gateway/identity/settings"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/requests"
@@ -28,6 +30,8 @@ type AuthorizeCallerAccess struct {
 	callerResolvers            []core_interfaces.CallerResolverInterface
 	signInWithXChallenger      core_interfaces.SignInWithXChallengerInterface
 	paymentReceiveAccessClient interfaces.PaymentReceiveAccessClientInterface
+	gatewaySettings            *core_settings.GatewaySettings
+	agentIdentitySettings      *identity_settings.AgentIdentitySettings
 }
 
 type NewAuthorizeCallerAccessParams struct {
@@ -36,6 +40,8 @@ type NewAuthorizeCallerAccessParams struct {
 	CallerResolvers            []core_interfaces.CallerResolverInterface `group:"gateway_caller_resolvers"`
 	SignInWithXChallenger      core_interfaces.SignInWithXChallengerInterface
 	PaymentReceiveAccessClient interfaces.PaymentReceiveAccessClientInterface
+	GatewaySettings            *core_settings.GatewaySettings
+	AgentIdentitySettings      *identity_settings.AgentIdentitySettings
 }
 
 func NewAuthorizeCallerAccess(params NewAuthorizeCallerAccessParams) *AuthorizeCallerAccess {
@@ -48,6 +54,8 @@ func NewAuthorizeCallerAccess(params NewAuthorizeCallerAccessParams) *AuthorizeC
 		callerResolvers:            callerResolvers,
 		signInWithXChallenger:      params.SignInWithXChallenger,
 		paymentReceiveAccessClient: params.PaymentReceiveAccessClient,
+		gatewaySettings:            params.GatewaySettings,
+		agentIdentitySettings:      params.AgentIdentitySettings,
 	}
 }
 
@@ -95,6 +103,8 @@ func (u *AuthorizeCallerAccess) Execute(
 	if len(decision.ErrorCode) == 0 {
 		decision.ErrorCode = refusalCode
 	}
+	// The same public URL the agent card and the sign-in challenge name.
+	response.ResourceUrl = u.agentIdentitySettings.RuntimeUrl + u.gatewaySettings.PublicPrefix + request.RoutePath
 	// The challenge is optional, so failing to issue it must not turn the 402 into an error.
 	if challenge, err := u.signInWithXChallenger.Challenge(ctx, request.RoutePath); err == nil {
 		response.SignInWithX = challenge

@@ -286,6 +286,7 @@ func TestWhenGatingAResponse(t *testing.T) {
 						Outcome: models.PaymentReceiveAccessOutcomePaymentRequired,
 					},
 					SignInWithX: challenge,
+					ResourceUrl: "https://agent.example.com/api/responses",
 				}, nil)
 		}
 
@@ -303,6 +304,21 @@ func TestWhenGatingAResponse(t *testing.T) {
 			var paymentRequired x402.PaymentRequired
 			assert.NoError(t, json.Unmarshal(body, &paymentRequired))
 			assert.Equal(t, challenge, paymentRequired.SignInWithX())
+		})
+
+		t.Run("Should name the use case's resource URL", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			initSuite(suite)
+
+			resp := suite.serveResponse(t, servedTurn)
+
+			body, err := io.ReadAll(resp.Body)
+			assert.NoError(t, err)
+			var paymentRequired x402.PaymentRequired
+			assert.NoError(t, json.Unmarshal(body, &paymentRequired))
+			assert.Equal(t, "https://agent.example.com/api/responses", paymentRequired.Resource.Url)
 		})
 
 		t.Run("Should offer the challenge in the PAYMENT-REQUIRED header's extensions", func(t *testing.T) {

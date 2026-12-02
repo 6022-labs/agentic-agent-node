@@ -9,6 +9,8 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 	core_models "github.com/6022-labs/agentic-agent-node/src/gateway/core/models"
 	core_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
+	core_settings "github.com/6022-labs/agentic-agent-node/src/gateway/core/settings"
+	identity_settings "github.com/6022-labs/agentic-agent-node/src/gateway/identity/settings"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/requests"
@@ -54,6 +56,10 @@ func WhenAuthorizingCallerAccessBeforeEach(t *testing.T) *WhenAuthorizingCallerA
 			},
 			SignInWithXChallenger:      mockSignInWithXChallenger,
 			PaymentReceiveAccessClient: mockPaymentReceiveAccessClient,
+			GatewaySettings:            &core_settings.GatewaySettings{PublicPrefix: "/api"},
+			AgentIdentitySettings: &identity_settings.AgentIdentitySettings{
+				RuntimeUrl: "https://agent.example.com",
+			},
 		}),
 		mockJwtCallerResolver:          mockJwtCallerResolver,
 		mockSignInWithXCallerResolver:  mockSignInWithXCallerResolver,
@@ -458,6 +464,18 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, challenge, response.SignInWithX)
+		})
+
+		t.Run("Should name the route's public URL as the resource", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+
+			response, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+			assert.Equal(t, "https://agent.example.com/api/a2a", response.ResourceUrl)
 		})
 	})
 }
