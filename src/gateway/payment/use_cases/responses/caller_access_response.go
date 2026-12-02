@@ -11,4 +11,6 @@ type CallerAccessResponse struct {
 
 	// SignInWithX is set on a 402 when signing in could unlock a free price.
 	SignInWithX *x402.SignInWithXChallenge
+	// ResourceUrl is set on a 402: the route as callers reach it, not as the gateway behind nginx sees it.
+	ResourceUrl string
 }

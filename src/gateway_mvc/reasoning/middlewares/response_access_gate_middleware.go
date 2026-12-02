@@ -192,7 +192,7 @@ func (m *ResponseAccessGateMiddleware) paymentRequired(
 	body := &x402.PaymentRequired{
 		X402Version: x402.Version,
 		Resource: x402.ResourceInfo{
-			Url:         ctx.BaseURL() + ctx.OriginalURL(),
+			Url:         decision.ResourceUrl,
 			Description: "Agent inference turn",
 			MimeType:    fiber.MIMEApplicationJSON,
 		},
