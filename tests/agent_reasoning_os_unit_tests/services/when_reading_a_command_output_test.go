@@ -40,7 +40,7 @@ func WhenReadingACommandOutputBeforeEach(t *testing.T) *WhenReadingACommandOutpu
 	commandSettings := os_settings.NewCommandSettings(
 		zap.NewNop(),
 		k,
-		runtime_common_settings.NewInferenceLoopSettings(zap.NewNop(), koanf.New(".")),
+		&runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300},
 	)
 	mockCommandRunner := services_mocks.NewMockCommandRunnerInterface(mockController)
 	mockCommandHandle := services_mocks.NewMockCommandHandleInterface(mockController)

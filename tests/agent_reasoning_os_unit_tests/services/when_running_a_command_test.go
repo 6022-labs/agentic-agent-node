@@ -33,7 +33,7 @@ func WhenRunningACommandBeforeEach(t *testing.T) *WhenRunningACommandTestingSuit
 	commandSettings := os_settings.NewCommandSettings(
 		zap.NewNop(),
 		koanf.New("."),
-		runtime_common_settings.NewInferenceLoopSettings(zap.NewNop(), koanf.New(".")),
+		&runtime_common_settings.InferenceLoopSettings{MaxDurationSeconds: 300},
 	)
 	osSettings.Workdir = workdir
 
