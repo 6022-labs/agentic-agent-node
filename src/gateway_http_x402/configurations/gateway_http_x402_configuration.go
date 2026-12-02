@@ -12,8 +12,7 @@ import (
 	"go.uber.org/dig"
 )
 
-// facilitatorHttpTimeout must exceed an accept option's max_timeout_seconds:
-// /settle blocks until the payment transaction lands on-chain.
+// facilitatorHttpTimeout bounds /settle, which blocks until the payment transaction lands on-chain.
 const facilitatorHttpTimeout = 75 * time.Second
 
 func AddGatewayHttpX402Configuration(container *dig.Container) {
