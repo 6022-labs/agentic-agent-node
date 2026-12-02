@@ -21,6 +21,7 @@ func AddRuntimeCommonConfiguration(container *dig.Container) {
 		settings.NewAgentCollectionCreatorsSettings,
 		settings.NewToken6022Settings,
 		settings.NewAgentEnsRegistriesSettings,
+		settings.NewInferenceLoopSettings,
 		settings.NewPaymentReceiveSettings,
 	}
 	for _, p := range settingsProviders {

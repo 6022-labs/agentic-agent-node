@@ -17,10 +17,6 @@ func AddAgentReasoningConfiguration(container *dig.Container) {
 		panic(err)
 	}
 
-	if err := container.Provide(settings.NewInferenceLoopSettings); err != nil {
-		panic(err)
-	}
-
 	if err := container.Provide(
 		metrics.NewReasoningMetrics,
 		dig.As(new(metrics_interfaces.ReasoningMetricsInterface)),

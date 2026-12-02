@@ -3,7 +3,7 @@ package settings_test
 import (
 	"testing"
 
-	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
+	"github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	"github.com/knadh/koanf/providers/confmap"
 	"github.com/knadh/koanf/v2"
 	"github.com/stretchr/testify/assert"

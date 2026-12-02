@@ -3,9 +3,9 @@ package services_test
 import (
 	"testing"
 
-	reasoning_settings "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/services"
 	os_settings "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/settings"
+	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	"github.com/knadh/koanf/v2"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
@@ -30,7 +30,7 @@ func TestWhenCreatingACommandRunner(t *testing.T) {
 				os_settings.NewCommandSettings(
 					zap.NewNop(),
 					koanf.New("."),
-					reasoning_settings.NewInferenceLoopSettings(zap.NewNop(), koanf.New(".")),
+					runtime_common_settings.NewInferenceLoopSettings(zap.NewNop(), koanf.New(".")),
 				),
 			)
 

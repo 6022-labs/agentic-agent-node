@@ -9,9 +9,9 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
-	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	traces_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/traces/interfaces"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	metrics_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_reasoning_mocks/metrics_mocks/interfaces_mocks"
 	"github.com/6022-labs/agentic-agent-node/tests/agent_reasoning_mocks/services_mocks/interfaces_mocks"
 	traces_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_reasoning_mocks/traces_mocks/interfaces_mocks"
@@ -31,10 +31,10 @@ type WhenRunningInferenceLoopTestingSuite struct {
 	mockEmojiDecoder     *runtime_services_mocks.MockEmojiDecoderInterface
 }
 
-type inferenceLoopOption func(*settings.InferenceLoopSettings)
+type inferenceLoopOption func(*runtime_common_settings.InferenceLoopSettings)
 
 func withMaxTotalTokens(maxTotalTokens int) inferenceLoopOption {
-	return func(s *settings.InferenceLoopSettings) { s.MaxTotalTokens = maxTotalTokens }
+	return func(s *runtime_common_settings.InferenceLoopSettings) { s.MaxTotalTokens = maxTotalTokens }
 }
 
 func WhenRunningInferenceLoopBeforeEach(
@@ -42,7 +42,7 @@ func WhenRunningInferenceLoopBeforeEach(
 	maxIterations int,
 	opts ...inferenceLoopOption,
 ) *WhenRunningInferenceLoopTestingSuite {
-	inferenceLoopSettings := &settings.InferenceLoopSettings{
+	inferenceLoopSettings := &runtime_common_settings.InferenceLoopSettings{
 		MaxIterations:      maxIterations,
 		MaxDurationSeconds: 300,
 		MaxTotalTokens:     1_000_000,
