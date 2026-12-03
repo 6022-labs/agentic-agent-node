@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import { useAgentIdentity } from "@/contexts/agent-identity-context"
 import { TRANSACTION_STATUS } from "@/models/enums/transaction-status"
 import { isDraftComplete } from "@/models/agent-registration"
@@ -107,7 +108,8 @@ export default function IdentityWizard({
             {registration ? "Identity setup" : "Create identity"}
           </DialogTitle>
           <DialogDescription>
-            Describe the agent, mint it on-chain, then publish its ENS records.
+            Describe the agent, mint it on-chain, then publish its ENS records.{" "}
+            <DocsLink page="agent/identity" anchor="the-wizard" />
           </DialogDescription>
         </DialogHeader>
 

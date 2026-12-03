@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import ConfirmDialog from "@/components/dashboard/confirm-dialog"
@@ -140,7 +141,7 @@ export default function LlmConfigSection() {
             <CardTitle>LLM connection</CardTitle>
             <CardDescription>
               The provider that powers this agent's reasoning. One connection
-              per agent.
+              per agent. <DocsLink page="agent/models" />
             </CardDescription>
           </div>
           {config ? (

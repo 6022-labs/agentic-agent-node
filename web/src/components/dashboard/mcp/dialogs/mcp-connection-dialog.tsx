@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import McpConnectionForm, {
   MCP_CONNECTION_FORM_ID,
 } from "@/components/dashboard/mcp/forms/mcp-connection-form"
@@ -189,7 +190,8 @@ export default function McpConnectionDialog({ connection, onSaved }: Props) {
           </DialogTitle>
           <DialogDescription>
             Load the server's tools to pick the ones the agent may call. Header
-            auth values are stored in the node vault and never returned.
+            auth values are stored in the node vault and never returned.{" "}
+            <DocsLink page="agent/mcp-servers" anchor="connect-a-server" />
           </DialogDescription>
         </DialogHeader>
         {/* Remount per opening so an edited connection is re-derived fresh. */}

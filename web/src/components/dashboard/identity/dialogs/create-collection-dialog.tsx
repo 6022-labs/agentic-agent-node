@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import CreateCollectionForm from "@/components/dashboard/identity/forms/create-collection-form"
 import type { CreateCollectionFormSchemaType } from "@/components/dashboard/identity/forms/create-collection-form/create-collection-form-schema"
 import { useAuth } from "@/contexts/auth-context"
@@ -99,7 +100,8 @@ export default function CreateCollectionDialog({ chainId, onCreated }: Props) {
           <DialogTitle>Create collection</DialogTitle>
           <DialogDescription>
             Deploys a new agent collection from your wallet and registers it in
-            the on-chain manager.
+            the on-chain manager.{" "}
+            <DocsLink page="concepts/identity" anchor="collections" />
           </DialogDescription>
         </DialogHeader>
 
