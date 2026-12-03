@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import TransferIdentityForm from "@/components/dashboard/identity/forms/transfer-identity-form"
 import type { TransferIdentityFormSchemaType } from "@/components/dashboard/identity/forms/transfer-identity-form/transfer-identity-form-schema"
 import { useSignOut } from "@/hooks/use-sign-out"
@@ -80,7 +81,8 @@ export default function TransferIdentityDialog({
           <DialogTitle>Transfer identity</DialogTitle>
           <DialogDescription>
             {agentName ? `Transfers "${agentName}"` : "Transfers this agent"} to
-            another wallet. The transaction is signed by the current owner.
+            another wallet. The transaction is signed by the current owner.{" "}
+            <DocsLink page="agent/identity" anchor="transfer" />
           </DialogDescription>
         </DialogHeader>
 

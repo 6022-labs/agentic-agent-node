@@ -482,6 +482,26 @@ func (mr *MockClientInterfaceMockRecorder) GetInternalConfigPaymentSpendPolicyRu
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInternalConfigPaymentSpendPolicyRules", reflect.TypeOf((*MockClientInterface)(nil).GetInternalConfigPaymentSpendPolicyRules), varargs...)
 }
 
+// GetInternalConfigPaymentTokens mocks base method.
+func (m *MockClientInterface) GetInternalConfigPaymentTokens(ctx context.Context, params *clients.GetInternalConfigPaymentTokensParams, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, params}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "GetInternalConfigPaymentTokens", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetInternalConfigPaymentTokens indicates an expected call of GetInternalConfigPaymentTokens.
+func (mr *MockClientInterfaceMockRecorder) GetInternalConfigPaymentTokens(ctx, params any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, params}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInternalConfigPaymentTokens", reflect.TypeOf((*MockClientInterface)(nil).GetInternalConfigPaymentTokens), varargs...)
+}
+
 // GetInternalConfigSelfTools mocks base method.
 func (m *MockClientInterface) GetInternalConfigSelfTools(ctx context.Context, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
 	m.ctrl.T.Helper()
@@ -1904,6 +1924,26 @@ func (mr *MockClientWithResponsesInterfaceMockRecorder) GetInternalConfigPayment
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]any{ctx}, reqEditors...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInternalConfigPaymentSpendPolicyWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).GetInternalConfigPaymentSpendPolicyWithResponse), varargs...)
+}
+
+// GetInternalConfigPaymentTokensWithResponse mocks base method.
+func (m *MockClientWithResponsesInterface) GetInternalConfigPaymentTokensWithResponse(ctx context.Context, params *clients.GetInternalConfigPaymentTokensParams, reqEditors ...clients.RequestEditorFn) (*clients.GetInternalConfigPaymentTokensResponse, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, params}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "GetInternalConfigPaymentTokensWithResponse", varargs...)
+	ret0, _ := ret[0].(*clients.GetInternalConfigPaymentTokensResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetInternalConfigPaymentTokensWithResponse indicates an expected call of GetInternalConfigPaymentTokensWithResponse.
+func (mr *MockClientWithResponsesInterfaceMockRecorder) GetInternalConfigPaymentTokensWithResponse(ctx, params any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, params}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInternalConfigPaymentTokensWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).GetInternalConfigPaymentTokensWithResponse), varargs...)
 }
 
 // GetInternalConfigSelfToolsWithResponse mocks base method.

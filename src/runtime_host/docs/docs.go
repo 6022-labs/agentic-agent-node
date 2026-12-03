@@ -1451,6 +1451,51 @@ const docTemplate = `{
                 }
             }
         },
+        "/internal/config/payment-tokens": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Internal"
+                ],
+                "summary": "Internal get payment token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "name": "asset",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "name": "network",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/responses.PaymentTokenResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ValidationError"
+                        }
+                    },
+                    "502": {
+                        "description": "chain_rpc_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
+                    }
+                }
+            }
+        },
         "/internal/config/self-tools": {
             "get": {
                 "produces": [
@@ -2117,6 +2162,17 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "enums.AssetTransferMethod": {
+            "type": "string",
+            "enum": [
+                "eip3009",
+                "permit2"
+            ],
+            "x-enum-varnames": [
+                "AssetTransferMethodEip3009",
+                "AssetTransferMethodPermit2"
+            ]
+        },
         "enums.LLMConnectionPlatform": {
             "type": "string",
             "enum": [
@@ -3310,6 +3366,31 @@ const docTemplate = `{
                 },
                 "windowSeconds": {
                     "type": "integer"
+                }
+            }
+        },
+        "responses.PaymentTokenResponse": {
+            "type": "object",
+            "properties": {
+                "assetTransferMethod": {
+                    "enum": [
+                        "eip3009",
+                        "permit2"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enums.AssetTransferMethod"
+                        }
+                    ]
+                },
+                "decimals": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "type": "string"
                 }
             }
         },

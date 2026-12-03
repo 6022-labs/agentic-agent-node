@@ -1,3 +1,4 @@
+import { MAX_UINT256 } from "@/lib/token-format"
 import { X402_METHOD } from "@/models/payment-receive-policy"
 
 // PaymentSpendRuleWindow is one recurring budget of a rule, in the token's atomic units.
@@ -67,13 +68,6 @@ export type PaymentSpendPolicy = {
 
 export { X402_METHOD }
 
-// ANY_PATTERN allows every payee.
-export const ANY_PATTERN = ".*"
-
-// Max uint256: no cap at all.
-export const UNBOUNDED_MAX_AMOUNT =
-  "115792089237316195423570985008687907853269984665640564039457584007913129639935"
-
 // WINDOW_PRESETS are the periods the form offers in one click.
 export const WINDOW_PRESETS: Array<{ label: string; seconds: number }> = [
   { label: "Hour", seconds: 3600 },
@@ -84,7 +78,7 @@ export const WINDOW_PRESETS: Array<{ label: string; seconds: number }> = [
 
 // isUnbounded reports whether a cap leaves the agent effectively unlimited.
 export function isUnbounded(maxAmount: string | undefined): boolean {
-  return maxAmount === UNBOUNDED_MAX_AMOUNT
+  return maxAmount === MAX_UINT256.toString()
 }
 
 // isUnrestricted reports whether a rule pays any amount of its token, with no window to slow it.

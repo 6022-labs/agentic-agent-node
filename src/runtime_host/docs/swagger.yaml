@@ -1,5 +1,13 @@
 basePath: /
 definitions:
+  enums.AssetTransferMethod:
+    enum:
+    - eip3009
+    - permit2
+    type: string
+    x-enum-varnames:
+    - AssetTransferMethodEip3009
+    - AssetTransferMethodPermit2
   enums.LLMConnectionPlatform:
     enum:
     - x_ai
@@ -783,6 +791,21 @@ definitions:
         type: string
       windowSeconds:
         type: integer
+    type: object
+  responses.PaymentTokenResponse:
+    properties:
+      assetTransferMethod:
+        allOf:
+        - $ref: '#/definitions/enums.AssetTransferMethod'
+        enum:
+        - eip3009
+        - permit2
+      decimals:
+        type: integer
+      name:
+        type: string
+      symbol:
+        type: string
     type: object
   responses.RegistrationStatusResponse:
     properties:
@@ -1803,6 +1826,35 @@ paths:
           schema:
             $ref: '#/definitions/errors.InternalError'
       summary: Internal update payment spend rule
+      tags:
+      - Internal
+  /internal/config/payment-tokens:
+    get:
+      parameters:
+      - in: query
+        name: asset
+        required: true
+        type: string
+      - in: query
+        name: network
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.PaymentTokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/errors.ValidationError'
+        "502":
+          description: chain_rpc_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      summary: Internal get payment token
       tags:
       - Internal
   /internal/config/self-tools:

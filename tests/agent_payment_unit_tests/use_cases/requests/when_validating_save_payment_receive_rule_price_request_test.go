@@ -16,7 +16,7 @@ func TestWhenValidatingSavePaymentReceiveRulePriceRequest(t *testing.T) {
 	generateSavePaymentReceiveRulePriceRequest := func() *requests.SavePaymentReceiveRulePriceRequest {
 		return &requests.SavePaymentReceiveRulePriceRequest{
 			Price:           " 10000 ",
-			AddressPatterns: []string{".*"},
+			AddressPatterns: []string{strings.ToLower(common_tests.RandomEthAddress().Hex())},
 		}
 	}
 
@@ -92,6 +92,24 @@ func TestWhenValidatingSavePaymentReceiveRulePriceRequest(t *testing.T) {
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, req.ValidateAndSanitize(0), &validationErr)
 			assert.Equal(t, "prices[0].addressPatterns", validationErr.Field)
+		})
+	})
+
+	t.Run("Given a price open to anyone with a collection", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return a ValidationError on the row's collections field", func(t *testing.T) {
+			t.Parallel()
+
+			req := generateSavePaymentReceiveRulePriceRequest()
+			req.AddressPatterns = []string{".*"}
+			req.Collections = []requests.SavePaymentReceiveRulePriceCollectionRequest{
+				{Network: "eip155:137", Address: common_tests.RandomEthAddress().Hex()},
+			}
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, req.ValidateAndSanitize(3), &validationErr)
+			assert.Equal(t, "prices[3].collections", validationErr.Field)
 		})
 	})
 

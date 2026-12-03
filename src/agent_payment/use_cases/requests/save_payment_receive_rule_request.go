@@ -35,7 +35,34 @@ func (a *SavePaymentReceiveRuleRequest) ValidateAndSanitize() error {
 		}
 		seen[a.Prices[i].Price] = true
 	}
+	if err := a.validateOpenPrices(); err != nil {
+		return err
+	}
 	return a.validateCollectionCount()
+}
+
+// validateOpenPrices refuses open prices that would hide another price instead of applying it.
+func (a *SavePaymentReceiveRuleRequest) validateOpenPrices() error {
+	open := -1
+	for j := range a.Prices {
+		if !a.Prices[j].IsOpenToAnyone() {
+			continue
+		}
+		if open >= 0 {
+			return errors.NewValidationError(
+				fmt.Sprintf("prices[%d].addressPatterns", j),
+				"only one price can be open to anyone",
+			)
+		}
+		open = j
+	}
+	if open >= 0 && a.Prices[open].Price == "0" && a.HasPaidPrice() {
+		return errors.NewValidationError(
+			fmt.Sprintf("prices[%d].price", open),
+			"a free price for anyone leaves the paid prices uncollectable",
+		)
+	}
+	return nil
 }
 
 func (a *SavePaymentReceiveRuleRequest) validateCollectionCount() error {

@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getAgentSoul } from "@/queries/api/soul.queries"
 import { extractErrorMessage } from "@/lib/api-errors"
@@ -55,7 +56,8 @@ export default function SoulSection() {
         <CardTitle>Soul</CardTitle>
         <CardDescription>
           The agent's persona, generated from its on-chain identity at mint.
-          Read-only — use Guidance below to steer behavior.
+          Read-only — use Guidance below to steer behavior.{" "}
+          <DocsLink page="agent/identity" anchor="soul-and-guidance" />
         </CardDescription>
       </CardHeader>
       <CardContent>

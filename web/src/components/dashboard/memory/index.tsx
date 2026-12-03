@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import { useAgentIdentity } from "@/contexts/agent-identity-context"
 import SessionsTable from "@/components/dashboard/memory/sessions-table"
 import NotMintedState from "@/components/dashboard/not-minted-state"
@@ -19,7 +20,7 @@ export default function MemorySection() {
         <CardDescription>
           Named buckets the agent keeps its history in. It picks one per
           conversation and titles new ones itself; you can add, rename and seed
-          them here.
+          them here. <DocsLink page="agent/memory" />
         </CardDescription>
       </CardHeader>
       <CardContent>

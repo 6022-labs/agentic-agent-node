@@ -1,6 +1,6 @@
 import React from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
-import { CircleCheck, CircleX, Loader2, Plus, Trash2 } from "lucide-react"
+import { Info, Plus, Trash2 } from "lucide-react"
 import { zodResolver } from "@hookform/resolvers/zod"
 
 import {
@@ -22,59 +22,77 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  UNBOUNDED_MAX_AMOUNT,
   WINDOW_PRESETS,
   X402_METHOD,
   type PaymentSpendRule,
+  type PaymentSpendRuleWindow,
 } from "@/models/payment-spend-policy"
 import type { FormCompletionResult } from "@/models/api/validation-error"
-import type { Erc20Lookup } from "@/lib/erc20"
-import { useErc20Lookup } from "../../use-erc20-lookup"
+import type { Erc20Info } from "@/lib/erc20"
 import { getAppConfig } from "@/configs/app-config"
 import {
+  default6022Token,
   formatAtomicAmount,
-  formatNetwork,
   isZeroAmount,
-  parseTokenAmount,
 } from "@/lib/token-format"
+import HoverHint from "@/components/dashboard/payments/hover-hint"
+import TokenAmountInput from "@/components/dashboard/payments/token-amount-input"
+import TokenContractField from "@/components/dashboard/payments/token-contract-field"
+import { useTokenAmountUnits } from "@/components/dashboard/payments/use-token-amount-units"
 import {
   ANY_TRANSFER_METHOD,
+  CUSTOM_PERIOD,
   MAX_WINDOWS,
+  PERIOD_UNITS,
   paymentSpendRuleFormSchema,
+  windowSecondsOf,
   type PaymentSpendRuleFormField,
   type PaymentSpendRuleFormSchemaType,
+  type PaymentSpendRuleFormWindow,
+  type PeriodUnit,
 } from "./payment-spend-rule-form-schema"
 
 type Props = {
   // When set, the form edits this rule instead of creating one.
   initialRule?: PaymentSpendRule
-  // Token metadata for the entered network + asset, resolved by the caller.
-  tokenLookup: Erc20Lookup
-  onValueChange: (values: PaymentSpendRuleFormSchemaType) => void
   onFormComplete: (
     values: PaymentSpendRuleFormSchemaType
   ) => Promise<FormCompletionResult<PaymentSpendRuleFormField>>
 }
 
-// CUSTOM_PERIOD is the select's value for a period no preset names.
-const CUSTOM_PERIOD = "custom"
+const ZERO_HINT = "0 blocks this token"
 
-const presetFor = (windowSeconds: string): string =>
-  WINDOW_PRESETS.some((preset) => String(preset.seconds) === windowSeconds)
-    ? windowSeconds
-    : CUSTOM_PERIOD
+const CUSTOM_UNITS: PeriodUnit[] = ["minutes", "hours", "days"]
 
-// A comma is read as the decimal point; anything else is refused, never silently dropped.
-const TOKEN_AMOUNT = /^\d*\.?\d*$/
-const ATOMIC_AMOUNT = /^\d*$/
+const presetWindow = (seconds: number): PaymentSpendRuleFormWindow => ({
+  windowSeconds: String(seconds),
+  customCount: "",
+  customUnit: "days",
+  maxAmount: "",
+})
 
-// AmountMode is how amounts are typed: token units when the decimals are known, else atomic units.
-type AmountMode = "token" | "atomic"
+// toFormWindow shows a stored period as a preset, else in the largest unit that divides it.
+const toFormWindow = (
+  window: PaymentSpendRuleWindow
+): PaymentSpendRuleFormWindow => {
+  const seconds = window.windowSeconds
+  if (WINDOW_PRESETS.some((preset) => preset.seconds === seconds)) {
+    return { ...presetWindow(seconds), maxAmount: window.maxAmount }
+  }
+  const unit =
+    (["days", "hours", "minutes"] as const).find(
+      (candidate) => seconds % PERIOD_UNITS[candidate] === 0
+    ) ?? "seconds"
+  return {
+    windowSeconds: CUSTOM_PERIOD,
+    customCount: String(seconds / PERIOD_UNITS[unit]),
+    customUnit: unit,
+    maxAmount: window.maxAmount,
+  }
+}
 
 export default function PaymentSpendRuleForm({
   initialRule,
-  tokenLookup,
-  onValueChange,
   onFormComplete,
 }: Props) {
   // Reachable chains as CAIP-2 networks; the edited rule's network is always kept.
@@ -88,197 +106,118 @@ export default function PaymentSpendRuleForm({
 
   const form = useForm<PaymentSpendRuleFormSchemaType>({
     resolver: zodResolver(paymentSpendRuleFormSchema),
-    defaultValues: {
-      name: initialRule?.name ?? "",
-      method: initialRule?.method || X402_METHOD,
-      // Stored atomic values; converted to token units once the decimals load.
-      maxAmountPerPayment: initialRule?.maxAmountPerPayment ?? "",
-      windows: (initialRule?.windows ?? []).map((window) => ({
-        windowSeconds: String(window.windowSeconds),
-        maxAmount: window.maxAmount,
-      })),
-      network: initialRule?.network ?? networkOptions[0] ?? "",
-      asset: initialRule?.asset ?? "",
-      assetTransferMethod: (initialRule?.assetTransferMethod ||
-        ANY_TRANSFER_METHOD) as PaymentSpendRuleFormSchemaType["assetTransferMethod"],
-    },
+    defaultValues: initialRule
+      ? {
+          name: initialRule.name,
+          method: initialRule.method || X402_METHOD,
+          // Atomic until useTokenAmountUnits converts them with the stored token's decimals.
+          maxAmountPerPayment: initialRule.maxAmountPerPayment ?? "",
+          windows: initialRule.windows.map(toFormWindow),
+          network: initialRule.network,
+          asset: initialRule.asset,
+          assetTransferMethod: (initialRule.assetTransferMethod ||
+            ANY_TRANSFER_METHOD) as PaymentSpendRuleFormSchemaType["assetTransferMethod"],
+        }
+      : {
+          name: "",
+          method: X402_METHOD,
+          maxAmountPerPayment: "",
+          windows: [presetWindow(86400)],
+          network: networkOptions[0] ?? "",
+          asset: default6022Token(networkOptions[0] ?? ""),
+          assetTransferMethod: ANY_TRANSFER_METHOD,
+        },
   })
 
   const windowRows = useFieldArray({ control: form.control, name: "windows" })
   const cap = useWatch({ control: form.control, name: "maxAmountPerPayment" })
   const windows = useWatch({ control: form.control, name: "windows" })
+  const network = useWatch({ control: form.control, name: "network" })
+  const asset = useWatch({ control: form.control, name: "asset" })
 
-  const watched = useWatch({ control: form.control })
-  React.useEffect(() => {
-    onValueChange(form.getValues())
-  }, [watched, form, onValueChange])
-
-  const tokenInfo = tokenLookup.status === "found" ? tokenLookup.info : null
-
-  // Amounts wait for a settled lookup; the mode then stays fixed until every amount is cleared.
-  const [lockedMode, setLockedMode] = React.useState<AmountMode | null>(null)
-  // An edited rule holds raw atomic values until its stored amounts are converted.
-  const [initDone, setInitDone] = React.useState(!initialRule)
-  const mode: AmountMode = !initDone
-    ? "atomic"
-    : (lockedMode ?? (tokenInfo ? "token" : "atomic"))
-  const lookupSettled =
-    tokenLookup.status !== "idle" && tokenLookup.status !== "loading"
-
-  // Stored amounts convert with the rule's own token, whatever is typed in the token field meanwhile.
-  const storedLookup = useErc20Lookup(initialRule?.network, initialRule?.asset)
-  const initialized = React.useRef(false)
-  React.useEffect(() => {
-    if (!initialRule || initialized.current) return
-    if (storedLookup.status === "idle" || storedLookup.status === "loading") {
-      return
-    }
-    initialized.current = true
-    const storedInfo =
-      storedLookup.status === "found" ? storedLookup.info : null
-    if (storedInfo) {
-      const cap = initialRule.maxAmountPerPayment
-      if (cap !== undefined) {
-        form.setValue(
-          "maxAmountPerPayment",
-          formatAtomicAmount(cap, storedInfo.decimals)
-        )
-      }
-      initialRule.windows.forEach((window, index) => {
-        form.setValue(
-          `windows.${index}.maxAmount`,
-          formatAtomicAmount(window.maxAmount, storedInfo.decimals)
-        )
-      })
-    }
-    setLockedMode(storedInfo ? "token" : "atomic")
-    setInitDone(true)
-  }, [initialRule, storedLookup, form])
-
-  // Clearing every amount lets the mode follow the lookup again, so a token change never gets stuck.
-  const amountsEmpty =
-    (cap ?? "").trim().length === 0 &&
-    (windows ?? []).every(
-      (window) => (window?.maxAmount ?? "").trim().length === 0
-    )
-  React.useEffect(() => {
-    if (amountsEmpty && lockedMode !== null) {
-      setLockedMode(null)
-    }
-  }, [amountsEmpty, lockedMode])
-
-  const onAmountChange = (
-    field: PaymentSpendRuleFormField,
-    onChange: (value: string) => void,
-    value: string
-  ) => {
-    const normalized = mode === "token" ? value.replace(/,/g, ".") : value
-    if (!(mode === "token" ? TOKEN_AMOUNT : ATOMIC_AMOUNT).test(normalized)) {
-      form.setError(field, {
-        type: "manual",
-        message:
-          mode === "token"
-            ? "Digits and one decimal point only"
-            : "Digits only",
-      })
-      return
-    }
-    form.clearErrors(field)
-    if (lockedMode === null) setLockedMode(mode)
-    onChange(normalized)
-  }
-
-  // Custom mode is per row, not derived from the value, so typing 3600 does not snap to "Hour".
-  const [customRows, setCustomRows] = React.useState<Record<string, boolean>>(
-    {}
+  const stored = React.useMemo(
+    () =>
+      initialRule
+        ? { network: initialRule.network, asset: initialRule.asset }
+        : undefined,
+    [initialRule]
   )
-  const isCustomRow = (rowId: string, windowSeconds: string): boolean =>
-    customRows[rowId] ?? presetFor(windowSeconds) === CUSTOM_PERIOD
+  const onStoredUnits = React.useCallback(
+    (info: Erc20Info | null) => {
+      if (!info || !initialRule) return
+      // A value already changed (or a row removed) keeps what is there now.
+      const convert = (field: PaymentSpendRuleFormField, atomic: string) => {
+        if (form.getValues(field) === atomic) {
+          form.setValue(field, formatAtomicAmount(atomic, info.decimals))
+        }
+      }
+      const storedCap = initialRule.maxAmountPerPayment
+      if (storedCap !== undefined) convert("maxAmountPerPayment", storedCap)
+      initialRule.windows.forEach((window, index) =>
+        convert(`windows.${index}.maxAmount`, window.maxAmount)
+      )
+    },
+    [initialRule, form]
+  )
+  const units = useTokenAmountUnits({
+    token: { network, asset },
+    stored,
+    amountsEmpty:
+      (cap ?? "").trim().length === 0 &&
+      (windows ?? []).every(
+        (window) => (window?.maxAmount ?? "").trim().length === 0
+      ),
+    onStoredUnits,
+  })
 
-  // The next preset not used yet, so "Add window" rarely needs a second click.
+  const keystrokeError =
+    (field: PaymentSpendRuleFormField) => (message: string | null) =>
+      message
+        ? form.setError(field, { type: "manual", message })
+        : form.clearErrors(field)
+
+  // The next preset not used yet, so "Add budget" rarely needs a second click.
   const addWindow = () => {
-    const used = new Set(form.getValues("windows").map((w) => w.windowSeconds))
-    const next = WINDOW_PRESETS.find((p) => !used.has(String(p.seconds)))
-    windowRows.append({
-      windowSeconds: next ? String(next.seconds) : "",
-      maxAmount: "",
-    })
-  }
-
-  // An unchanged token falls back to its stored decimals, so a failed live lookup never blocks saving.
-  const conversionInfo = (): typeof tokenInfo => {
-    if (tokenInfo) return tokenInfo
-    const { network, asset } = form.getValues()
-    const sameToken =
-      initialRule !== undefined &&
-      network === initialRule.network &&
-      asset.trim().toLowerCase() === initialRule.asset.toLowerCase()
-    return sameToken && storedLookup.status === "found"
-      ? storedLookup.info
-      : null
-  }
-
-  // toAtomic converts one typed amount to atomic units, or sets the field's error and returns null.
-  const toAtomic = (
-    field: PaymentSpendRuleFormField,
-    amount: string
-  ): string | null => {
-    const info = conversionInfo()
-    let parsed: string | null
-    if (mode === "atomic") {
-      if (!/^\d+$/.test(amount)) {
-        form.setError(field, {
-          type: "manual",
-          message: "Whole atomic units only",
-        })
-        return null
-      }
-      parsed = BigInt(amount).toString()
-    } else {
-      if (!info) {
-        form.setError(field, {
-          type: "manual",
-          message:
-            "The token's decimals are unknown; clear the amounts to enter atomic units",
-        })
-        return null
-      }
-      parsed = parseTokenAmount(amount, info.decimals)
-      if (!parsed) {
-        form.setError(field, {
-          type: "manual",
-          message: `Too many decimal places for $${info.symbol} (max ${info.decimals})`,
-        })
-        return null
-      }
-    }
-    if (BigInt(parsed) > BigInt(UNBOUNDED_MAX_AMOUNT)) {
-      form.setError(field, {
-        type: "manual",
-        message: "Too large for a token amount (max 2^256-1 atomic units)",
-      })
-      return null
-    }
-    return parsed
+    const used = new Set(form.getValues("windows").map(windowSecondsOf))
+    const next = WINDOW_PRESETS.find((preset) => !used.has(preset.seconds))
+    windowRows.append(
+      next
+        ? presetWindow(next.seconds)
+        : {
+            windowSeconds: CUSTOM_PERIOD,
+            customCount: "",
+            customUnit: "days",
+            maxAmount: "",
+          }
+    )
   }
 
   // No reset: success unmounts the form, failure keeps values for a retry. Amounts go out in atomic units.
   const onSubmit = async (values: PaymentSpendRuleFormSchemaType) => {
-    if (!initDone) return
+    if (!units.ready) return
     let atomicCap = ""
     if (values.maxAmountPerPayment.length > 0) {
-      const converted = toAtomic(
-        "maxAmountPerPayment",
-        values.maxAmountPerPayment
-      )
-      if (converted === null) return
-      atomicCap = converted
+      const converted = units.toAtomic(values.maxAmountPerPayment)
+      if ("error" in converted) {
+        form.setError("maxAmountPerPayment", {
+          type: "manual",
+          message: converted.error,
+        })
+        return
+      }
+      atomicCap = converted.atomic
     }
     const atomicWindows: string[] = []
     for (const [index, window] of values.windows.entries()) {
-      const converted = toAtomic(`windows.${index}.maxAmount`, window.maxAmount)
-      if (converted === null) return
-      atomicWindows.push(converted)
+      const converted = units.toAtomic(window.maxAmount)
+      if ("error" in converted) {
+        form.setError(`windows.${index}.maxAmount`, {
+          type: "manual",
+          message: converted.error,
+        })
+        return
+      }
+      atomicWindows.push(converted.atomic)
     }
     if (
       atomicCap.length > 0 &&
@@ -286,7 +225,7 @@ export default function PaymentSpendRuleForm({
     ) {
       form.setError("maxAmountPerPayment", {
         type: "manual",
-        message: "Cannot exceed any window's budget",
+        message: "Cannot exceed any budget",
       })
       return
     }
@@ -295,7 +234,8 @@ export default function PaymentSpendRuleForm({
       ...values,
       maxAmountPerPayment: atomicCap,
       windows: values.windows.map((window, index) => ({
-        windowSeconds: window.windowSeconds,
+        ...window,
+        windowSeconds: String(windowSecondsOf(window)),
         maxAmount: atomicWindows[index],
       })),
     })
@@ -304,31 +244,9 @@ export default function PaymentSpendRuleForm({
     }
   }
 
-  // amountHint tells what a typed amount means once converted.
-  const amountHint = (amount: string, empty: string): string => {
-    if (!lookupSettled) {
-      return tokenLookup.status === "loading"
-        ? "Looking up the token…"
-        : "Enter the token contract first."
-    }
-    if (amount.trim().length === 0) return empty
-    if (isZeroAmount(amount)) return "0 refuses anything priced."
-    if (mode === "atomic") return "Atomic units (token decimals unknown)"
-    if (!tokenInfo) {
-      return "The token's decimals are unknown; clear the amounts to enter atomic units."
-    }
-    const atomic = parseTokenAmount(amount, tokenInfo.decimals)
-    return atomic
-      ? `${atomic} atomic units`
-      : `Up to ${tokenInfo.decimals} decimal places`
-  }
-
-  const unitsLabel =
-    mode === "atomic"
-      ? " (atomic units)"
-      : tokenInfo
-        ? ` ($${tokenInfo.symbol})`
-        : ""
+  const windowsError =
+    form.formState.errors.windows?.root?.message ??
+    form.formState.errors.windows?.message
 
   return (
     <Form {...form}>
@@ -337,128 +255,35 @@ export default function PaymentSpendRuleForm({
         onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
         className="space-y-4"
       >
-        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Name</FormLabel>
-                <FormControl>
-                  <Input placeholder="Only Base, small amounts" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="method"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Payment method</FormLabel>
-                {/* Locked to x402 — the seam is in place for future methods. */}
-                <Select
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  disabled
-                >
-                  <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value={X402_METHOD}>x402</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <FormField
-            control={form.control}
-            name="network"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Network</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger className="w-full min-w-0">
-                      {/* The trigger's flex layout defeats line-clamp, so a long chain name would overflow. */}
-                      <SelectValue
-                        className="!block min-w-0 truncate"
-                        placeholder="Select a network"
-                      />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {networkOptions.map((id) => (
-                      <SelectItem key={id} value={id}>
-                        {formatNetwork(id) === id
-                          ? id
-                          : `${formatNetwork(id)} (${id})`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="asset"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Token contract</FormLabel>
-                <FormControl>
-                  <Input placeholder="0x…" {...field} />
-                </FormControl>
-                {tokenLookup.status === "loading" ? (
-                  <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <Loader2 className="size-3.5 animate-spin" />
-                    Looking up the token…
-                  </p>
-                ) : null}
-                {tokenInfo ? (
-                  <p className="flex items-center gap-1 text-sm text-emerald-600 dark:text-emerald-500">
-                    <CircleCheck className="size-3.5" />
-                    {tokenInfo.name || tokenInfo.symbol} (${tokenInfo.symbol}) —{" "}
-                    {tokenInfo.decimals} decimals
-                  </p>
-                ) : null}
-                {tokenLookup.status === "timeout" ? (
-                  <p className="flex items-center gap-1 text-sm text-destructive dark:text-red-400">
-                    <CircleX className="size-3.5" />
-                    Token lookup timed out.
-                  </p>
-                ) : null}
-                {tokenLookup.status === "not-found" ? (
-                  <p className="flex items-center gap-1 text-sm text-destructive dark:text-red-400">
-                    <CircleX className="size-3.5" />
-                    No ERC-20 token answers at this address on this network.
-                  </p>
-                ) : null}
-                {tokenLookup.status === "unsupported" ? (
-                  <FormDescription>
-                    No token lookup on this network; enter atomic units.
-                  </FormDescription>
-                ) : null}
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Name</FormLabel>
+              <FormControl>
+                <Input placeholder="Only Base, small amounts" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <TokenContractField
+          networkOptions={networkOptions}
+          lookup={units.lookup}
+        />
         <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <FormField
             control={form.control}
             name="assetTransferMethod"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Transfer method</FormLabel>
+                <FormLabel>
+                  Transfer method
+                  <HoverHint content="EIP-3009 moves the token with a one-off signature. Permit2 first needs a standing allowance from the agent wallet to the Permit2 contract.">
+                    <Info className="size-3.5 text-muted-foreground" />
+                  </HoverHint>
+                </FormLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
                     <SelectTrigger className="w-full">
@@ -466,9 +291,11 @@ export default function PaymentSpendRuleForm({
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value={ANY_TRANSFER_METHOD}>Either</SelectItem>
-                    <SelectItem value="eip3009">eip3009</SelectItem>
-                    <SelectItem value="permit2">permit2</SelectItem>
+                    <SelectItem value={ANY_TRANSFER_METHOD}>
+                      Any (EIP-3009, Permit2, EIP-2612)
+                    </SelectItem>
+                    <SelectItem value="eip3009">EIP-3009 only</SelectItem>
+                    <SelectItem value="permit2">Permit2 only</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />
@@ -480,24 +307,18 @@ export default function PaymentSpendRuleForm({
             name="maxAmountPerPayment"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Cap per payment{unitsLabel}</FormLabel>
+                <FormLabel>Cap per payment{units.unitsLabel}</FormLabel>
                 <FormControl>
-                  <Input
+                  <TokenAmountInput
                     placeholder="Optional"
-                    inputMode={mode === "token" ? "decimal" : "numeric"}
+                    units={units}
                     {...field}
-                    disabled={!lookupSettled || !initDone}
-                    onChange={(event) =>
-                      onAmountChange(
-                        "maxAmountPerPayment",
-                        field.onChange,
-                        event.target.value
-                      )
-                    }
+                    onKeystrokeError={keystrokeError(field.name)}
                   />
                 </FormControl>
                 <FormDescription>
-                  {amountHint(cap, "Empty = no cap.")}
+                  {units.hint(cap) ??
+                    (cap.trim().length === 0 ? "Empty = no cap." : ZERO_HINT)}
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -505,100 +326,137 @@ export default function PaymentSpendRuleForm({
           />
         </div>
         <div className="space-y-2">
-          <p className="text-sm font-medium">Recurring budgets{unitsLabel}</p>
-          {windowRows.fields.map((row, index) => (
-            <div
-              key={row.id}
-              className="flex items-start gap-2 rounded-md border p-3"
-            >
-              <FormField
-                control={form.control}
-                name={`windows.${index}.windowSeconds`}
-                render={({ field }) => (
-                  <FormItem className="w-44 shrink-0">
-                    <FormLabel>Period</FormLabel>
-                    <Select
-                      value={
-                        isCustomRow(row.id, field.value)
-                          ? CUSTOM_PERIOD
-                          : field.value
-                      }
-                      onValueChange={(value) => {
-                        const custom = value === CUSTOM_PERIOD
-                        setCustomRows((rows) => ({ ...rows, [row.id]: custom }))
-                        field.onChange(custom ? "" : value)
-                      }}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {WINDOW_PRESETS.map((preset) => (
-                          <SelectItem
-                            key={preset.seconds}
-                            value={String(preset.seconds)}
-                          >
-                            {preset.label}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value={CUSTOM_PERIOD}>Custom</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {/* Outside FormControl: the select trigger already owns the item's id. */}
-                    {isCustomRow(row.id, field.value) ? (
-                      <Input
-                        id={`${row.id}-seconds`}
-                        aria-label="Period in seconds"
-                        placeholder="Seconds"
-                        {...field}
-                      />
-                    ) : null}
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name={`windows.${index}.maxAmount`}
-                render={({ field }) => (
-                  <FormItem className="flex-1">
-                    <FormLabel>Max amount</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="10"
-                        inputMode={mode === "token" ? "decimal" : "numeric"}
-                        {...field}
-                        disabled={!lookupSettled || !initDone}
-                        onChange={(event) =>
-                          onAmountChange(
-                            `windows.${index}.maxAmount`,
-                            field.onChange,
-                            event.target.value
-                          )
-                        }
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {amountHint(windows[index]?.maxAmount ?? "", "")}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="mt-7"
-                aria-label="Remove window"
-                onClick={() => windowRows.remove(index)}
+          <p className="text-sm font-medium">Budgets{units.unitsLabel}</p>
+          {windowRows.fields.map((row, index) => {
+            const window = windows[index]
+            const custom = window?.windowSeconds === CUSTOM_PERIOD
+            return (
+              <div
+                key={row.id}
+                className="flex items-start gap-2 rounded-md border p-3"
               >
-                <Trash2 />
-              </Button>
-            </div>
-          ))}
+                <div className="w-56 shrink-0 space-y-2">
+                  <FormField
+                    control={form.control}
+                    name={`windows.${index}.windowSeconds`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Period</FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {WINDOW_PRESETS.map((preset) => (
+                              <SelectItem
+                                key={preset.seconds}
+                                value={String(preset.seconds)}
+                              >
+                                {preset.label}
+                              </SelectItem>
+                            ))}
+                            <SelectItem value={CUSTOM_PERIOD}>
+                              Custom
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  {custom ? (
+                    <div className="flex items-start gap-2">
+                      <FormField
+                        control={form.control}
+                        name={`windows.${index}.customCount`}
+                        render={({ field }) => (
+                          <FormItem className="flex-1">
+                            <FormControl>
+                              <Input
+                                aria-label="Period length"
+                                placeholder="2"
+                                inputMode="numeric"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name={`windows.${index}.customUnit`}
+                        render={({ field }) => (
+                          <FormItem className="w-28">
+                            <Select
+                              value={field.value}
+                              onValueChange={field.onChange}
+                            >
+                              <FormControl>
+                                <SelectTrigger
+                                  className="w-full"
+                                  aria-label="Period unit"
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {(field.value === "seconds"
+                                  ? (["seconds", ...CUSTOM_UNITS] as const)
+                                  : CUSTOM_UNITS
+                                ).map((unit) => (
+                                  <SelectItem key={unit} value={unit}>
+                                    {unit}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+                <FormField
+                  control={form.control}
+                  name={`windows.${index}.maxAmount`}
+                  render={({ field }) => (
+                    <FormItem className="flex-1">
+                      <FormLabel>Budget</FormLabel>
+                      <FormControl>
+                        <TokenAmountInput
+                          placeholder="10"
+                          units={units}
+                          {...field}
+                          onKeystrokeError={keystrokeError(field.name)}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {units.hint(field.value) ??
+                          (isZeroAmount(field.value) ? ZERO_HINT : undefined)}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="mt-7"
+                  aria-label="Remove budget"
+                  onClick={() => windowRows.remove(index)}
+                >
+                  <Trash2 />
+                </Button>
+              </div>
+            )
+          })}
           <Button
             type="button"
             variant="outline"
@@ -607,13 +465,11 @@ export default function PaymentSpendRuleForm({
             onClick={addWindow}
           >
             <Plus />
-            Add window
+            Add budget
           </Button>
-          {form.formState.errors.windows?.root?.message ||
-          form.formState.errors.windows?.message ? (
+          {windowsError ? (
             <p className="text-sm text-destructive dark:text-red-400">
-              {form.formState.errors.windows.root?.message ??
-                form.formState.errors.windows.message}
+              {windowsError}
             </p>
           ) : null}
         </div>

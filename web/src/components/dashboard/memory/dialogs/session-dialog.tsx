@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import SessionMessagesForm from "@/components/dashboard/memory/forms/session-messages-form"
@@ -121,7 +122,8 @@ export default function SessionDialog({
           </DialogTitle>
           <DialogDescription>
             A short title the agent uses to decide which session a conversation
-            belongs to. You can seed the transcript at the same time.
+            belongs to. You can seed the transcript at the same time.{" "}
+            <DocsLink page="agent/memory" anchor="how-sessions-work" />
           </DialogDescription>
         </DialogHeader>
 

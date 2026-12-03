@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -74,7 +75,8 @@ export default function GuidanceSection() {
         <CardTitle>Guidance</CardTitle>
         <CardDescription>
           Your standing instructions, applied to every conversation. Edit
-          anytime — they steer behavior but never override the identity.
+          anytime — they steer behavior but never override the identity.{" "}
+          <DocsLink page="agent/identity" anchor="soul-and-guidance" />
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

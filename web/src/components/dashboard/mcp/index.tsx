@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -67,7 +68,8 @@ export default function McpConfigSection() {
           <div>
             <CardTitle>MCP connections</CardTitle>
             <CardDescription>
-              External tool servers the agent can call during reasoning.
+              External tool servers the agent can call during reasoning.{" "}
+              <DocsLink page="agent/mcp-servers" />
             </CardDescription>
           </div>
           <McpConnectionDialog onSaved={load} />

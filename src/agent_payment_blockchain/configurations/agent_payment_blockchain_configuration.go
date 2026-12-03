@@ -31,8 +31,8 @@ func AddAgentPaymentBlockchainConfiguration(container *dig.Container) {
 	}
 
 	if err := container.Provide(
-		blockchain_services.NewErc20Validator,
-		dig.As(new(payment_interfaces.Erc20ValidatorInterface)),
+		blockchain_services.NewErc20Requester,
+		dig.As(new(payment_interfaces.Erc20RequesterInterface)),
 	); err != nil {
 		panic(err)
 	}

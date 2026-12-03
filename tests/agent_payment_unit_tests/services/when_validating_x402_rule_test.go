@@ -8,6 +8,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/services"
+	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	payment_repositories_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_payment_mocks/repositories_mocks"
@@ -19,7 +20,7 @@ import (
 type WhenValidatingX402RuleTestingSuite struct {
 	sut *services.X402PaymentReceiveMethodStrategy
 
-	mockErc20Validator *payment_interfaces_mocks.MockErc20ValidatorInterface
+	mockErc20Requester *payment_interfaces_mocks.MockErc20RequesterInterface
 }
 
 func WhenValidatingX402RuleBeforeEach(t *testing.T) *WhenValidatingX402RuleTestingSuite {
@@ -41,7 +42,7 @@ func validatingX402RuleSuite(
 ) *WhenValidatingX402RuleTestingSuite {
 	mockController := gomock.NewController(t)
 
-	mockErc20Validator := payment_interfaces_mocks.NewMockErc20ValidatorInterface(mockController)
+	mockErc20Requester := payment_interfaces_mocks.NewMockErc20RequesterInterface(mockController)
 	mockConfigRepository := payment_repositories_mocks.NewMockPaymentReceiveRuleX402ConfigRepositoryInterface(
 		mockController,
 	)
@@ -54,10 +55,10 @@ func validatingX402RuleSuite(
 		sut: services.NewX402PaymentReceiveMethodStrategy(
 			facilitators,
 			evmChainsSettings,
-			mockErc20Validator,
+			mockErc20Requester,
 			mockConfigRepository,
 		),
-		mockErc20Validator: mockErc20Validator,
+		mockErc20Requester: mockErc20Requester,
 	}
 }
 
@@ -176,9 +177,9 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
-			suite.mockErc20Validator.EXPECT().
-				ValidateErc20(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(enums.AssetTransferMethod(""), "", "", assert.AnError).
+			suite.mockErc20Requester.EXPECT().
+				TokenOf(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(nil, assert.AnError).
 				Times(1)
 		}
 
@@ -206,9 +207,9 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 			assert.AnError,
 		)
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
-			suite.mockErc20Validator.EXPECT().
-				ValidateErc20(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(enums.AssetTransferMethod(""), "", "", rpcErr).
+			suite.mockErc20Requester.EXPECT().
+				TokenOf(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(nil, rpcErr).
 				Times(1)
 		}
 
@@ -229,9 +230,13 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
-			suite.mockErc20Validator.EXPECT().
-				ValidateErc20(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(enums.AssetTransferMethodEip3009, "USDC", "2", nil).
+			suite.mockErc20Requester.EXPECT().
+				TokenOf(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USDC",
+					Eip712Version:       "2",
+				}, nil).
 				Times(1)
 		}
 
@@ -254,9 +259,9 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
-			suite.mockErc20Validator.EXPECT().
-				ValidateErc20(gomock.Any(), "80002", "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582").
-				Return(enums.AssetTransferMethodPermit2, "", "", nil).
+			suite.mockErc20Requester.EXPECT().
+				TokenOf(gomock.Any(), "80002", "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582").
+				Return(&payment_interfaces.Erc20Token{AssetTransferMethod: enums.AssetTransferMethodPermit2}, nil).
 				Times(1)
 		}
 
@@ -282,9 +287,13 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
-			suite.mockErc20Validator.EXPECT().
-				ValidateErc20(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(enums.AssetTransferMethodEip3009, "USDC", "2", nil).
+			suite.mockErc20Requester.EXPECT().
+				TokenOf(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USDC",
+					Eip712Version:       "2",
+				}, nil).
 				Times(1)
 		}
 
@@ -308,9 +317,13 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenValidatingX402RuleBeforeEach(t)
-			suite.mockErc20Validator.EXPECT().
-				ValidateErc20(gomock.Any(), "84532", "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582").
-				Return(enums.AssetTransferMethodEip3009, "USD Coin", "2", nil).
+			suite.mockErc20Requester.EXPECT().
+				TokenOf(gomock.Any(), "84532", "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582").
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USD Coin",
+					Eip712Version:       "2",
+				}, nil).
 				Times(1)
 
 			request := generateSaveRequest(
@@ -329,9 +342,13 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
 			// Distinct from the seed defaults to prove the derived domain wins.
-			suite.mockErc20Validator.EXPECT().
-				ValidateErc20(gomock.Any(), "80002", "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582").
-				Return(enums.AssetTransferMethodEip3009, "USD Coin", "7", nil).
+			suite.mockErc20Requester.EXPECT().
+				TokenOf(gomock.Any(), "80002", "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582").
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USD Coin",
+					Eip712Version:       "7",
+				}, nil).
 				Times(1)
 		}
 
@@ -372,9 +389,13 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
-			suite.mockErc20Validator.EXPECT().
-				ValidateErc20(gomock.Any(), "80002", gomock.Any()).
-				Return(enums.AssetTransferMethodEip3009, "USDC", "2", nil).
+			suite.mockErc20Requester.EXPECT().
+				TokenOf(gomock.Any(), "80002", gomock.Any()).
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USDC",
+					Eip712Version:       "2",
+				}, nil).
 				Times(1)
 		}
 

@@ -17,6 +17,7 @@ func AddAgentPaymentConfiguration(container *dig.Container) {
 		use_cases.NewGetPaymentReceivePolicy,
 		use_cases.NewDeletePaymentReceivePolicy,
 		use_cases.NewGetPaymentFacilitators,
+		use_cases.NewGetPaymentToken,
 		use_cases.NewListPaymentReceiveRules,
 		use_cases.NewCreatePaymentReceiveRule,
 		use_cases.NewUpdatePaymentReceiveRule,

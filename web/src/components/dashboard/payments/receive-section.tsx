@@ -1,5 +1,4 @@
 import React from "react"
-import axios from "axios"
 import { toast } from "sonner"
 import { AlertTriangle, Coins, Trash2 } from "lucide-react"
 
@@ -13,7 +12,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -25,11 +23,12 @@ import {
 import { useAgentIdentity } from "@/contexts/agent-identity-context"
 import ConfirmDialog from "@/components/dashboard/confirm-dialog"
 import EmptyState from "@/components/dashboard/empty-state"
-import NotMintedState from "@/components/dashboard/not-minted-state"
 import PaymentReceiveRuleDialog from "@/components/dashboard/payments/dialogs/payment-receive-rule-dialog"
 import TokenCell from "@/components/dashboard/payments/token-cell"
+import SectionLoadState from "@/components/dashboard/payments/section-load-state"
 import {
   isAssetTaken,
+  isNotMintedError,
   toFormField,
 } from "@/components/dashboard/payments/rule-form-errors"
 import {
@@ -40,8 +39,8 @@ import {
 import {
   AudienceBadge,
   CollectionsBadge,
-  DocsLink,
 } from "@/components/dashboard/payments/address-chips"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import type {
   PaymentReceiveRuleFormField,
   PaymentReceiveRuleFormSchemaType,
@@ -88,21 +87,17 @@ const FORM_FIELDS: Array<keyof PaymentReceiveRuleFormSchemaType> = [
   "prices",
 ]
 
-const isNotMintedError = (error: unknown) =>
-  axios.isAxiosError(error) &&
-  error.response?.status === 409 &&
-  (error.response.data as { code?: string } | undefined)?.code ===
-    "agent_not_minted"
-
 export default function PaymentReceivePolicySection() {
   const { loading: identityLoading, isMinted } = useAgentIdentity()
   const [policy, setPolicy] = React.useState<PaymentReceivePolicy | null>(null)
   const [rules, setRules] = React.useState<PaymentReceiveRule[]>([])
   const [loading, setLoading] = React.useState(true)
+  const [loadFailed, setLoadFailed] = React.useState(false)
   const [mutating, setMutating] = React.useState(false)
 
   const load = React.useCallback(async () => {
     setLoading(true)
+    setLoadFailed(false)
     try {
       // Sequential on purpose: both calls lazily materialize the policy server-side.
       const policyResponse = await getPaymentReceivePolicy()
@@ -110,6 +105,8 @@ export default function PaymentReceivePolicySection() {
       setPolicy(policyResponse.data)
       setRules(rulesResponse.rules)
     } catch (error) {
+      setLoadFailed(true)
+      setPolicy(null)
       // Pre-mint the runtime refuses the policy; the not-minted state already covers it.
       if (!isNotMintedError(error)) {
         toast.error(extractErrorMessage(error, "Failed to load payment policy"))
@@ -136,14 +133,18 @@ export default function PaymentReceivePolicySection() {
     network: values.network,
     asset: values.asset,
     payTo: values.payTo,
-    prices: values.prices,
+    prices: values.prices.map((row) => ({
+      price: row.price,
+      addressPatterns: row.addressPatterns,
+      collections: row.collections,
+    })),
   })
 
   const onSaveRule =
     (existing?: PaymentReceiveRule) =>
     async (
       values: PaymentReceiveRuleFormSchemaType
-    ): Promise<FormCompletionResult<PaymentReceiveRuleFormField>> => {
+    ): Promise<FormCompletionResult<PaymentReceiveRuleFormField, "saved">> => {
       setMutating(true)
       try {
         const rule = toRule(values)
@@ -152,9 +153,14 @@ export default function PaymentReceivePolicySection() {
         } else {
           await createPaymentReceiveRule(rule)
         }
-        await reloadRules()
         toast.success(existing ? "Pricing rule updated" : "Pricing rule added")
-        return {}
+        // The rule is saved even if the refresh fails; reporting it as a save failure invites a 409 on retry.
+        try {
+          await reloadRules()
+        } catch (error) {
+          toast.error(extractErrorMessage(error, "Failed to refresh the rules"))
+        }
+        return { result: "saved" }
       } catch (error) {
         if (isAssetTaken(error)) {
           return {
@@ -179,7 +185,9 @@ export default function PaymentReceivePolicySection() {
           toast.error(validation.message)
           return {}
         }
-        toast.error(extractErrorMessage(error, "Failed to save pricing rule"))
+        toast.error(
+          extractErrorMessage(error, "Failed to save the pricing rule")
+        )
         return {}
       } finally {
         setMutating(false)
@@ -222,11 +230,17 @@ export default function PaymentReceivePolicySection() {
     facilitatorNetworks.includes(rule.network)
   const hasUnsettleablePrice = (rule: PaymentReceiveRule) =>
     !hasFacilitator(rule) && rule.prices.some((row) => row.price !== "0")
-  const acceptingPayments = rules.some(
-    (rule) =>
-      hasFacilitator(rule) &&
-      rule.prices.some((row) => isPublicPrice(row) && row.price !== "0")
+  // A free price for anyone lets every caller in, so nobody is ever asked to pay.
+  const freeForAnyone = rules.some((rule) =>
+    rule.prices.some((row) => isPublicPrice(row) && row.price === "0")
   )
+  const acceptingPayments =
+    !freeForAnyone &&
+    rules.some(
+      (rule) =>
+        hasFacilitator(rule) &&
+        rule.prices.some((row) => isPublicPrice(row) && row.price !== "0")
+    )
 
   const notMinted = !identityLoading && !isMinted
 
@@ -237,140 +251,146 @@ export default function PaymentReceivePolicySection() {
           <div>
             <CardTitle>Receive policy</CardTitle>
             <CardDescription>
-              What callers pay the agent per call. <DocsLink />
+              What callers pay the agent per call.{" "}
+              <DocsLink page="agent/payments" />
             </CardDescription>
           </div>
           <Badge variant={acceptingPayments ? "default" : "secondary"}>
-            {acceptingPayments ? "accepting payments" : "private access only"}
+            {acceptingPayments
+              ? "accepting payments"
+              : freeForAnyone
+                ? "free for anyone"
+                : "private access only"}
           </Badge>
         </div>
       </CardHeader>
       <CardContent className="space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-        {notMinted ? (
-          <NotMintedState description="The payment policy is created once the agent's on-chain identity is minted." />
-        ) : loading || !policy ? (
-          <div className="space-y-2">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-10 w-full" />
-            ))}
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-end gap-2">
-              <PaymentReceiveRuleDialog
-                agentWalletAddress={policy.agentWalletAddress}
-                onSave={onSaveRule()}
-              />
-            </div>
-            {rules.length === 0 ? (
-              <EmptyState
-                icon={Coins}
-                title="No pricing rules"
-                description="Nobody can call this agent. Add a free rule for your wallet, or a public price for everyone."
-              />
-            ) : (
-              <div className="max-h-[28rem] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1">
-                <Table>
-                  <TableHeader className="sticky top-0 z-10 bg-card">
-                    <TableRow>
-                      <TableHead>Rule</TableHead>
-                      <TableHead>Token</TableHead>
-                      <TableHead>Prices per call</TableHead>
-                      <TableHead>Paid to</TableHead>
-                      <TableHead className="w-20" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rules.map((rule) => (
-                      <TableRow key={rule.id}>
-                        <TableCell className="font-medium">
-                          {/* A td ignores max-width in auto table layout, so the inner block truncates. */}
-                          <HoverHint
-                            className="block max-w-40 truncate"
-                            content={rule.name}
-                          >
-                            {rule.name}
-                          </HoverHint>
-                        </TableCell>
-                        <TableCell className="max-w-40">
-                          <TokenCell
-                            network={rule.network}
-                            asset={rule.asset}
-                            badge={
-                              hasUnsettleablePrice(rule) ? (
-                                <HoverHint content="No facilitator on this network, so callers aren't offered its paid prices.">
-                                  <Badge
-                                    variant="destructive"
-                                    aria-label="No facilitator on this network, so callers aren't offered its paid prices."
-                                  >
-                                    <AlertTriangle aria-hidden />
-                                  </Badge>
-                                </HoverHint>
-                              ) : null
-                            }
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <PricesCell
-                            rule={rule}
-                            settleable={hasFacilitator(rule)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          {rule.payTo.toLowerCase() ===
-                          policy.agentWalletAddress.toLowerCase() ? (
-                            <HoverHint
-                              content={
-                                <span className="font-mono break-all">
-                                  {rule.payTo}
-                                </span>
-                              }
-                            >
-                              <Badge variant="outline">agent wallet</Badge>
-                            </HoverHint>
-                          ) : (
-                            <HoverHint
-                              className="font-mono"
-                              content={
-                                <span className="font-mono break-all">
-                                  {rule.payTo}
-                                </span>
-                              }
-                            >
-                              {truncateEthAddress(rule.payTo)}
-                            </HoverHint>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <PaymentReceiveRuleDialog
-                            agentWalletAddress={policy.agentWalletAddress}
-                            initialRule={rule}
-                            onSave={onSaveRule(rule)}
-                          />
-                          <ConfirmDialog
-                            title="Remove this pricing rule?"
-                            description="Callers lose every price of this token — they fall back to other tokens or get refused."
-                            confirmLabel="Remove"
-                            onConfirm={() => onRemoveRule(rule)}
-                          >
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Remove rule ${rule.name}`}
-                              disabled={mutating}
-                            >
-                              <Trash2 />
-                            </Button>
-                          </ConfirmDialog>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+        <SectionLoadState
+          notMinted={notMinted}
+          notMintedDescription="The payment policy is created once the agent's on-chain identity is minted."
+          failed={loadFailed && !loading}
+          failedTitle="Couldn't load the receive policy"
+          onRetry={() => void load()}
+          ready={!loading && policy !== null}
+        >
+          {policy ? (
+            <>
+              <div className="flex items-center justify-end gap-2">
+                <PaymentReceiveRuleDialog
+                  agentWalletAddress={policy.agentWalletAddress}
+                  onSave={onSaveRule()}
+                />
               </div>
-            )}
-          </>
-        )}
+              {rules.length === 0 ? (
+                <EmptyState
+                  icon={Coins}
+                  title="No pricing rules"
+                  description="Nobody can call this agent. Add a free rule for your wallet, or a public price for everyone."
+                />
+              ) : (
+                <div className="max-h-[28rem] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1">
+                  <Table>
+                    <TableHeader className="sticky top-0 z-10 bg-card">
+                      <TableRow>
+                        <TableHead>Pricing rule</TableHead>
+                        <TableHead>Token</TableHead>
+                        <TableHead>Prices per call</TableHead>
+                        <TableHead>Paid to</TableHead>
+                        <TableHead className="w-20" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rules.map((rule) => (
+                        <TableRow key={rule.id}>
+                          <TableCell className="font-medium">
+                            {/* A td ignores max-width in auto table layout, so the inner block truncates. */}
+                            <HoverHint
+                              className="block max-w-40 truncate"
+                              content={rule.name}
+                            >
+                              {rule.name}
+                            </HoverHint>
+                          </TableCell>
+                          <TableCell className="max-w-40">
+                            <TokenCell
+                              network={rule.network}
+                              asset={rule.asset}
+                              badge={
+                                hasUnsettleablePrice(rule) ? (
+                                  <HoverHint content="No facilitator on this network, so callers aren't offered its paid prices.">
+                                    <Badge
+                                      variant="destructive"
+                                      aria-label="No facilitator on this network, so callers aren't offered its paid prices."
+                                    >
+                                      <AlertTriangle aria-hidden />
+                                    </Badge>
+                                  </HoverHint>
+                                ) : null
+                              }
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <PricesCell
+                              rule={rule}
+                              settleable={hasFacilitator(rule)}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            {rule.payTo.toLowerCase() ===
+                            policy.agentWalletAddress.toLowerCase() ? (
+                              <HoverHint
+                                content={
+                                  <span className="font-mono break-all">
+                                    {rule.payTo}
+                                  </span>
+                                }
+                              >
+                                <Badge variant="outline">agent wallet</Badge>
+                              </HoverHint>
+                            ) : (
+                              <HoverHint
+                                className="font-mono"
+                                content={
+                                  <span className="font-mono break-all">
+                                    {rule.payTo}
+                                  </span>
+                                }
+                              >
+                                {truncateEthAddress(rule.payTo)}
+                              </HoverHint>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <PaymentReceiveRuleDialog
+                              agentWalletAddress={policy.agentWalletAddress}
+                              initialRule={rule}
+                              onSave={onSaveRule(rule)}
+                            />
+                            <ConfirmDialog
+                              title="Remove this pricing rule?"
+                              description="Callers lose every price of this token — they fall back to other tokens or get refused."
+                              confirmLabel="Remove"
+                              onConfirm={() => onRemoveRule(rule)}
+                            >
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Remove pricing rule ${rule.name}`}
+                                disabled={mutating}
+                              >
+                                <Trash2 />
+                              </Button>
+                            </ConfirmDialog>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </>
+          ) : null}
+        </SectionLoadState>
       </CardContent>
       {notMinted ? null : (
         <CardFooter className="justify-end">

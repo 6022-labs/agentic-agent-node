@@ -1,3 +1,5 @@
+import { ANY_PATTERN } from "@/lib/token-format"
+
 // PaymentReceiveRulePriceCollection admits every agent wallet of an agent collection.
 export type PaymentReceiveRulePriceCollection = {
   network: string
@@ -73,8 +75,6 @@ export type PaymentReceivePolicy = {
   updatedAt: string
 }
 
-export const EVERYONE_PATTERN = ".*"
-
 // matchesAddressPatterns mirrors the runtime: full-match against the lowercased address.
 export function matchesAddressPatterns(
   patterns: string[],
@@ -92,7 +92,7 @@ export function matchesAddressPatterns(
 
 // isPublicPrice reports a price open to everyone, which the runtime advertises.
 export function isPublicPrice(price: PaymentReceiveRulePrice): boolean {
-  return price.addressPatterns.includes(EVERYONE_PATTERN)
+  return price.addressPatterns.includes(ANY_PATTERN)
 }
 
 // findFreeRule checks patterns only; collections need an on-chain read.
@@ -108,7 +108,3 @@ export function findFreeRule(
     )
   )
 }
-
-// Max uint256: the largest price the runtime stores.
-export const MAX_UINT256 =
-  115792089237316195423570985008687907853269984665640564039457584007913129639935n

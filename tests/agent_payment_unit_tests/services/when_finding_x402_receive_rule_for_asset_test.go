@@ -33,7 +33,7 @@ func WhenFindingX402ReceiveRuleForAssetBeforeEach(t *testing.T) *WhenFindingX402
 		sut: services.NewX402PaymentReceiveMethodStrategy(
 			&runtime_common_settings.PaymentReceiveSettings{},
 			&runtime_common_settings.EvmChainsSettings{},
-			payment_interfaces_mocks.NewMockErc20ValidatorInterface(mockController),
+			payment_interfaces_mocks.NewMockErc20RequesterInterface(mockController),
 			mockPaymentReceiveRuleX402ConfigRepository,
 		),
 

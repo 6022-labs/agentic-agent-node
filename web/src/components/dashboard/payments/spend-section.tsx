@@ -1,6 +1,6 @@
 import React from "react"
 import { toast } from "sonner"
-import { AlertTriangle, Plus, RefreshCw, Trash2, Wallet, X } from "lucide-react"
+import { AlertTriangle, Trash2, Wallet } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -12,8 +12,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -23,24 +21,24 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import ConfirmDialog from "@/components/dashboard/confirm-dialog"
-import NotMintedState from "@/components/dashboard/not-minted-state"
 import EmptyState from "@/components/dashboard/empty-state"
 import { useAgentIdentity } from "@/contexts/agent-identity-context"
 import PaymentSpendRuleDialog from "@/components/dashboard/payments/dialogs/payment-spend-rule-dialog"
 import TokenCell from "@/components/dashboard/payments/token-cell"
+import PatternListEditor from "@/components/dashboard/payments/pattern-list-editor"
+import SectionLoadState from "@/components/dashboard/payments/section-load-state"
 import {
   isAssetTaken,
-  normalizePattern,
+  isNotMintedError,
   toFormField,
 } from "@/components/dashboard/payments/rule-form-errors"
-import { DocsLink } from "@/components/dashboard/payments/address-chips"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import {
   ANY_TRANSFER_METHOD,
   type PaymentSpendRuleFormField,
   type PaymentSpendRuleFormSchemaType,
 } from "@/components/dashboard/payments/forms/payment-spend-rule-form/payment-spend-rule-form-schema"
 import {
-  ANY_PATTERN,
   isUnbounded,
   isUnrestricted,
   type PaymentSpendPolicy,
@@ -62,9 +60,10 @@ import {
 } from "@/queries/api/payment-spend-rule.queries"
 import { extractErrorMessage, extractValidationError } from "@/lib/api-errors"
 import {
+  ANY_PATTERN,
   formatAtomicAmount,
+  formatNetwork,
   formatTokenAmount,
-  isPlainAddressPattern,
 } from "@/lib/token-format"
 import { truncateEthAddress } from "@/lib/utils"
 
@@ -84,6 +83,20 @@ const formatResetsIn = (resetsAt: string): string => {
     return `${Math.round(seconds / 3600)}h`
   }
   return `${Math.max(1, Math.round(seconds / 60))}m`
+}
+
+// hasLapsed reports a period past its reset: the runtime only rolls it over on the next payment.
+const hasLapsed = (resetsAt: string | undefined): boolean =>
+  resetsAt !== undefined && new Date(resetsAt).getTime() <= Date.now()
+
+// remainingOf is what is left of a budget, never below zero.
+const remainingOf = (spent: string, budget: string): string => {
+  try {
+    const left = BigInt(budget) - BigInt(spent)
+    return (left > 0n ? left : 0n).toString()
+  } catch {
+    return budget
+  }
 }
 
 // spentPercent stays in BigInt until the last step; atomic amounts overflow Number.
@@ -184,7 +197,10 @@ export default function PaymentSpendPolicySection() {
     } catch (error) {
       setLoadFailed(true)
       setPolicy(null)
-      toast.error(extractErrorMessage(error, "Failed to load spend policy"))
+      // Pre-mint the runtime refuses the policy; the not-minted state already covers it.
+      if (!isNotMintedError(error)) {
+        toast.error(extractErrorMessage(error, "Failed to load spend policy"))
+      }
       return false
     } finally {
       setLoading(false)
@@ -341,7 +357,8 @@ export default function PaymentSpendPolicySection() {
           <div>
             <CardTitle>Spend policy</CardTitle>
             <CardDescription>
-              What the agent may pay, and to whom. <DocsLink />
+              What the agent may pay, and to whom.{" "}
+              <DocsLink page="agent/payments" anchor="spending" />
             </CardDescription>
           </div>
           {policy ? (
@@ -364,31 +381,14 @@ export default function PaymentSpendPolicySection() {
         </div>
       </CardHeader>
       <CardContent className="space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-        {!identityLoading && !isMinted ? (
-          <NotMintedState description="The spend policy is set once the agent's on-chain identity is minted." />
-        ) : loadFailed && !loading ? (
-          <EmptyState
-            icon={AlertTriangle}
-            title="Couldn't load the spend policy"
-            action={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void load()}
-              >
-                <RefreshCw />
-                Retry
-              </Button>
-            }
-          />
-        ) : loading || !policy ? (
-          <div className="space-y-2">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-10 w-full" />
-            ))}
-          </div>
-        ) : (
+        <SectionLoadState
+          notMinted={!identityLoading && !isMinted}
+          notMintedDescription="The spend policy is set once the agent's on-chain identity is minted."
+          failed={loadFailed && !loading}
+          failedTitle="Couldn't load the spend policy"
+          onRetry={() => void load()}
+          ready={!loading && policy !== null}
+        >
           <>
             {unrestricted ? (
               <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
@@ -398,11 +398,28 @@ export default function PaymentSpendPolicySection() {
                 </p>
               </div>
             ) : null}
-            <PayeesEditor
-              payees={payees}
-              disabled={mutating}
-              onChange={savePayees}
-            />
+            <div className="rounded-md border p-3">
+              <PatternListEditor
+                label="Payees"
+                description="Addresses in any case, or regexes written in lowercase. A pattern must match the whole address."
+                inputLabel="Payee address or regex"
+                noun="payee"
+                patterns={payees}
+                onChange={savePayees}
+                disabled={mutating}
+                allowAnyone
+                anyoneWarning="The agent will be able to pay any address its rules allow."
+                lastRemovalWarning="The agent won't be able to pay anyone until a payee is added again."
+                empty={
+                  <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-sm">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive dark:text-red-400" />
+                    <p className="text-muted-foreground">
+                      Nobody can be paid yet.
+                    </p>
+                  </div>
+                }
+              />
+            </div>
             <div className="flex items-center justify-end gap-2">
               <PaymentSpendRuleDialog onSave={onSaveRule()} />
             </div>
@@ -420,7 +437,7 @@ export default function PaymentSpendPolicySection() {
                       <TableHead>Rule</TableHead>
                       <TableHead>Token</TableHead>
                       <TableHead>Cap per payment</TableHead>
-                      <TableHead>Spent this period</TableHead>
+                      <TableHead>Budget left</TableHead>
                       <TableHead className="w-20" />
                     </TableRow>
                   </TableHeader>
@@ -455,7 +472,7 @@ export default function PaymentSpendPolicySection() {
                               none
                             </span>
                           ) : rule.maxAmountPerPayment === "0" ? (
-                            <Badge variant="secondary">denies</Badge>
+                            <Badge variant="secondary">blocks</Badge>
                           ) : (
                             <AmountLabel
                               amount={rule.maxAmountPerPayment}
@@ -467,7 +484,7 @@ export default function PaymentSpendPolicySection() {
                         <TableCell>
                           {rule.windows.length === 0 ? (
                             <span className="text-xs text-muted-foreground">
-                              per payment only
+                              no budget
                             </span>
                           ) : (
                             <div className="min-w-36 space-y-2">
@@ -488,21 +505,11 @@ export default function PaymentSpendPolicySection() {
                               initialRule={rule}
                               onSave={onSaveRule(rule)}
                             />
-                            <ConfirmDialog
-                              title="Remove this spend rule?"
-                              description="The agent will stop being able to pay quotes only this rule allowed."
-                              confirmLabel="Remove"
+                            <RemoveRuleButton
+                              rule={rule}
+                              disabled={mutating}
                               onConfirm={() => onDeleteRule(rule)}
-                            >
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Remove rule ${rule.name}`}
-                                disabled={mutating}
-                              >
-                                <Trash2 />
-                              </Button>
-                            </ConfirmDialog>
+                            />
                           </div>
                         </TableCell>
                       </TableRow>
@@ -512,7 +519,7 @@ export default function PaymentSpendPolicySection() {
               </div>
             )}
           </>
-        )}
+        </SectionLoadState>
       </CardContent>
       {policy && isMinted ? (
         <CardFooter className="justify-end">
@@ -533,7 +540,7 @@ export default function PaymentSpendPolicySection() {
   )
 }
 
-// WindowUsage shows one window's spend against its budget and when the period rolls over.
+// WindowUsage shows what is left of one budget and when its period rolls over.
 function WindowUsage({
   window,
   network,
@@ -543,171 +550,92 @@ function WindowUsage({
   network: string
   asset: string
 }) {
-  const spent = window.spent ?? "0"
+  const lapsed = hasLapsed(window.resetsAt)
+  const spent = lapsed ? "0" : (window.spent ?? "0")
+  const blocked = window.maxAmount === "0"
+  const unbounded = isUnbounded(window.maxAmount)
+  const period = formatPeriod(window.windowSeconds)
+  const percent = spentPercent(spent, window.maxAmount)
   return (
-    <div className="flex min-w-0 items-center gap-2 text-xs">
-      <span className="flex min-w-0 items-center gap-1">
-        <AmountLabel bare amount={spent} network={network} asset={asset} />
-        <span>/</span>
-        {window.maxAmount === "0" ? (
-          <Badge variant="secondary">denies</Badge>
-        ) : (
+    <div className="space-y-1 text-xs">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {blocked ? (
+          <Badge variant="secondary">blocks</Badge>
+        ) : unbounded ? (
           <AmountLabel
             amount={window.maxAmount}
             network={network}
             asset={asset}
           />
+        ) : (
+          <>
+            <AmountLabel
+              bare
+              amount={remainingOf(spent, window.maxAmount)}
+              network={network}
+              asset={asset}
+            />
+            <span className="text-muted-foreground">of</span>
+            <AmountLabel
+              amount={window.maxAmount}
+              network={network}
+              asset={asset}
+            />
+            <span className="text-muted-foreground">left</span>
+          </>
         )}
-        <span className="text-muted-foreground">
-          · {formatPeriod(window.windowSeconds)}
-        </span>
-      </span>
-      {window.maxAmount === "0" ? null : (
-        <div className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full bg-primary"
-            style={{ width: `${spentPercent(spent, window.maxAmount)}%` }}
-          />
+        <span className="text-muted-foreground">· {period}</span>
+      </div>
+      {blocked || unbounded ? null : (
+        <div
+          role="progressbar"
+          aria-label={`Budget used this ${period}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="h-1 w-24 overflow-hidden rounded-full bg-muted"
+        >
+          <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
       )}
-      {window.resetsAt ? (
-        <span className="shrink-0 text-muted-foreground">
+      {lapsed ? (
+        <p className="text-muted-foreground">resets with the next payment</p>
+      ) : window.resetsAt ? (
+        <p className="text-muted-foreground">
           resets in {formatResetsIn(window.resetsAt)}
-        </span>
+        </p>
       ) : null}
     </div>
   )
 }
 
-// PayeesEditor edits the policy's payee list; every change is saved at once.
-function PayeesEditor({
-  payees,
+// RemoveRuleButton names the rule's token in its confirmation: the agent can no longer pay in it.
+function RemoveRuleButton({
+  rule,
   disabled,
-  onChange,
+  onConfirm,
 }: {
-  payees: string[]
+  rule: PaymentSpendRule
   disabled: boolean
-  onChange: (payees: string[]) => Promise<string | null>
+  onConfirm: () => void
 }) {
-  const [draft, setDraft] = React.useState("")
-  const [error, setError] = React.useState<string | null>(null)
-
-  // The runtime judges the regex (Go RE2), so a refused pattern keeps the draft and shows its message.
-  const save = async (next: string[]): Promise<boolean> => {
-    const refusal = await onChange(next)
-    setError(refusal)
-    return refusal === null
-  }
-
-  const add = async () => {
-    const pattern = normalizePattern(draft.trim())
-    // Enter bypasses the button's disabled state, so a save in flight is checked here.
-    if (pattern.length === 0 || disabled) {
-      return
-    }
-    if (payees.includes(pattern) || (await save([...payees, pattern]))) {
-      setError(null)
-      setDraft("")
-    }
-  }
-
+  const symbol = useTokenInfo(rule.network, rule.asset)?.symbol
+  const token = `${symbol ? `$${symbol}` : truncateEthAddress(rule.asset)} on ${formatNetwork(rule.network)}`
   return (
-    <div className="space-y-2 rounded-md border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium">Payees</p>
-          <p className="text-xs text-muted-foreground">
-            Addresses in any case, or regexes written in lowercase.
-          </p>
-        </div>
-        {payees.includes(ANY_PATTERN) ? null : payees.length === 0 ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={() => void save([ANY_PATTERN])}
-          >
-            Allow anyone
-          </Button>
-        ) : (
-          <ConfirmDialog
-            title={`Replace ${payees.length} ${payees.length === 1 ? "payee" : "payees"} with anyone?`}
-            description="The agent will be able to pay any address its rules allow."
-            confirmLabel="Allow anyone"
-            onConfirm={() => save([ANY_PATTERN])}
-          >
-            <Button variant="outline" size="sm" disabled={disabled}>
-              Allow anyone
-            </Button>
-          </ConfirmDialog>
-        )}
-      </div>
-      {payees.length === 0 ? (
-        <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-sm">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive dark:text-red-400" />
-          <p className="text-muted-foreground">Nobody can be paid yet.</p>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-1">
-          {payees.map((pattern, index) => (
-            <HoverHint
-              key={`${index}:${pattern}`}
-              className="inline-flex max-w-full min-w-0"
-              content={<span className="font-mono break-all">{pattern}</span>}
-            >
-              <Badge
-                variant={pattern === ANY_PATTERN ? "default" : "outline"}
-                className="max-w-full gap-1 font-mono text-xs"
-              >
-                <span className="truncate">
-                  {pattern === ANY_PATTERN
-                    ? "anyone"
-                    : isPlainAddressPattern(pattern)
-                      ? truncateEthAddress(pattern)
-                      : pattern}
-                </span>
-                <button
-                  type="button"
-                  aria-label={`Remove ${pattern}`}
-                  disabled={disabled}
-                  onClick={() =>
-                    void save(payees.filter((_, other) => other !== index))
-                  }
-                >
-                  <X className="size-3" />
-                </button>
-              </Badge>
-            </HoverHint>
-          ))}
-        </div>
-      )}
-      <div className="flex items-center gap-2">
-        <Input
-          className="font-mono text-xs"
-          aria-label="Payee address or regex"
-          placeholder="0x… or a regex"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault()
-              void add()
-            }
-          }}
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={disabled || draft.trim().length === 0}
-          onClick={() => void add()}
-        >
-          <Plus />
-          Add
-        </Button>
-      </div>
-      {error ? (
-        <p className="text-sm text-destructive dark:text-red-400">{error}</p>
-      ) : null}
-    </div>
+    <ConfirmDialog
+      title={`Remove the spend rule for ${token}?`}
+      description={`The agent will no longer be able to pay in ${token}.`}
+      confirmLabel="Remove"
+      onConfirm={onConfirm}
+    >
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Remove spend rule ${rule.name}`}
+        disabled={disabled}
+      >
+        <Trash2 />
+      </Button>
+    </ConfirmDialog>
   )
 }

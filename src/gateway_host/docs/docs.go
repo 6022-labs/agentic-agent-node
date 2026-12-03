@@ -2026,6 +2026,62 @@ const docTemplate = `{
                 }
             }
         },
+        "/config/payment-tokens": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Config"
+                ],
+                "summary": "Get payment token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "name": "asset",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "name": "network",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/responses.PaymentTokenResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ValidationError"
+                        }
+                    },
+                    "401": {
+                        "description": "missing_authorization or invalid_token",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "502": {
+                        "description": "runtime_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
+                    }
+                }
+            }
+        },
         "/config/self-tools": {
             "get": {
                 "security": [
@@ -3788,6 +3844,27 @@ const docTemplate = `{
                 },
                 "windowSeconds": {
                     "type": "integer"
+                }
+            }
+        },
+        "responses.PaymentTokenResponse": {
+            "type": "object",
+            "properties": {
+                "assetTransferMethod": {
+                    "type": "string",
+                    "enum": [
+                        "eip3009",
+                        "permit2"
+                    ]
+                },
+                "decimals": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "type": "string"
                 }
             }
         },

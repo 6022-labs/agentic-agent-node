@@ -17,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import EmptyState from "@/components/dashboard/empty-state"
@@ -167,7 +168,8 @@ export default function IdentitySection() {
             <CardDescription>
               {isComplete
                 ? "The agent is minted and its ENS records are published."
-                : "Finish the setup to mint the agent and register its ENS."}
+                : "Finish the setup to mint the agent and register its ENS."}{" "}
+              <DocsLink page="agent/identity" />
             </CardDescription>
           </div>
           <div className="flex items-center gap-1">

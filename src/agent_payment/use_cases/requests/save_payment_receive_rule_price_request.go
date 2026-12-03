@@ -7,6 +7,7 @@ import (
 	payment_helpers "github.com/6022-labs/agentic-agent-node/src/agent_payment/helpers"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/holiman/uint256"
+	"github.com/samber/lo"
 )
 
 // maxPriceCollections bounds on-chain reads per price.
@@ -46,7 +47,18 @@ func (a *SavePaymentReceiveRulePriceRequest) ValidateAndSanitize(index int) erro
 		return err
 	}
 	a.AddressPatterns = patterns
+	if a.IsOpenToAnyone() && len(a.Collections) > 0 {
+		return errors.NewValidationError(
+			collectionsField,
+			"\".*\" already covers everyone; remove the collections",
+		)
+	}
 	return a.sanitizeCollections(collectionsField)
+}
+
+// IsOpenToAnyone reports whether the price applies to every caller.
+func (a *SavePaymentReceiveRulePriceRequest) IsOpenToAnyone() bool {
+	return lo.Contains(a.AddressPatterns, payment_helpers.EveryonePattern)
 }
 
 func (a *SavePaymentReceiveRulePriceRequest) sanitizeCollections(field string) error {

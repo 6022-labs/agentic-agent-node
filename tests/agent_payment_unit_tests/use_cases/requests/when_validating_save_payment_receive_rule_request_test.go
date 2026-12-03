@@ -86,6 +86,38 @@ func TestWhenValidatingSavePaymentReceiveRuleRequest(t *testing.T) {
 		})
 	})
 
+	t.Run("Given two prices open to anyone", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return a ValidationError on the second row's addressPatterns field", func(t *testing.T) {
+			t.Parallel()
+
+			req := generateSavePaymentReceiveRuleRequest()
+			req.Prices[0].Price = "20000"
+			req.Prices[0].AddressPatterns = []string{".*"}
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, req.ValidateAndSanitize(), &validationErr)
+			assert.Equal(t, "prices[1].addressPatterns", validationErr.Field)
+		})
+	})
+
+	t.Run("Given a free price open to anyone beside a paid price", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return a ValidationError on the free row's price field", func(t *testing.T) {
+			t.Parallel()
+
+			req := generateSavePaymentReceiveRuleRequest()
+			req.Prices[0].AddressPatterns = []string{".*"}
+			req.Prices[1].AddressPatterns = []string{strings.ToLower(common_tests.RandomEthAddress().Hex())}
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, req.ValidateAndSanitize(), &validationErr)
+			assert.Equal(t, "prices[0].price", validationErr.Field)
+		})
+	})
+
 	t.Run("Given more distinct collections across prices than allowed", func(t *testing.T) {
 		t.Parallel()
 
@@ -93,6 +125,7 @@ func TestWhenValidatingSavePaymentReceiveRuleRequest(t *testing.T) {
 			t.Parallel()
 
 			req := generateSavePaymentReceiveRuleRequest()
+			req.Prices[1].AddressPatterns = nil
 			req.Prices = append(req.Prices, requests.SavePaymentReceiveRulePriceRequest{Price: "20000"})
 			for i := range req.Prices {
 				for range 20 {

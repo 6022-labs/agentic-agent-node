@@ -139,6 +139,12 @@ func addPaymentConfiguration(container *dig.Container) {
 	); err != nil {
 		panic(err)
 	}
+	if err := container.Provide(
+		payment_services.NewHttpPaymentTokenClient,
+		dig.As(new(payment_interfaces.PaymentTokenClientInterface)),
+	); err != nil {
+		panic(err)
+	}
 }
 
 func addReasoningConfiguration(container *dig.Container) {
