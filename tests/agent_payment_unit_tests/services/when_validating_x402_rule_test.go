@@ -232,7 +232,11 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
 			suite.mockErc20Requester.EXPECT().
 				TokenOf(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(&payment_interfaces.Erc20Token{AssetTransferMethod: enums.AssetTransferMethodEip3009, Eip712Name: "USDC", Eip712Version: "2"}, nil).
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USDC",
+					Eip712Version:       "2",
+				}, nil).
 				Times(1)
 		}
 
@@ -285,7 +289,11 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
 			suite.mockErc20Requester.EXPECT().
 				TokenOf(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(&payment_interfaces.Erc20Token{AssetTransferMethod: enums.AssetTransferMethodEip3009, Eip712Name: "USDC", Eip712Version: "2"}, nil).
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USDC",
+					Eip712Version:       "2",
+				}, nil).
 				Times(1)
 		}
 
@@ -311,7 +319,11 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 			suite := WhenValidatingX402RuleBeforeEach(t)
 			suite.mockErc20Requester.EXPECT().
 				TokenOf(gomock.Any(), "84532", "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582").
-				Return(&payment_interfaces.Erc20Token{AssetTransferMethod: enums.AssetTransferMethodEip3009, Eip712Name: "USD Coin", Eip712Version: "2"}, nil).
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USD Coin",
+					Eip712Version:       "2",
+				}, nil).
 				Times(1)
 
 			request := generateSaveRequest(
@@ -332,7 +344,11 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 			// Distinct from the seed defaults to prove the derived domain wins.
 			suite.mockErc20Requester.EXPECT().
 				TokenOf(gomock.Any(), "80002", "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582").
-				Return(&payment_interfaces.Erc20Token{AssetTransferMethod: enums.AssetTransferMethodEip3009, Eip712Name: "USD Coin", Eip712Version: "7"}, nil).
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USD Coin",
+					Eip712Version:       "7",
+				}, nil).
 				Times(1)
 		}
 
@@ -375,7 +391,11 @@ func TestWhenValidatingX402Rule(t *testing.T) {
 		initSuite := func(suite *WhenValidatingX402RuleTestingSuite) {
 			suite.mockErc20Requester.EXPECT().
 				TokenOf(gomock.Any(), "80002", gomock.Any()).
-				Return(&payment_interfaces.Erc20Token{AssetTransferMethod: enums.AssetTransferMethodEip3009, Eip712Name: "USDC", Eip712Version: "2"}, nil).
+				Return(&payment_interfaces.Erc20Token{
+					AssetTransferMethod: enums.AssetTransferMethodEip3009,
+					Eip712Name:          "USDC",
+					Eip712Version:       "2",
+				}, nil).
 				Times(1)
 		}
 
