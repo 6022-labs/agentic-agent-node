@@ -18,6 +18,11 @@ type JobBuilder struct {
 	attempts        int
 	cancelRequested bool
 	leaseId         *string
+	ownerId         *string
+	conversationId  *string
+	result          *string
+	errorMessage    *string
+	finishedAt      *time.Time
 }
 
 func NewJobBuilder() *JobBuilder {
@@ -69,6 +74,31 @@ func (b *JobBuilder) WithLeaseId(leaseId string) *JobBuilder {
 	return b
 }
 
+func (b *JobBuilder) WithOwnerId(ownerId string) *JobBuilder {
+	b.ownerId = &ownerId
+	return b
+}
+
+func (b *JobBuilder) WithConversationId(conversationId string) *JobBuilder {
+	b.conversationId = &conversationId
+	return b
+}
+
+func (b *JobBuilder) WithResult(result string) *JobBuilder {
+	b.result = &result
+	return b
+}
+
+func (b *JobBuilder) WithError(errorMessage string) *JobBuilder {
+	b.errorMessage = &errorMessage
+	return b
+}
+
+func (b *JobBuilder) WithFinishedAt(finishedAt time.Time) *JobBuilder {
+	b.finishedAt = &finishedAt
+	return b
+}
+
 func (b *JobBuilder) Build() *models.Job {
 	return &models.Job{
 		Id:              b.id,
@@ -79,5 +109,10 @@ func (b *JobBuilder) Build() *models.Job {
 		Attempts:        b.attempts,
 		CancelRequested: b.cancelRequested,
 		LeaseId:         b.leaseId,
+		OwnerId:         b.ownerId,
+		ConversationId:  b.conversationId,
+		Result:          b.result,
+		Error:           b.errorMessage,
+		FinishedAt:      b.finishedAt,
 	}
 }

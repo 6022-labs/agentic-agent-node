@@ -25,8 +25,11 @@ type Job struct {
 	LeaseId    *string `gorm:"size:36"`
 	LeaseUntil *time.Time
 	FinishedAt *time.Time `gorm:"index:idx_jobs_finished_at"`
+	// OwnerId is who the job belongs to and alone may read it; ConversationId groups an owner's jobs.
+	OwnerId        *string `gorm:"size:128;index:idx_jobs_owner,priority:1"`
+	ConversationId *string `gorm:"size:128;index:idx_jobs_owner,priority:2"`
 
-	CreatedAt time.Time `gorm:"not null"`
+	CreatedAt time.Time `gorm:"not null;index:idx_jobs_owner,priority:3"`
 	UpdatedAt time.Time `gorm:"not null"`
 }
 

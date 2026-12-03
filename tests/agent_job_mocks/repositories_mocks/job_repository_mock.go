@@ -16,6 +16,7 @@ import (
 
 	models "github.com/6022-labs/agentic-agent-node/src/agent_job/models"
 	enums "github.com/6022-labs/agentic-agent-node/src/agent_job/models/enums"
+	repositories "github.com/6022-labs/agentic-agent-node/src/agent_job/repositories"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -58,6 +59,21 @@ func (mr *MockJobRepositoryInterfaceMockRecorder) ClaimNext(ctx, kinds, leaseDur
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimNext", reflect.TypeOf((*MockJobRepositoryInterface)(nil).ClaimNext), ctx, kinds, leaseDuration)
 }
 
+// CountByOwner mocks base method.
+func (m *MockJobRepositoryInterface) CountByOwner(ctx context.Context, filter *repositories.JobOwnerFilter) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountByOwner", ctx, filter)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountByOwner indicates an expected call of CountByOwner.
+func (mr *MockJobRepositoryInterfaceMockRecorder) CountByOwner(ctx, filter any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountByOwner", reflect.TypeOf((*MockJobRepositoryInterface)(nil).CountByOwner), ctx, filter)
+}
+
 // Create mocks base method.
 func (m *MockJobRepositoryInterface) Create(ctx context.Context, job *models.Job) error {
 	m.ctrl.T.Helper()
@@ -70,6 +86,21 @@ func (m *MockJobRepositoryInterface) Create(ctx context.Context, job *models.Job
 func (mr *MockJobRepositoryInterfaceMockRecorder) Create(ctx, job any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockJobRepositoryInterface)(nil).Create), ctx, job)
+}
+
+// CreateOnce mocks base method.
+func (m *MockJobRepositoryInterface) CreateOnce(ctx context.Context, job *models.Job) (*models.Job, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateOnce", ctx, job)
+	ret0, _ := ret[0].(*models.Job)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateOnce indicates an expected call of CreateOnce.
+func (mr *MockJobRepositoryInterfaceMockRecorder) CreateOnce(ctx, job any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOnce", reflect.TypeOf((*MockJobRepositoryInterface)(nil).CreateOnce), ctx, job)
 }
 
 // DeleteFinishedBefore mocks base method.
@@ -116,6 +147,36 @@ func (mr *MockJobRepositoryInterfaceMockRecorder) GetById(ctx, id any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetById", reflect.TypeOf((*MockJobRepositoryInterface)(nil).GetById), ctx, id)
 }
 
+// GetByOwner mocks base method.
+func (m *MockJobRepositoryInterface) GetByOwner(ctx context.Context, id, ownerId string) (*models.Job, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetByOwner", ctx, id, ownerId)
+	ret0, _ := ret[0].(*models.Job)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetByOwner indicates an expected call of GetByOwner.
+func (mr *MockJobRepositoryInterfaceMockRecorder) GetByOwner(ctx, id, ownerId any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByOwner", reflect.TypeOf((*MockJobRepositoryInterface)(nil).GetByOwner), ctx, id, ownerId)
+}
+
+// ListByOwner mocks base method.
+func (m *MockJobRepositoryInterface) ListByOwner(ctx context.Context, filter *repositories.JobOwnerFilter, offset, limit int) ([]models.Job, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByOwner", ctx, filter, offset, limit)
+	ret0, _ := ret[0].([]models.Job)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByOwner indicates an expected call of ListByOwner.
+func (mr *MockJobRepositoryInterfaceMockRecorder) ListByOwner(ctx, filter, offset, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByOwner", reflect.TypeOf((*MockJobRepositoryInterface)(nil).ListByOwner), ctx, filter, offset, limit)
+}
+
 // RenewLease mocks base method.
 func (m *MockJobRepositoryInterface) RenewLease(ctx context.Context, job *models.Job, leaseDuration time.Duration) (*models.Job, error) {
 	m.ctrl.T.Helper()
@@ -159,4 +220,19 @@ func (m *MockJobRepositoryInterface) Requeue(ctx context.Context, job *models.Jo
 func (mr *MockJobRepositoryInterfaceMockRecorder) Requeue(ctx, job any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Requeue", reflect.TypeOf((*MockJobRepositoryInterface)(nil).Requeue), ctx, job)
+}
+
+// SaveResult mocks base method.
+func (m *MockJobRepositoryInterface) SaveResult(ctx context.Context, job *models.Job) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveResult", ctx, job)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SaveResult indicates an expected call of SaveResult.
+func (mr *MockJobRepositoryInterfaceMockRecorder) SaveResult(ctx, job any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveResult", reflect.TypeOf((*MockJobRepositoryInterface)(nil).SaveResult), ctx, job)
 }
