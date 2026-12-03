@@ -430,7 +430,7 @@ export default function PaymentSpendRuleForm({
                       <FormLabel>Budget</FormLabel>
                       <FormControl>
                         <TokenAmountInput
-                          placeholder="10"
+                          placeholder="Amount"
                           units={units}
                           {...field}
                           onKeystrokeError={keystrokeError(field.name)}
