@@ -1,4 +1,4 @@
-import { Boxes, ExternalLink, Globe } from "lucide-react"
+import { Boxes, Globe } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import {
@@ -6,29 +6,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { config } from "@/configs/env"
-import {
-  EVERYONE_PATTERN,
-  type PaymentReceiveRulePriceCollection,
-} from "@/models/payment-receive-policy"
-import { audienceLabel, formatNetwork } from "@/lib/token-format"
-
-const PAYMENTS_DOCS_URL = `${config.docsBaseUrl}/docs/agent/payments`
-
-// DocsLink points at the payments guide instead of explaining rules inline.
-export function DocsLink() {
-  return (
-    <a
-      href={PAYMENTS_DOCS_URL}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
-    >
-      Learn more
-      <ExternalLink className="size-3" />
-    </a>
-  )
-}
+import type { PaymentReceiveRulePriceCollection } from "@/models/payment-receive-policy"
+import { ANY_PATTERN, audienceLabel, formatNetwork } from "@/lib/token-format"
 
 // AudienceBadge folds a pattern list into one badge; its tooltip lists every pattern.
 export function AudienceBadge({
@@ -41,7 +20,7 @@ export function AudienceBadge({
   // noun names what the list holds, for the screen-reader label ("callers", "payees").
   noun: string
 }) {
-  if (patterns.includes(EVERYONE_PATTERN)) {
+  if (patterns.includes(ANY_PATTERN)) {
     return (
       <Badge>
         <Globe />

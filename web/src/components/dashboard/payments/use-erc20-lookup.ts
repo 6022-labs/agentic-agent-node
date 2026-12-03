@@ -1,19 +1,36 @@
 import React from "react"
 
-import {
-  fetchErc20Info,
-  isLookupSupported,
-  type Erc20Lookup,
-} from "@/lib/erc20"
+import { extractValidationError } from "@/lib/api-errors"
+import type { Erc20Lookup } from "@/lib/erc20"
 import { knownToken } from "@/lib/token-format"
+import { getPaymentToken } from "@/queries/api/payment-token.queries"
 
 const evmAddress = /^0x[0-9a-fA-F]{40}$/
-// ethers waits up to 5 minutes by default, which would keep the amount inputs disabled.
-const LOOKUP_TIMEOUT_MS = 10_000
 const caip2Network = /^eip155:\d+$/
 
-// useErc20Lookup resolves token metadata while the operator types — informative
-// only; the runtime re-validates the contract on save with the node's own RPC.
+// resolvePaymentToken asks the node for a token; a timeout, a 502 or a network error is "unavailable".
+export async function resolvePaymentToken(
+  network: string,
+  asset: string
+): Promise<Erc20Lookup> {
+  try {
+    const { data } = await getPaymentToken(network, asset)
+    return {
+      status: "found",
+      info: { name: data.name, symbol: data.symbol, decimals: data.decimals },
+    }
+  } catch (error) {
+    const validation = extractValidationError(error)
+    if (validation) {
+      return {
+        status: validation.field === "network" ? "unsupported" : "not-found",
+      }
+    }
+    return { status: "unavailable" }
+  }
+}
+
+// useErc20Lookup resolves token metadata while the operator types; the runtime re-validates it on save.
 export function useErc20Lookup(
   rawNetwork: string | undefined,
   rawAsset: string | undefined
@@ -37,26 +54,12 @@ export function useErc20Lookup(
       setLookup({ status: "found", info: { name: "", ...known } })
       return
     }
-    if (!isLookupSupported(network)) {
-      setLookup({ status: "unsupported" })
-      return
-    }
 
     setLookup({ status: "loading" })
     let stale = false
     const timer = setTimeout(async () => {
-      const info = await Promise.race([
-        fetchErc20Info(network, asset),
-        new Promise<"timeout">((resolve) =>
-          setTimeout(() => resolve("timeout"), LOOKUP_TIMEOUT_MS)
-        ),
-      ])
-      if (stale) return
-      if (info === "timeout") {
-        setLookup({ status: "timeout" })
-        return
-      }
-      setLookup(info ? { status: "found", info } : { status: "not-found" })
+      const next = await resolvePaymentToken(network, asset)
+      if (!stale) setLookup(next)
     }, 400)
 
     return () => {

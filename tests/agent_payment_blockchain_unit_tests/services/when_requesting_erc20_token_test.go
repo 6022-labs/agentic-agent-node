@@ -22,16 +22,16 @@ const (
 	erc20TestChainIdStr = "80002"
 )
 
-type WhenValidatingErc20TestingSuite struct {
-	sut *services.Erc20Validator
+type WhenRequestingErc20TokenTestingSuite struct {
+	sut *services.Erc20Requester
 }
 
-// WhenValidatingErc20BeforeEach points the validator at a fake RPC scripted with the given answers.
-func WhenValidatingErc20BeforeEach(
+// WhenRequestingErc20TokenBeforeEach points the validator at a fake RPC scripted with the given answers.
+func WhenRequestingErc20TokenBeforeEach(
 	t *testing.T,
 	methods map[string]erc20Method,
 	hasCode bool,
-) *WhenValidatingErc20TestingSuite {
+) *WhenRequestingErc20TokenTestingSuite {
 	server := newErc20RpcServer(t, methods, hasCode)
 	t.Cleanup(server.Close)
 
@@ -44,12 +44,12 @@ func WhenValidatingErc20BeforeEach(
 		RecordRequest(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		AnyTimes()
 
-	return &WhenValidatingErc20TestingSuite{
-		sut: services.NewErc20Validator(factory.NewEthClientFactory(&chains, mockMetrics)),
+	return &WhenRequestingErc20TokenTestingSuite{
+		sut: services.NewErc20Requester(factory.NewEthClientFactory(&chains, mockMetrics)),
 	}
 }
 
-func TestWhenValidatingErc20(t *testing.T) {
+func TestWhenRequestingErc20Token(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Given the address is not a contract", func(t *testing.T) {
@@ -61,9 +61,9 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should reject the address as not deployed", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, false)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, false)
 
-			_, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+			_, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
 
 			assert.ErrorContains(t, err, "no contract deployed")
 		})
@@ -75,9 +75,9 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should reject the asset", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, map[string]erc20Method{}, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, map[string]erc20Method{}, true)
 
-			_, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+			_, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
 
 			assert.ErrorContains(t, err, "no ERC-20 token answers decimals()")
 		})
@@ -95,18 +95,18 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should detect eip3009 and return the EIP-712 domain", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			method, name, version, err := suite.sut.ValidateErc20(
+			token, err := suite.sut.TokenOf(
 				context.Background(),
 				erc20TestChainIdStr,
 				erc20TestAsset,
 			)
 
 			assert.NoError(t, err)
-			assert.Equal(t, enums.AssetTransferMethodEip3009, method)
-			assert.Equal(t, "USD Coin", name)
-			assert.Equal(t, "2", version)
+			assert.Equal(t, enums.AssetTransferMethodEip3009, token.AssetTransferMethod)
+			assert.Equal(t, "USD Coin", token.Eip712Name)
+			assert.Equal(t, "2", token.Eip712Version)
 		})
 	})
 
@@ -124,18 +124,18 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should detect eip3009 via the fallback", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			method, name, version, err := suite.sut.ValidateErc20(
+			token, err := suite.sut.TokenOf(
 				context.Background(),
 				erc20TestChainIdStr,
 				erc20TestAsset,
 			)
 
 			assert.NoError(t, err)
-			assert.Equal(t, enums.AssetTransferMethodEip3009, method)
-			assert.Equal(t, "USD Coin", name)
-			assert.Equal(t, "2", version)
+			assert.Equal(t, enums.AssetTransferMethodEip3009, token.AssetTransferMethod)
+			assert.Equal(t, "USD Coin", token.Eip712Name)
+			assert.Equal(t, "2", token.Eip712Version)
 		})
 	})
 
@@ -149,18 +149,18 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should fall back to permit2 with no domain", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			method, name, version, err := suite.sut.ValidateErc20(
+			token, err := suite.sut.TokenOf(
 				context.Background(),
 				erc20TestChainIdStr,
 				erc20TestAsset,
 			)
 
 			assert.NoError(t, err)
-			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
-			assert.Empty(t, name)
-			assert.Empty(t, version)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, token.AssetTransferMethod)
+			assert.Empty(t, token.Eip712Name)
+			assert.Empty(t, token.Eip712Version)
 		})
 	})
 
@@ -175,18 +175,18 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should fall back to permit2 with no domain", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			method, name, version, err := suite.sut.ValidateErc20(
+			token, err := suite.sut.TokenOf(
 				context.Background(),
 				erc20TestChainIdStr,
 				erc20TestAsset,
 			)
 
 			assert.NoError(t, err)
-			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
-			assert.Empty(t, name)
-			assert.Empty(t, version)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, token.AssetTransferMethod)
+			assert.Empty(t, token.Eip712Name)
+			assert.Empty(t, token.Eip712Version)
 		})
 	})
 
@@ -202,18 +202,18 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should fall back to permit2 with no domain", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			method, name, version, err := suite.sut.ValidateErc20(
+			token, err := suite.sut.TokenOf(
 				context.Background(),
 				erc20TestChainIdStr,
 				erc20TestAsset,
 			)
 
 			assert.NoError(t, err)
-			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
-			assert.Empty(t, name)
-			assert.Empty(t, version)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, token.AssetTransferMethod)
+			assert.Empty(t, token.Eip712Name)
+			assert.Empty(t, token.Eip712Version)
 		})
 	})
 
@@ -233,18 +233,18 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should use permit2 with no domain", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			method, name, version, err := suite.sut.ValidateErc20(
+			token, err := suite.sut.TokenOf(
 				context.Background(),
 				erc20TestChainIdStr,
 				erc20TestAsset,
 			)
 
 			assert.NoError(t, err)
-			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
-			assert.Empty(t, name)
-			assert.Empty(t, version)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, token.AssetTransferMethod)
+			assert.Empty(t, token.Eip712Name)
+			assert.Empty(t, token.Eip712Version)
 		})
 	})
 
@@ -257,11 +257,11 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should return an unavailable error instead of falling back to permit2", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			method, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+			token, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
 
-			assert.Empty(t, method)
+			assert.Nil(t, token)
 			var unavailableErr *apperrors.UnavailableError
 			if assert.ErrorAs(t, err, &unavailableErr) {
 				assert.Equal(t, "chain_rpc_unavailable", unavailableErr.Code)
@@ -283,12 +283,12 @@ func TestWhenValidatingErc20(t *testing.T) {
 
 				methods := erc20ProbeMethods(t)
 				methods["authorizationState"] = erc20Method{rpcError: &answer}
-				suite := WhenValidatingErc20BeforeEach(t, methods, true)
+				suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-				method, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+				token, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
 
 				assert.NoError(t, err)
-				assert.Equal(t, enums.AssetTransferMethodPermit2, method)
+				assert.Equal(t, enums.AssetTransferMethodPermit2, token.AssetTransferMethod)
 			})
 		}
 	})
@@ -308,9 +308,9 @@ func TestWhenValidatingErc20(t *testing.T) {
 
 				methods := erc20ProbeMethods(t)
 				methods["authorizationState"] = erc20Method{rpcError: &answer}
-				suite := WhenValidatingErc20BeforeEach(t, methods, true)
+				suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-				_, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+				_, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
 
 				var unavailableErr *apperrors.UnavailableError
 				assert.ErrorAs(t, err, &unavailableErr)
@@ -329,11 +329,11 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should return an unavailable error instead of falling back to permit2", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			method, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+			token, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
 
-			assert.Empty(t, method)
+			assert.Nil(t, token)
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
 		})
@@ -348,12 +348,50 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Run("Should return an unavailable error, not call the asset a non-token", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			_, _, _, err := suite.sut.ValidateErc20(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+			_, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
+		})
+	})
+
+	t.Run("Given the RPC fails on name()", func(t *testing.T) {
+		t.Parallel()
+
+		methods := erc20ProbeMethods(t)
+		methods["name"] = erc20Method{fault: true}
+
+		t.Run("Should return an unavailable error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
+
+			_, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+
+			var unavailableErr *apperrors.UnavailableError
+			if assert.ErrorAs(t, err, &unavailableErr) {
+				assert.Equal(t, "chain_rpc_unavailable", unavailableErr.Code)
+			}
+		})
+	})
+
+	t.Run("Given a plain ERC-20 token whose name() reverts", func(t *testing.T) {
+		t.Parallel()
+
+		methods := erc20ProbeMethods(t)
+
+		t.Run("Should return the token with an empty name", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
+
+			token, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+
+			assert.NoError(t, err)
+			assert.Empty(t, token.Name)
+			assert.Equal(t, "USDC", token.Symbol)
 		})
 	})
 
@@ -361,22 +399,36 @@ func TestWhenValidatingErc20(t *testing.T) {
 		t.Parallel()
 
 		methods := erc20ProbeMethods(t)
+		methods["name"] = erc20Method{data: packErc20Output(t, "name", "USD Coin")}
+
+		t.Run("Should return the token's name, symbol and decimals", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
+
+			token, err := suite.sut.TokenOf(context.Background(), erc20TestChainIdStr, erc20TestAsset)
+
+			assert.NoError(t, err)
+			assert.Equal(t, "USD Coin", token.Name)
+			assert.Equal(t, "USDC", token.Symbol)
+			assert.Equal(t, uint8(6), token.Decimals)
+		})
 
 		t.Run("Should use permit2 with no domain", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenValidatingErc20BeforeEach(t, methods, true)
+			suite := WhenRequestingErc20TokenBeforeEach(t, methods, true)
 
-			method, name, version, err := suite.sut.ValidateErc20(
+			token, err := suite.sut.TokenOf(
 				context.Background(),
 				erc20TestChainIdStr,
 				erc20TestAsset,
 			)
 
 			assert.NoError(t, err)
-			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
-			assert.Empty(t, name)
-			assert.Empty(t, version)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, token.AssetTransferMethod)
+			assert.Empty(t, token.Eip712Name)
+			assert.Empty(t, token.Eip712Version)
 		})
 	})
 }

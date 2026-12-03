@@ -214,6 +214,7 @@ func addPaymentConfiguration(container *dig.Container) {
 		payment_use_cases.NewCreatePaymentSpendRule,
 		payment_use_cases.NewUpdatePaymentSpendRule,
 		payment_use_cases.NewDeletePaymentSpendRule,
+		payment_use_cases.NewGetPaymentToken,
 	}
 	for _, p := range useCaseProviders {
 		if err := container.Provide(p); err != nil {

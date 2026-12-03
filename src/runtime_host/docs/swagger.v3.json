@@ -1,6 +1,19 @@
 {
     "components": {
         "schemas": {
+            "enums.AssetTransferMethod": {
+                "enum": [
+                    "eip3009",
+                    "permit2",
+                    "eip3009",
+                    "permit2"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "AssetTransferMethodEip3009",
+                    "AssetTransferMethodPermit2"
+                ]
+            },
             "enums.LLMConnectionPlatform": {
                 "enum": [
                     "x_ai",
@@ -1216,6 +1229,23 @@
                     },
                     "windowSeconds": {
                         "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.PaymentTokenResponse": {
+                "properties": {
+                    "assetTransferMethod": {
+                        "$ref": "#/components/schemas/enums.AssetTransferMethod"
+                    },
+                    "decimals": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "symbol": {
+                        "type": "string"
                     }
                 },
                 "type": "object"
@@ -3263,6 +3293,66 @@
                     }
                 },
                 "summary": "Internal update payment spend rule",
+                "tags": [
+                    "Internal"
+                ]
+            }
+        },
+        "/internal/config/payment-tokens": {
+            "get": {
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "asset",
+                        "required": true,
+                        "schema": {
+                            "form": "asset",
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "network",
+                        "required": true,
+                        "schema": {
+                            "form": "network",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.PaymentTokenResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.ValidationError"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "502": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.UnavailableError"
+                                }
+                            }
+                        },
+                        "description": "chain_rpc_unavailable"
+                    }
+                },
+                "summary": "Internal get payment token",
                 "tags": [
                     "Internal"
                 ]

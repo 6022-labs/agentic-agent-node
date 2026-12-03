@@ -12,6 +12,7 @@ func AddAgentPaymentMvcConfiguration(container *dig.Container) {
 	provideController(container, agent_payment_mvc.NewPaymentReceiveRuleController)
 	provideController(container, agent_payment_mvc.NewPaymentSpendPolicyController)
 	provideController(container, agent_payment_mvc.NewPaymentSpendRuleController)
+	provideController(container, agent_payment_mvc.NewPaymentTokenController)
 }
 
 func provideController(container *dig.Container, ctor any) {

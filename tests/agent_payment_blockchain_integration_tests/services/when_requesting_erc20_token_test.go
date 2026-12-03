@@ -17,13 +17,13 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
-type WhenValidatingErc20TestingSuite struct {
+type WhenRequestingErc20TokenTestingSuite struct {
 	anvilAccountSettings container_builders.AnvilAccountSettings
 	client               *ethclient.Client
-	sut                  *payment_services.Erc20Validator
+	sut                  *payment_services.Erc20Requester
 }
 
-func WhenValidatingErc20BeforeEach(t *testing.T) *WhenValidatingErc20TestingSuite {
+func WhenRequestingErc20TokenBeforeEach(t *testing.T) *WhenRequestingErc20TokenTestingSuite {
 	anvilAccountSettings := container_builders.GetAnvilContainerBuilder().Create()
 
 	client, err := ethclient.Dial(anvilAccountSettings.HttpUrl)
@@ -37,10 +37,10 @@ func WhenValidatingErc20BeforeEach(t *testing.T) *WhenValidatingErc20TestingSuit
 		RecordRequest(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		AnyTimes()
 
-	return &WhenValidatingErc20TestingSuite{
+	return &WhenRequestingErc20TokenTestingSuite{
 		anvilAccountSettings: anvilAccountSettings,
 		client:               client,
-		sut: payment_services.NewErc20Validator(
+		sut: payment_services.NewErc20Requester(
 			payment_factory.NewEthClientFactory(
 				evmChainsSettings(anvilAccountSettings),
 				mockBlockchainRpcMetrics,
@@ -49,7 +49,7 @@ func WhenValidatingErc20BeforeEach(t *testing.T) *WhenValidatingErc20TestingSuit
 	}
 }
 
-func TestWhenValidatingErc20(t *testing.T) {
+func TestWhenRequestingErc20Token(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -59,9 +59,9 @@ func TestWhenValidatingErc20(t *testing.T) {
 
 		t.Run("Should reject it", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenValidatingErc20BeforeEach(t)
+			suite := WhenRequestingErc20TokenBeforeEach(t)
 
-			_, _, _, err := suite.sut.ValidateErc20(
+			_, err := suite.sut.TokenOf(
 				ctx,
 				suite.anvilAccountSettings.ChainId,
 				common.HexToAddress("0x000000000000000000000000000000000000dEaD").Hex(),
@@ -76,10 +76,10 @@ func TestWhenValidatingErc20(t *testing.T) {
 
 		t.Run("Should reject it", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenValidatingErc20BeforeEach(t)
+			suite := WhenRequestingErc20TokenBeforeEach(t)
 			asset := container_builders.GetAnvilContainerBuilder().CreateContractlessAddress()
 
-			_, _, _, err := suite.sut.ValidateErc20(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
+			_, err := suite.sut.TokenOf(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
 
 			assert.ErrorContains(t, err, "no ERC-20 token answers")
 		})
@@ -90,7 +90,7 @@ func TestWhenValidatingErc20(t *testing.T) {
 
 		t.Run("Should accept it as a permit2 asset with no domain", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenValidatingErc20BeforeEach(t)
+			suite := WhenRequestingErc20TokenBeforeEach(t)
 			asset, err := fixtures.DeployErc20(
 				ctx,
 				suite.client,
@@ -101,12 +101,12 @@ func TestWhenValidatingErc20(t *testing.T) {
 			)
 			assert.NoError(t, err)
 
-			method, name, version, err := suite.sut.ValidateErc20(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
+			token, err := suite.sut.TokenOf(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
 
 			assert.NoError(t, err)
-			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
-			assert.Empty(t, name)
-			assert.Empty(t, version)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, token.AssetTransferMethod)
+			assert.Empty(t, token.Eip712Name)
+			assert.Empty(t, token.Eip712Version)
 		})
 	})
 
@@ -115,7 +115,7 @@ func TestWhenValidatingErc20(t *testing.T) {
 
 		t.Run("Should accept it", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenValidatingErc20BeforeEach(t)
+			suite := WhenRequestingErc20TokenBeforeEach(t)
 			asset, err := fixtures.DeployErc20(
 				ctx,
 				suite.client,
@@ -126,14 +126,14 @@ func TestWhenValidatingErc20(t *testing.T) {
 			)
 			assert.NoError(t, err)
 
-			_, _, _, err = suite.sut.ValidateErc20(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
+			_, err = suite.sut.TokenOf(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
 
 			assert.NoError(t, err)
 		})
 
 		t.Run("Should route it through permit2", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenValidatingErc20BeforeEach(t)
+			suite := WhenRequestingErc20TokenBeforeEach(t)
 			asset, err := fixtures.DeployErc20(
 				ctx,
 				suite.client,
@@ -144,14 +144,35 @@ func TestWhenValidatingErc20(t *testing.T) {
 			)
 			assert.NoError(t, err)
 
-			method, _, _, _ := suite.sut.ValidateErc20(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
+			token, err := suite.sut.TokenOf(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
 
-			assert.Equal(t, enums.AssetTransferMethodPermit2, method)
+			assert.NoError(t, err)
+			assert.Equal(t, enums.AssetTransferMethodPermit2, token.AssetTransferMethod)
+		})
+
+		t.Run("Should return the token's name and symbol", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenRequestingErc20TokenBeforeEach(t)
+			asset, err := fixtures.DeployErc20(
+				ctx,
+				suite.client,
+				suite.anvilAccountSettings,
+				fixtures.Erc20WithoutDomain,
+				"Plain Token",
+				"PLAIN",
+			)
+			assert.NoError(t, err)
+
+			token, err := suite.sut.TokenOf(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
+
+			assert.NoError(t, err)
+			assert.Equal(t, "Plain Token", token.Name)
+			assert.Equal(t, "PLAIN", token.Symbol)
 		})
 
 		t.Run("Should return no EIP-712 domain", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenValidatingErc20BeforeEach(t)
+			suite := WhenRequestingErc20TokenBeforeEach(t)
 			asset, err := fixtures.DeployErc20(
 				ctx,
 				suite.client,
@@ -162,10 +183,11 @@ func TestWhenValidatingErc20(t *testing.T) {
 			)
 			assert.NoError(t, err)
 
-			_, name, version, _ := suite.sut.ValidateErc20(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
+			token, err := suite.sut.TokenOf(ctx, suite.anvilAccountSettings.ChainId, asset.Hex())
 
-			assert.Empty(t, name)
-			assert.Empty(t, version)
+			assert.NoError(t, err)
+			assert.Empty(t, token.Eip712Name)
+			assert.Empty(t, token.Eip712Version)
 		})
 	})
 }

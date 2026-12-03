@@ -1,9 +1,10 @@
 import React from "react"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CircleCheck, CircleX, Loader2, Plus, Trash2, X } from "lucide-react"
+import { Plus, Trash2, X } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { DocsLink } from "@/components/dashboard/docs-link"
 import { Button } from "@/components/ui/button"
 import {
   Form,
@@ -23,30 +24,35 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  EVERYONE_PATTERN,
-  MAX_UINT256,
   X402_METHOD,
   type PaymentReceiveRule,
+  type PaymentReceiveRulePrice,
   type PaymentReceiveRulePriceCollection,
 } from "@/models/payment-receive-policy"
-import {
-  getAppConfig,
-  getEvmChainConfig,
-  getFacilitatorNetworks,
-} from "@/configs/app-config"
+import { getAppConfig, getFacilitatorNetworks } from "@/configs/app-config"
 import type { FormCompletionResult } from "@/models/api/validation-error"
-import type { Erc20Lookup } from "@/lib/erc20"
+import type { Erc20Info } from "@/lib/erc20"
 import { truncateEthAddress } from "@/lib/utils"
 import {
+  ANY_PATTERN,
+  default6022Token,
   formatAtomicAmount,
   formatNetwork,
-  isPlainAddressPattern,
   isZeroAmount,
-  parseTokenAmount,
 } from "@/lib/token-format"
-import { normalizePattern } from "@/components/dashboard/payments/rule-form-errors"
+import { firstErrorMessage } from "@/components/dashboard/payments/rule-form-errors"
+import PatternListEditor from "@/components/dashboard/payments/pattern-list-editor"
+import TokenAmountInput from "@/components/dashboard/payments/token-amount-input"
+import TokenContractField from "@/components/dashboard/payments/token-contract-field"
+import {
+  useTokenAmountUnits,
+  type TokenAmountUnits,
+} from "@/components/dashboard/payments/use-token-amount-units"
 import { useAgentCollections } from "@/components/dashboard/identity/use-agent-collections"
 import {
+  PAYERS_ANYONE,
+  PAYERS_SPECIFIC,
+  canonicalUnits,
   paymentReceiveRuleFormSchema,
   type PaymentReceiveRuleFormField,
   type PaymentReceiveRuleFormSchemaType,
@@ -57,19 +63,40 @@ type Props = {
   agentWalletAddress: string
   // When set, the form edits this rule instead of creating one.
   initialRule?: PaymentReceiveRule
-  // Token metadata for the entered network + asset, resolved by the caller.
-  tokenLookup: Erc20Lookup
-  onValueChange: (values: PaymentReceiveRuleFormSchemaType) => void
   onFormComplete: (
     values: PaymentReceiveRuleFormSchemaType
   ) => Promise<FormCompletionResult<PaymentReceiveRuleFormField>>
 }
 
+type PriceRow = PaymentReceiveRuleFormSchemaType["prices"][number]
+
+const NEW_ROW: PriceRow = {
+  price: "",
+  payers: PAYERS_ANYONE,
+  addressPatterns: [],
+  collections: [],
+}
+
+// toRow reads a stored price as anyone only when it is exactly [ANY_PATTERN] with no collections.
+const toRow = (price: PaymentReceiveRulePrice): PriceRow => {
+  const anyone =
+    price.addressPatterns.length === 1 &&
+    price.addressPatterns[0] === ANY_PATTERN &&
+    price.collections.length === 0
+  return {
+    price: price.price,
+    payers: anyone ? PAYERS_ANYONE : PAYERS_SPECIFIC,
+    addressPatterns: anyone ? [] : price.addressPatterns,
+    collections: price.collections,
+  }
+}
+
+const plural = (count: number, noun: string): string =>
+  `${count} ${noun}${count === 1 ? "" : "s"}`
+
 export default function PaymentReceiveRuleForm({
   agentWalletAddress,
   initialRule,
-  tokenLookup,
-  onValueChange,
   onFormComplete,
 }: Props) {
   const facilitatorNetworks = getFacilitatorNetworks()
@@ -81,10 +108,6 @@ export default function PaymentReceiveRuleForm({
   )
   const defaultNewRuleNetwork =
     facilitatorNetworks[0] ?? reachableNetworks[0] ?? ""
-  // Default the asset to the $6022 token on the default network's chain.
-  const defaultToken =
-    getEvmChainConfig(defaultNewRuleNetwork.replace("eip155:", ""))
-      ?.token6022Address ?? ""
 
   const form = useForm<PaymentReceiveRuleFormSchemaType>({
     resolver: zodResolver(paymentReceiveRuleFormSchema),
@@ -95,33 +118,55 @@ export default function PaymentReceiveRuleForm({
           network: initialRule.network,
           asset: initialRule.asset,
           payTo: initialRule.payTo,
-          // Non-zero prices are atomic on the wire; they are converted to
-          // token units below once the token's decimals are known.
-          prices: initialRule.prices.map((row) => ({
-            price: row.price === "0" ? "0" : "",
-            addressPatterns: row.addressPatterns,
-            collections: row.collections,
-          })),
+          // Atomic until useTokenAmountUnits converts them with the stored token's decimals.
+          prices: initialRule.prices.map(toRow),
         }
-      : // New rules default to a facilitator network and the $6022 token.
-        {
+      : {
           name: "",
           method: X402_METHOD,
           network: defaultNewRuleNetwork,
-          asset: defaultToken,
+          asset: default6022Token(defaultNewRuleNetwork),
           payTo: agentWalletAddress,
-          prices: [{ price: "0.01", addressPatterns: [], collections: [] }],
+          prices: [{ ...NEW_ROW, price: "0.01" }],
         },
   })
 
+  // A stored rule the backend now refuses shows why as soon as it opens.
+  React.useEffect(() => {
+    if (initialRule) void form.trigger("prices")
+  }, [initialRule, form])
+
   const priceRows = useFieldArray({ control: form.control, name: "prices" })
   const prices = useWatch({ control: form.control, name: "prices" })
+  const network = useWatch({ control: form.control, name: "network" })
+  const asset = useWatch({ control: form.control, name: "asset" })
   const allFree = prices.every((row) => isZeroAmount(row.price))
 
-  const watched = useWatch({ control: form.control })
-  React.useEffect(() => {
-    onValueChange(form.getValues())
-  }, [watched, form, onValueChange])
+  const stored = React.useMemo(
+    () =>
+      initialRule
+        ? { network: initialRule.network, asset: initialRule.asset }
+        : undefined,
+    [initialRule]
+  )
+  const onStoredUnits = React.useCallback(
+    (info: Erc20Info | null) => {
+      if (!info || !initialRule) return
+      initialRule.prices.forEach((row, index) => {
+        const field = `prices.${index}.price` as const
+        if (row.price !== "0" && form.getValues(field) === row.price) {
+          form.setValue(field, formatAtomicAmount(row.price, info.decimals))
+        }
+      })
+    },
+    [initialRule, form]
+  )
+  const units = useTokenAmountUnits({
+    token: { network, asset },
+    stored,
+    amountsEmpty: prices.every((row) => row.price.trim().length === 0),
+    onStoredUnits,
+  })
 
   // Paid prices need a facilitator network; all-free rules may use any reachable chain; the edited one is kept.
   const networkOptions = React.useMemo(() => {
@@ -131,69 +176,49 @@ export default function PaymentReceiveRuleForm({
     return [...ids]
   }, [allFree, initialRule, facilitatorNetworks, reachableNetworks])
 
-  const tokenInfo = tokenLookup.status === "found" ? tokenLookup.info : null
-
-  // Editing: atomic prices become token units once the token's decimals load.
-  const pricesInitialized = React.useRef(false)
-  React.useEffect(() => {
-    if (initialRule && tokenInfo && !pricesInitialized.current) {
-      pricesInitialized.current = true
-      initialRule.prices.forEach((row, index) => {
-        if (row.price !== "0") {
-          form.setValue(
-            `prices.${index}.price`,
-            formatAtomicAmount(row.price, tokenInfo.decimals)
-          )
-        }
-      })
+  // Cross-row rules live in superRefine, so one row's change can clear or raise another's error.
+  const revalidatePrices = () => {
+    if (form.formState.isSubmitted || form.formState.errors.prices) {
+      void form.trigger("prices")
     }
-  }, [initialRule, tokenInfo, form])
+  }
 
   // No reset: success unmounts the form, failure keeps values for a retry. Prices go out in atomic units.
   const onSubmit = async (values: PaymentReceiveRuleFormSchemaType) => {
+    if (!units.ready) return
     const atomicPrices: string[] = []
     for (const [index, row] of values.prices.entries()) {
-      const field = `prices.${index}.price` as const
-      if (isZeroAmount(row.price)) {
-        atomicPrices.push("0")
-        continue
-      }
-      if (!tokenInfo) {
-        form.setError(field, {
+      const converted = units.toAtomic(row.price)
+      if ("error" in converted) {
+        form.setError(`prices.${index}.price`, {
           type: "manual",
-          message:
-            "Resolve the token contract first — its decimals are needed to convert the price",
+          message: converted.error,
         })
         return
       }
-      const parsed = parseTokenAmount(row.price, tokenInfo.decimals)
-      if (!parsed) {
-        form.setError(field, {
-          type: "manual",
-          message: `Too many decimal places for $${tokenInfo.symbol} (max ${tokenInfo.decimals})`,
-        })
-        return
-      }
-      if (BigInt(parsed) > MAX_UINT256) {
-        form.setError(field, {
-          type: "manual",
-          message: "Too large for a token amount (max 2^256-1 atomic units)",
-        })
-        return
-      }
-      atomicPrices.push(parsed)
+      atomicPrices.push(converted.atomic)
     }
 
     const { error } = await onFormComplete({
       ...values,
-      prices: values.prices.map((row, index) => ({
-        price: atomicPrices[index],
-        addressPatterns: row.addressPatterns,
-        collections: row.collections.map((collection) => ({
-          network: collection.network,
-          address: collection.address.toLowerCase(),
-        })),
-      })),
+      prices: values.prices.map((row, index) =>
+        row.payers === PAYERS_ANYONE
+          ? {
+              price: atomicPrices[index],
+              payers: row.payers,
+              addressPatterns: [ANY_PATTERN],
+              collections: [],
+            }
+          : {
+              price: atomicPrices[index],
+              payers: row.payers,
+              addressPatterns: row.addressPatterns,
+              collections: row.collections.map((collection) => ({
+                network: collection.network,
+                address: collection.address.toLowerCase(),
+              })),
+            }
+      ),
     })
 
     if (error) {
@@ -205,139 +230,35 @@ export default function PaymentReceiveRuleForm({
     form.formState.errors.prices?.root?.message ??
     form.formState.errors.prices?.message
 
-  // A row's pattern error is either the list's own (none given) or the first invalid pattern's.
-  const patternsError = (index: number): string | undefined => {
-    const errors = form.formState.errors.prices?.[index]?.addressPatterns
-    if (!errors) return undefined
-    if (errors.message) return errors.message
-    return Object.values(errors).find(
-      (entry): entry is { message: string } =>
-        typeof entry === "object" &&
-        entry !== null &&
-        typeof (entry as { message?: unknown }).message === "string"
-    )?.message
-  }
-
-  // A row's collection error may sit on the list or on one entry.
-  const collectionsError = (index: number): string | undefined =>
+  // A row's payer error may sit on its patterns or its collections, on the list or on one entry.
+  const payersError = (index: number): string | undefined =>
+    firstErrorMessage(form.formState.errors.prices?.[index]?.addressPatterns) ??
     firstErrorMessage(form.formState.errors.prices?.[index]?.collections)
 
   return (
     <Form {...form}>
       <form
         id="payment-receive-rule-form"
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
         className="space-y-4"
       >
-        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Name</FormLabel>
-                <FormControl>
-                  <Input placeholder="Public price" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="method"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Payment method</FormLabel>
-                {/* Locked to x402 — the seam is in place for future methods. */}
-                <Select
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  disabled
-                >
-                  <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value={X402_METHOD}>x402</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <FormField
-            control={form.control}
-            name="network"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Network</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger className="w-full min-w-0">
-                      {/* The trigger's flex layout defeats line-clamp, so a long chain name would overflow. */}
-                      <SelectValue
-                        className="!block min-w-0 truncate"
-                        placeholder="Select a network"
-                      />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {networkOptions.map((id) => (
-                      <SelectItem key={id} value={id}>
-                        {formatNetwork(id) === id
-                          ? id
-                          : `${formatNetwork(id)} (${id})`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="asset"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Token contract</FormLabel>
-                <FormControl>
-                  <Input placeholder="0x…" {...field} />
-                </FormControl>
-                {tokenLookup.status === "loading" ? (
-                  <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <Loader2 className="size-3.5 animate-spin" />
-                    Looking up the token…
-                  </p>
-                ) : null}
-                {tokenInfo ? (
-                  <p className="flex items-center gap-1 text-sm text-emerald-600 dark:text-emerald-500">
-                    <CircleCheck className="size-3.5" />
-                    {tokenInfo.name || tokenInfo.symbol} (${tokenInfo.symbol}) —{" "}
-                    {tokenInfo.decimals} decimals
-                  </p>
-                ) : null}
-                {tokenLookup.status === "not-found" ? (
-                  <p className="flex items-center gap-1 text-sm text-destructive dark:text-red-400">
-                    <CircleX className="size-3.5" />
-                    No ERC-20 token answers at this address on this network.
-                  </p>
-                ) : null}
-                {tokenLookup.status === "unsupported" ? (
-                  <FormDescription>
-                    No token lookup on this network.
-                  </FormDescription>
-                ) : null}
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Name</FormLabel>
+              <FormControl>
+                <Input placeholder="Public price" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <TokenContractField
+          networkOptions={networkOptions}
+          lookup={units.lookup}
+        />
         <FormField
           control={form.control}
           name="payTo"
@@ -352,118 +273,158 @@ export default function PaymentReceiveRuleForm({
           )}
         />
         <div className="space-y-2">
-          <FormLabel>
-            Prices per call{tokenInfo ? ` ($${tokenInfo.symbol})` : ""}
-          </FormLabel>
-          <p className="text-sm text-muted-foreground">
-            A matching free price lets the caller in; otherwise they pay exactly
-            one price they match. 0 = free.
-          </p>
-          {priceRows.fields.map((row, index) => (
-            <div key={row.id} className="space-y-3 rounded-md border p-3">
-              <div className="flex items-start gap-2">
+          <FormLabel>Prices per call{units.unitsLabel}</FormLabel>
+          {priceRows.fields.map((row, index) => {
+            const values = prices[index]
+            const free = isZeroAmount(values?.price ?? "")
+            const specific = values?.payers === PAYERS_SPECIFIC
+            return (
+              <div key={row.id} className="space-y-3 rounded-md border p-3">
+                <div className="flex items-start gap-2">
+                  <FormField
+                    control={form.control}
+                    name={`prices.${index}.price`}
+                    render={({ field }) => (
+                      <FormItem className="flex-1">
+                        <FormLabel>Price</FormLabel>
+                        <div className="flex items-center gap-3">
+                          <FormControl>
+                            <TokenAmountInput
+                              className="w-44"
+                              placeholder="0.01"
+                              aria-label="Price per call"
+                              units={units}
+                              {...field}
+                              onKeystrokeError={(message) =>
+                                message
+                                  ? form.setError(field.name, {
+                                      type: "manual",
+                                      message,
+                                    })
+                                  : form.clearErrors(field.name)
+                              }
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            {units.hint(field.value) ??
+                              (free ? "Free." : undefined)}
+                          </FormDescription>
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="mt-7"
+                    aria-label="Remove price"
+                    disabled={priceRows.fields.length === 1}
+                    onClick={() => {
+                      priceRows.remove(index)
+                      revalidatePrices()
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
                 <FormField
                   control={form.control}
-                  name={`prices.${index}.price`}
+                  name={`prices.${index}.payers`}
                   render={({ field }) => (
-                    <FormItem className="flex-1">
-                      <FormLabel>Price</FormLabel>
-                      <div className="flex items-center gap-3">
-                        <FormControl>
-                          {/* Keystroke filter: digits and a single dot only. */}
-                          <Input
-                            className="w-44"
-                            placeholder="0.01"
-                            inputMode="decimal"
-                            aria-label="Price per call"
-                            {...field}
-                            onChange={(event) =>
-                              field.onChange(
-                                event.target.value
-                                  .replace(/[^0-9.]/g, "")
-                                  .replace(/(\..*)\./g, "$1")
-                              )
-                            }
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {tokenInfo &&
-                          !isZeroAmount(prices[index]?.price ?? "")
-                            ? parseTokenAmount(
-                                prices[index]?.price ?? "",
-                                tokenInfo.decimals
-                              )
-                              ? `${parseTokenAmount(prices[index]?.price ?? "", tokenInfo.decimals)} atomic units`
-                              : `Up to ${tokenInfo.decimals} decimal places`
-                            : isZeroAmount(prices[index]?.price ?? "")
-                              ? "Free for these callers."
-                              : "In token units, converted on save."}
-                        </FormDescription>
-                      </div>
-                      <FormMessage />
+                    <FormItem>
+                      <fieldset className="space-y-2">
+                        <legend className="text-sm font-medium">
+                          {free ? "Who gets this price" : "Who pays"}
+                        </legend>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1">
+                          {(
+                            [
+                              [PAYERS_ANYONE, "Anyone"],
+                              [
+                                PAYERS_SPECIFIC,
+                                "Specific wallets & collections",
+                              ],
+                            ] as const
+                          ).map(([value, label]) => (
+                            <label
+                              key={value}
+                              className="flex items-center gap-2 text-sm"
+                            >
+                              <input
+                                type="radio"
+                                className="accent-primary"
+                                name={field.name}
+                                value={value}
+                                checked={field.value === value}
+                                onChange={() => {
+                                  field.onChange(value)
+                                  revalidatePrices()
+                                }}
+                                onBlur={field.onBlur}
+                              />
+                              {label}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
                     </FormItem>
                   )}
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="mt-7"
-                  aria-label="Remove price"
-                  disabled={priceRows.fields.length === 1}
-                  onClick={() => priceRows.remove(index)}
-                >
-                  <Trash2 />
-                </Button>
+                {specific ? (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name={`prices.${index}.addressPatterns`}
+                      render={({ field }) => (
+                        <PatternListEditor
+                          label="Wallets"
+                          description="Addresses, or regexes that match the whole lowercase address."
+                          inputLabel="Payer address or regex"
+                          noun="wallet"
+                          patterns={field.value}
+                          onChange={(next) => {
+                            field.onChange(next)
+                            revalidatePrices()
+                          }}
+                        />
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`prices.${index}.collections`}
+                      render={({ field }) => (
+                        <CollectionsEditor
+                          collections={field.value}
+                          networks={reachableNetworks}
+                          ruleNetwork={network}
+                          onChange={(next) => {
+                            field.onChange(next)
+                            revalidatePrices()
+                          }}
+                        />
+                      )}
+                    />
+                  </>
+                ) : null}
+                {payersError(index) ? (
+                  <p className="text-sm text-destructive dark:text-red-400">
+                    {payersError(index)}
+                  </p>
+                ) : null}
+                <PriceSummary row={values} units={units} />
               </div>
-              <FormField
-                control={form.control}
-                name={`prices.${index}.addressPatterns`}
-                render={({ field }) => (
-                  <FormItem>
-                    <AddressPatternsEditor
-                      patterns={field.value}
-                      onChange={field.onChange}
-                    />
-                    {patternsError(index) ? (
-                      <p className="text-sm text-destructive dark:text-red-400">
-                        {patternsError(index)}
-                      </p>
-                    ) : null}
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name={`prices.${index}.collections`}
-                render={({ field }) => (
-                  <FormItem>
-                    <CollectionsEditor
-                      collections={field.value}
-                      networks={reachableNetworks}
-                      onChange={field.onChange}
-                    />
-                    {collectionsError(index) ? (
-                      <p className="text-sm text-destructive dark:text-red-400">
-                        {collectionsError(index)}
-                      </p>
-                    ) : null}
-                  </FormItem>
-                )}
-              />
-            </div>
-          ))}
+            )
+          })}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() =>
-              priceRows.append({
-                price: "",
-                addressPatterns: [],
-                collections: [],
-              })
-            }
+            onClick={() => {
+              priceRows.append({ ...NEW_ROW })
+              revalidatePrices()
+            }}
           >
             <Plus />
             Add price
@@ -479,92 +440,48 @@ export default function PaymentReceiveRuleForm({
   )
 }
 
-// AddressPatternsEditor edits who pays one price: addresses or full-match regexes.
-function AddressPatternsEditor({
-  patterns,
-  onChange,
+// PriceSummary reads one price row back as a sentence, e.g. "Anyone pays 0.01 $6022 per call · advertised to callers".
+function PriceSummary({
+  row,
+  units,
 }: {
-  patterns: string[]
-  onChange: (patterns: string[]) => void
+  row: PriceRow | undefined
+  units: TokenAmountUnits
 }) {
-  const [draft, setDraft] = React.useState("")
-
-  const add = () => {
-    const pattern = normalizePattern(draft.trim())
-    if (pattern.length === 0) return
-    if (!patterns.includes(pattern)) onChange([...patterns, pattern])
-    setDraft("")
-  }
-
-  const isAnyone = patterns.includes(EVERYONE_PATTERN)
-
+  if (!row) return null
+  const price = row.price.trim()
+  if (!/^\d+(\.\d+)?$/.test(price)) return null
+  const anyone = row.payers === PAYERS_ANYONE
+  const wallets = row.addressPatterns.length
+  const collections = row.collections.length
+  const parts = anyone
+    ? ["Anyone"]
+    : [
+        wallets > 0 ? plural(wallets, "wallet") : null,
+        collections > 0 ? plural(collections, "collection") : null,
+      ].filter((part): part is string => part !== null)
+  if (parts.length === 0) return null
+  const singular = anyone || wallets + collections === 1
+  const free = isZeroAmount(price)
+  const amount =
+    units.mode === "token" && units.info
+      ? `${canonicalUnits(price)} $${units.info.symbol}`
+      : `${price} atomic units`
+  const action = free
+    ? singular
+      ? "gets in free"
+      : "get in free"
+    : `${singular ? "pays" : "pay"} ${amount} per call`
+  const reach = anyone
+    ? free
+      ? ""
+      : " · advertised to callers"
+    : " · not advertised"
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-medium">
-        Who pays{patterns.length > 5 ? ` (${patterns.length})` : ""}
-      </p>
-      {/* ".*" already covers every caller, so nothing else can be added beside it. */}
-      {isAnyone ? null : (
-        <div className="flex items-center gap-2">
-          <Input
-            className="font-mono text-xs"
-            aria-label="Payer address or regex"
-            placeholder="0x… or a regex"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault()
-                add()
-              }
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={draft.trim().length === 0}
-            onClick={add}
-          >
-            <Plus />
-            Add
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onChange([EVERYONE_PATTERN])}
-          >
-            Anyone
-          </Button>
-        </div>
-      )}
-      {patterns.length > 0 ? (
-        <div className="flex max-h-24 flex-wrap items-center gap-1 overflow-y-auto">
-          {patterns.map((pattern, index) => (
-            <Badge
-              key={`${index}:${pattern}`}
-              variant={pattern === EVERYONE_PATTERN ? "default" : "outline"}
-              className="gap-1 font-mono text-xs"
-              title={pattern}
-            >
-              {pattern === EVERYONE_PATTERN
-                ? "anyone"
-                : isPlainAddressPattern(pattern)
-                  ? truncateEthAddress(pattern)
-                  : pattern}
-              <button
-                type="button"
-                aria-label={`Remove ${pattern}`}
-                onClick={() =>
-                  onChange(patterns.filter((_, other) => other !== index))
-                }
-              >
-                <X className="size-3" />
-              </button>
-            </Badge>
-          ))}
-        </div>
-      ) : null}
-    </div>
+    <p className="text-xs text-muted-foreground">
+      {parts.join(" + ")} {action}
+      {reach}
+    </p>
   )
 }
 
@@ -572,13 +489,23 @@ function AddressPatternsEditor({
 function CollectionsEditor({
   collections,
   networks,
+  ruleNetwork,
   onChange,
 }: {
   collections: PaymentReceiveRulePriceCollection[]
   networks: string[]
+  ruleNetwork: string
   onChange: (collections: PaymentReceiveRulePriceCollection[]) => void
 }) {
-  const [network, setNetwork] = React.useState(networks[0] ?? "")
+  const pickNetwork = (preferred: string) =>
+    networks.includes(preferred) ? preferred : (networks[0] ?? "")
+  const [network, setNetwork] = React.useState(() => pickNetwork(ruleNetwork))
+  // The picker follows the rule's network until the operator picks another.
+  const [followedNetwork, setFollowedNetwork] = React.useState(ruleNetwork)
+  if (followedNetwork !== ruleNetwork) {
+    setFollowedNetwork(ruleNetwork)
+    setNetwork(pickNetwork(ruleNetwork))
+  }
   const [draft, setDraft] = React.useState("")
   const [draftError, setDraftError] = React.useState<string | null>(null)
   const { collections: known } = useAgentCollections(
@@ -617,11 +544,11 @@ function CollectionsEditor({
     <div className="space-y-2">
       <p className="text-sm font-medium">Agents of collections</p>
       <p className="text-xs text-muted-foreground">
-        Every agent wallet of these collections gets this price, including
-        agents minted later. Prefer moderated collections: anyone can mint into
-        an open one.
+        Every agent in these collections, even future ones; prefer moderated
+        collections.{" "}
+        <DocsLink page="agent/payments" anchor="agents-of-a-collection" />
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Select value={network} onValueChange={setNetwork}>
           <SelectTrigger className="w-40" aria-label="Collection network">
             <SelectValue placeholder="Network" />
@@ -636,7 +563,7 @@ function CollectionsEditor({
         </Select>
         {known && known.length > 0 ? (
           <Select value="" onValueChange={add}>
-            <SelectTrigger className="flex-1" aria-label="Collection">
+            <SelectTrigger className="min-w-40 flex-1" aria-label="Collection">
               <SelectValue placeholder="Pick a collection" />
             </SelectTrigger>
             <SelectContent>
@@ -648,35 +575,35 @@ function CollectionsEditor({
               ))}
             </SelectContent>
           </Select>
-        ) : (
-          <>
-            <Input
-              className="font-mono text-xs"
-              aria-label="Collection address"
-              placeholder="0x… collection contract"
-              value={draft}
-              onChange={(event) => {
-                setDraft(event.target.value)
-                setDraftError(null)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault()
-                  add(draft)
-                }
-              }}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              disabled={draft.trim().length === 0}
-              onClick={() => add(draft)}
-            >
-              <Plus />
-              Add
-            </Button>
-          </>
-        )}
+        ) : null}
+      </div>
+      <div className="flex items-center gap-2">
+        <Input
+          className="font-mono text-xs"
+          aria-label="Collection address"
+          placeholder="0x… collection contract"
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            setDraftError(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              add(draft)
+            }
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={draft.trim().length === 0}
+          onClick={() => add(draft)}
+        >
+          <Plus />
+          Add
+        </Button>
       </div>
       {hasOpen ? (
         <p className="text-sm text-amber-600 dark:text-amber-400">
@@ -717,17 +644,4 @@ function CollectionsEditor({
       ) : null}
     </div>
   )
-}
-
-// firstErrorMessage digs through nested react-hook-form errors for the first message.
-function firstErrorMessage(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) return undefined
-  const message = (error as { message?: unknown }).message
-  if (typeof message === "string" && message.length > 0) return message
-  for (const [key, value] of Object.entries(error)) {
-    if (key === "ref") continue
-    const nested = firstErrorMessage(value)
-    if (nested) return nested
-  }
-  return undefined
 }

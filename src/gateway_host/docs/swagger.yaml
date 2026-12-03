@@ -804,6 +804,20 @@ definitions:
       windowSeconds:
         type: integer
     type: object
+  responses.PaymentTokenResponse:
+    properties:
+      assetTransferMethod:
+        enum:
+        - eip3009
+        - permit2
+        type: string
+      decimals:
+        type: integer
+      name:
+        type: string
+      symbol:
+        type: string
+    type: object
   responses.RefreshAuthResponse:
     properties:
       expiresAt:
@@ -2290,6 +2304,41 @@ paths:
       security:
       - BearerAuth: []
       summary: Update payment spend rule
+      tags:
+      - Config
+  /config/payment-tokens:
+    get:
+      parameters:
+      - in: query
+        name: asset
+        required: true
+        type: string
+      - in: query
+        name: network
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.PaymentTokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/errors.ValidationError'
+        "401":
+          description: missing_authorization or invalid_token
+          schema:
+            $ref: '#/definitions/errors.UnauthorizedError'
+        "502":
+          description: runtime_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      security:
+      - BearerAuth: []
+      summary: Get payment token
       tags:
       - Config
   /config/self-tools:

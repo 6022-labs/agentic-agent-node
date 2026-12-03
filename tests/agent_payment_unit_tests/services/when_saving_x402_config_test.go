@@ -26,7 +26,7 @@ func WhenSavingX402ConfigBeforeEach(t *testing.T) *WhenSavingX402ConfigTestingSu
 	mockController := gomock.NewController(t)
 
 	facilitators := &runtime_common_settings.PaymentReceiveSettings{}
-	mockErc20Validator := payment_interfaces_mocks.NewMockErc20ValidatorInterface(mockController)
+	mockErc20Requester := payment_interfaces_mocks.NewMockErc20RequesterInterface(mockController)
 	mockConfigRepository := payment_repositories_mocks.NewMockPaymentReceiveRuleX402ConfigRepositoryInterface(
 		mockController,
 	)
@@ -35,7 +35,7 @@ func WhenSavingX402ConfigBeforeEach(t *testing.T) *WhenSavingX402ConfigTestingSu
 		sut: services.NewX402PaymentReceiveMethodStrategy(
 			facilitators,
 			&runtime_common_settings.EvmChainsSettings{},
-			mockErc20Validator,
+			mockErc20Requester,
 			mockConfigRepository,
 		),
 		mockConfigRepository: mockConfigRepository,

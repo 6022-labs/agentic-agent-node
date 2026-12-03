@@ -29,20 +29,20 @@ const (
 type X402PaymentReceiveMethodStrategy struct {
 	paymentReceiveSettings                 *runtime_common_settings.PaymentReceiveSettings
 	evmChainsSettings                      *runtime_common_settings.EvmChainsSettings
-	erc20Validator                         payment_interfaces.Erc20ValidatorInterface
+	erc20Requester                         payment_interfaces.Erc20RequesterInterface
 	paymentReceiveRuleX402ConfigRepository repositories.PaymentReceiveRuleX402ConfigRepositoryInterface
 }
 
 func NewX402PaymentReceiveMethodStrategy(
 	paymentReceiveSettings *runtime_common_settings.PaymentReceiveSettings,
 	evmChainsSettings *runtime_common_settings.EvmChainsSettings,
-	erc20Validator payment_interfaces.Erc20ValidatorInterface,
+	erc20Requester payment_interfaces.Erc20RequesterInterface,
 	paymentReceiveRuleX402ConfigRepository repositories.PaymentReceiveRuleX402ConfigRepositoryInterface,
 ) *X402PaymentReceiveMethodStrategy {
 	return &X402PaymentReceiveMethodStrategy{
 		paymentReceiveSettings:                 paymentReceiveSettings,
 		evmChainsSettings:                      evmChainsSettings,
-		erc20Validator:                         erc20Validator,
+		erc20Requester:                         erc20Requester,
 		paymentReceiveRuleX402ConfigRepository: paymentReceiveRuleX402ConfigRepository,
 	}
 }
@@ -86,7 +86,7 @@ func (s *X402PaymentReceiveMethodStrategy) Validate(
 	}
 
 	// Detect the transfer method + domain on-chain; a wrong domain silently fails settlement.
-	method, eip712Name, eip712Version, err := s.erc20Validator.ValidateErc20(ctx, chainId, config.Asset)
+	token, err := s.erc20Requester.TokenOf(ctx, chainId, config.Asset)
 	var unavailableErr *errors.UnavailableError
 	if stderrors.As(err, &unavailableErr) {
 		return err
@@ -94,11 +94,11 @@ func (s *X402PaymentReceiveMethodStrategy) Validate(
 	if err != nil {
 		return errors.NewValidationError("config.asset", err.Error())
 	}
-	config.AssetTransferMethod = method
+	config.AssetTransferMethod = token.AssetTransferMethod
 	// Only eip3009 carries the token's EIP-712 domain; permit2 leaves it nil.
-	if method == enums.AssetTransferMethodEip3009 {
-		config.Eip712Name = &eip712Name
-		config.Eip712Version = &eip712Version
+	if token.AssetTransferMethod == enums.AssetTransferMethodEip3009 {
+		config.Eip712Name = &token.Eip712Name
+		config.Eip712Version = &token.Eip712Version
 	} else {
 		config.Eip712Name = nil
 		config.Eip712Version = nil

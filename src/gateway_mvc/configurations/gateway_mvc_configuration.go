@@ -84,6 +84,7 @@ func addPaymentConfiguration(container *dig.Container) {
 	provideController(container, payment.NewPaymentReceiveRuleController)
 	provideController(container, payment.NewPaymentSpendPolicyController)
 	provideController(container, payment.NewPaymentSpendRuleController)
+	provideController(container, payment.NewPaymentTokenController)
 }
 
 func addReasoningConfiguration(container *dig.Container) {

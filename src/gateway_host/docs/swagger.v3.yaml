@@ -840,6 +840,20 @@ components:
         windowSeconds:
           type: integer
       type: object
+    responses.PaymentTokenResponse:
+      properties:
+        assetTransferMethod:
+          enum:
+          - eip3009
+          - permit2
+          type: string
+        decimals:
+          type: integer
+        name:
+          type: string
+        symbol:
+          type: string
+      type: object
     responses.RefreshAuthResponse:
       properties:
         expiresAt:
@@ -2625,6 +2639,51 @@ paths:
       security:
       - BearerAuth: []
       summary: Update payment spend rule
+      tags:
+      - Config
+  /config/payment-tokens:
+    get:
+      parameters:
+      - in: query
+        name: network
+        required: true
+        schema:
+          form: network
+          type: string
+      - in: query
+        name: asset
+        required: true
+        schema:
+          form: asset
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.PaymentTokenResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ValidationError'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: missing_authorization or invalid_token
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: runtime_unavailable
+      security:
+      - BearerAuth: []
+      summary: Get payment token
       tags:
       - Config
   /config/self-tools:

@@ -2,8 +2,16 @@
 // (CAIP-2 ids, atomic units, full addresses) — these only shape what the
 // operator reads.
 
+import { getEvmChainConfig } from "@/configs/app-config"
 import { truncateEthAddress } from "@/lib/utils"
 import { findEvmNetwork } from "@/models/networks"
+
+// ANY_PATTERN matches every address: anyone pays, or anyone gets paid.
+export const ANY_PATTERN = ".*"
+
+// MAX_UINT256 is the largest amount the runtime stores.
+export const MAX_UINT256 =
+  115792089237316195423570985008687907853269984665640564039457584007913129639935n
 
 // Known tokens by CAIP-2 network and lowercase address: one address can be another token on another chain.
 const KNOWN_TOKENS: Record<string, { symbol: string; decimals: number }> = {
@@ -41,6 +49,13 @@ export function formatTokenAmount(amount: string, token?: TokenUnits): string {
     return `${amount} units`
   }
   return `${formatAtomicAmount(amount, token.decimals)} $${token.symbol}`
+}
+
+// default6022Token is the $6022 contract on a CAIP-2 network, or "" when the node knows none there.
+export function default6022Token(network: string): string {
+  return (
+    getEvmChainConfig(network.replace("eip155:", ""))?.token6022Address ?? ""
+  )
 }
 
 export function formatNetwork(network: string): string {
@@ -105,7 +120,7 @@ export const audienceLabel = (
   patterns: string[],
   anyoneLabel: string
 ): string =>
-  patterns.includes(".*")
+  patterns.includes(ANY_PATTERN)
     ? anyoneLabel
     : patterns.length === 1
       ? shortPattern(patterns[0])

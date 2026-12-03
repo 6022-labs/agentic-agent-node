@@ -21,6 +21,14 @@ const (
 	CallerIdScopes = "CallerId.Scopes"
 )
 
+// Defines values for EnumsAssetTransferMethod.
+const (
+	AssetTransferMethodEip3009 EnumsAssetTransferMethod = "eip3009"
+	AssetTransferMethodPermit2 EnumsAssetTransferMethod = "permit2"
+	Eip3009                    EnumsAssetTransferMethod = "eip3009"
+	Permit2                    EnumsAssetTransferMethod = "permit2"
+)
+
 // Defines values for EnumsLLMConnectionPlatform.
 const (
 	LLMConnectionPlatformAnthropic  EnumsLLMConnectionPlatform = "anthropic"
@@ -44,6 +52,9 @@ const (
 	PaymentReceiveAccessOutcomePayable         EnumsPaymentReceiveAccessOutcome = "payable"
 	PaymentReceiveAccessOutcomePaymentRequired EnumsPaymentReceiveAccessOutcome = "payment_required"
 )
+
+// EnumsAssetTransferMethod defines model for enums.AssetTransferMethod.
+type EnumsAssetTransferMethod string
 
 // EnumsLLMConnectionPlatform defines model for enums.LLMConnectionPlatform.
 type EnumsLLMConnectionPlatform string
@@ -563,6 +574,14 @@ type ResponsesPaymentSpendRuleWindowResponse struct {
 	WindowSeconds *int    `json:"windowSeconds,omitempty"`
 }
 
+// ResponsesPaymentTokenResponse defines model for responses.PaymentTokenResponse.
+type ResponsesPaymentTokenResponse struct {
+	AssetTransferMethod *EnumsAssetTransferMethod `json:"assetTransferMethod,omitempty"`
+	Decimals            *int                      `json:"decimals,omitempty"`
+	Name                *string                   `json:"name,omitempty"`
+	Symbol              *string                   `json:"symbol,omitempty"`
+}
+
 // ResponsesRegistrationStatusResponse defines model for responses.RegistrationStatusResponse.
 type ResponsesRegistrationStatusResponse struct {
 	EnsStatus  *string `json:"ensStatus,omitempty"`
@@ -739,6 +758,12 @@ type PutInternalConfigPaymentSpendPolicyRulesIdJSONBody struct {
 
 // PutInternalConfigPaymentSpendPolicyRulesIdJSONBody0 defines parameters for PutInternalConfigPaymentSpendPolicyRulesId.
 type PutInternalConfigPaymentSpendPolicyRulesIdJSONBody0 = map[string]interface{}
+
+// GetInternalConfigPaymentTokensParams defines parameters for GetInternalConfigPaymentTokens.
+type GetInternalConfigPaymentTokensParams struct {
+	Asset   string `form:"asset" json:"asset"`
+	Network string `form:"network" json:"network"`
+}
 
 // PutInternalConfigSelfToolsIdJSONBody defines parameters for PutInternalConfigSelfToolsId.
 type PutInternalConfigSelfToolsIdJSONBody struct {
@@ -1085,6 +1110,9 @@ type ClientInterface interface {
 	PutInternalConfigPaymentSpendPolicyRulesIdWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PutInternalConfigPaymentSpendPolicyRulesId(ctx context.Context, id string, body PutInternalConfigPaymentSpendPolicyRulesIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInternalConfigPaymentTokens request
+	GetInternalConfigPaymentTokens(ctx context.Context, params *GetInternalConfigPaymentTokensParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInternalConfigSelfTools request
 	GetInternalConfigSelfTools(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1720,6 +1748,18 @@ func (c *Client) PutInternalConfigPaymentSpendPolicyRulesIdWithBody(ctx context.
 
 func (c *Client) PutInternalConfigPaymentSpendPolicyRulesId(ctx context.Context, id string, body PutInternalConfigPaymentSpendPolicyRulesIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutInternalConfigPaymentSpendPolicyRulesIdRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInternalConfigPaymentTokens(ctx context.Context, params *GetInternalConfigPaymentTokensParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInternalConfigPaymentTokensRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3190,6 +3230,63 @@ func NewPutInternalConfigPaymentSpendPolicyRulesIdRequestWithBody(server string,
 	return req, nil
 }
 
+// NewGetInternalConfigPaymentTokensRequest generates requests for GetInternalConfigPaymentTokens
+func NewGetInternalConfigPaymentTokensRequest(server string, params *GetInternalConfigPaymentTokensParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/config/payment-tokens")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "asset", runtime.ParamLocationQuery, params.Asset); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
+				}
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "network", runtime.ParamLocationQuery, params.Network); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
+				}
+			}
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetInternalConfigSelfToolsRequest generates requests for GetInternalConfigSelfTools
 func NewGetInternalConfigSelfToolsRequest(server string) (*http.Request, error) {
 	var err error
@@ -3887,6 +3984,9 @@ type ClientWithResponsesInterface interface {
 	PutInternalConfigPaymentSpendPolicyRulesIdWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutInternalConfigPaymentSpendPolicyRulesIdResponse, error)
 
 	PutInternalConfigPaymentSpendPolicyRulesIdWithResponse(ctx context.Context, id string, body PutInternalConfigPaymentSpendPolicyRulesIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PutInternalConfigPaymentSpendPolicyRulesIdResponse, error)
+
+	// GetInternalConfigPaymentTokensWithResponse request
+	GetInternalConfigPaymentTokensWithResponse(ctx context.Context, params *GetInternalConfigPaymentTokensParams, reqEditors ...RequestEditorFn) (*GetInternalConfigPaymentTokensResponse, error)
 
 	// GetInternalConfigSelfToolsWithResponse request
 	GetInternalConfigSelfToolsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInternalConfigSelfToolsResponse, error)
@@ -4819,6 +4919,30 @@ func (r PutInternalConfigPaymentSpendPolicyRulesIdResponse) StatusCode() int {
 	return 0
 }
 
+type GetInternalConfigPaymentTokensResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ResponsesPaymentTokenResponse
+	JSON400      *ErrorsValidationError
+	JSON502      *ErrorsUnavailableError
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInternalConfigPaymentTokensResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInternalConfigPaymentTokensResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type GetInternalConfigSelfToolsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -5569,6 +5693,15 @@ func (c *ClientWithResponses) PutInternalConfigPaymentSpendPolicyRulesIdWithResp
 		return nil, err
 	}
 	return ParsePutInternalConfigPaymentSpendPolicyRulesIdResponse(rsp)
+}
+
+// GetInternalConfigPaymentTokensWithResponse request returning *GetInternalConfigPaymentTokensResponse
+func (c *ClientWithResponses) GetInternalConfigPaymentTokensWithResponse(ctx context.Context, params *GetInternalConfigPaymentTokensParams, reqEditors ...RequestEditorFn) (*GetInternalConfigPaymentTokensResponse, error) {
+	rsp, err := c.GetInternalConfigPaymentTokens(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInternalConfigPaymentTokensResponse(rsp)
 }
 
 // GetInternalConfigSelfToolsWithResponse request returning *GetInternalConfigSelfToolsResponse
@@ -7263,6 +7396,46 @@ func ParsePutInternalConfigPaymentSpendPolicyRulesIdResponse(rsp *http.Response)
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInternalConfigPaymentTokensResponse parses an HTTP response from a GetInternalConfigPaymentTokensWithResponse call
+func ParseGetInternalConfigPaymentTokensResponse(rsp *http.Response) (*GetInternalConfigPaymentTokensResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInternalConfigPaymentTokensResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResponsesPaymentTokenResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorsValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorsUnavailableError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"
+	payment_helpers "github.com/6022-labs/agentic-agent-node/src/agent_payment/helpers"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/repositories"
@@ -23,9 +24,6 @@ import (
 
 // signerClockAheadTolerance lets a signer whose clock runs ahead still sign for the full maxTimeoutSeconds.
 const signerClockAheadTolerance = 30 * time.Second
-
-// everyoneAddressPattern marks a price as public: only these are advertised in a 402.
-const everyoneAddressPattern = ".*"
 
 // x402ReceiveOffer pairs a price with the token it settles in.
 type x402ReceiveOffer struct {
@@ -264,7 +262,7 @@ func (e *X402PaymentReceivePolicyEvaluator) advertisedRequirements(
 
 func (e *X402PaymentReceivePolicyEvaluator) isPublic(price *models.PaymentReceiveRulePrice) bool {
 	for _, pattern := range price.AddressPatterns {
-		if pattern == everyoneAddressPattern {
+		if pattern == payment_helpers.EveryonePattern {
 			return true
 		}
 	}

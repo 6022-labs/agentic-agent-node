@@ -281,6 +281,7 @@ func TestWhenCreatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenCreatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 			request := generateSavePaymentReceiveRuleRequestWithCollection(common_tests.RandomEthAddress())
+			request.Prices[0].AddressPatterns = nil
 			request.Prices[0].Collections = []requests.SavePaymentReceiveRulePriceCollectionRequest{
 				{Network: "eip155:137", Address: strings.ToLower(common_tests.RandomEthAddress().Hex())},
 			}

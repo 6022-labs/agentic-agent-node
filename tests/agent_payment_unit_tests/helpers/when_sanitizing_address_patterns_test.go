@@ -102,7 +102,7 @@ func TestWhenSanitizingAddressPatterns(t *testing.T) {
 	t.Run("Given anyone among other patterns", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should keep only anyone", func(t *testing.T) {
+		t.Run("Should return a ValidationError on the given field", func(t *testing.T) {
 			t.Parallel()
 
 			patterns, err := helpers.SanitizeAddressPatterns(
@@ -110,8 +110,10 @@ func TestWhenSanitizingAddressPatterns(t *testing.T) {
 				[]string{strings.ToLower(common_tests.RandomEthAddress().Hex()), ".*"},
 			)
 
-			assert.NoError(t, err)
-			assert.Equal(t, []string{".*"}, patterns)
+			assert.Nil(t, patterns)
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationErr)
+			assert.Equal(t, "field", validationErr.Field)
 		})
 	})
 }

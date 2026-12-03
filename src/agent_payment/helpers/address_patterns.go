@@ -8,8 +8,8 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// everyonePattern covers every address, so any pattern beside it is noise.
-const everyonePattern = ".*"
+// EveryonePattern covers every address: a price holding it is public and advertised in a 402.
+const EveryonePattern = ".*"
 
 // MatchesAddressPatterns full-matches the lowercased address; patterns run as written, so uppercase hex never matches.
 func MatchesAddressPatterns(patterns []string, address string) bool {
@@ -26,7 +26,7 @@ func MatchesAddressPatterns(patterns []string, address string) bool {
 	return false
 }
 
-// SanitizeAddressPatterns trims, validates, lowercases plain addresses and dedupes; errors name field.
+// SanitizeAddressPatterns trims, validates, lowercases and dedupes; refuses EveryonePattern beside others.
 func SanitizeAddressPatterns(field string, patterns []string) ([]string, error) {
 	sanitized := make([]string, 0, len(patterns))
 	seen := make(map[string]bool, len(patterns))
@@ -48,8 +48,8 @@ func SanitizeAddressPatterns(field string, patterns []string) ([]string, error) 
 		seen[trimmed] = true
 		sanitized = append(sanitized, trimmed)
 	}
-	if seen[everyonePattern] {
-		return []string{everyonePattern}, nil
+	if seen[EveryonePattern] && len(sanitized) > 1 {
+		return nil, errors.NewValidationError(field, "\".*\" already covers everyone; remove the other patterns")
 	}
 	return sanitized, nil
 }
