@@ -1,6 +1,114 @@
 {
     "components": {
         "schemas": {
+            "a2a.Message": {
+                "properties": {
+                    "contextId": {
+                        "type": "string"
+                    },
+                    "messageId": {
+                        "type": "string"
+                    },
+                    "parts": {
+                        "items": {
+                            "$ref": "#/components/schemas/a2a.Part"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "role": {
+                        "type": "string"
+                    },
+                    "taskId": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "a2a.Method": {
+                "enum": [
+                    "SendMessage",
+                    "SendStreamingMessage",
+                    "GetTask",
+                    "ListTasks",
+                    "CancelTask",
+                    "SubscribeToTask",
+                    "CreateTaskPushNotificationConfig",
+                    "GetTaskPushNotificationConfig",
+                    "ListTaskPushNotificationConfigs",
+                    "DeleteTaskPushNotificationConfig",
+                    "GetExtendedAgentCard"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "MethodSendMessage",
+                    "MethodSendStreamingMessage",
+                    "MethodGetTask",
+                    "MethodListTasks",
+                    "MethodCancelTask",
+                    "MethodSubscribeToTask",
+                    "MethodCreateTaskPushNotificationConfig",
+                    "MethodGetTaskPushNotificationConfig",
+                    "MethodListTaskPushNotificationConfigs",
+                    "MethodDeleteTaskPushNotificationConfig",
+                    "MethodGetExtendedAgentCard"
+                ]
+            },
+            "a2a.Params": {
+                "properties": {
+                    "message": {
+                        "$ref": "#/components/schemas/a2a.Message"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "a2a.Part": {
+                "properties": {
+                    "data": {
+                        "type": "object"
+                    },
+                    "raw": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "a2a.Request": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "jsonrpc": {
+                        "type": "string"
+                    },
+                    "method": {
+                        "$ref": "#/components/schemas/a2a.Method"
+                    },
+                    "params": {
+                        "$ref": "#/components/schemas/a2a.Params"
+                    }
+                },
+                "type": "object"
+            },
+            "a2a.Response": {
+                "properties": {
+                    "id": {},
+                    "jsonrpc": {
+                        "type": "string"
+                    },
+                    "result": {}
+                },
+                "type": "object"
+            },
             "enums.MessageRole": {
                 "enum": [
                     "user",
@@ -109,108 +217,6 @@
                     },
                     "network": {
                         "type": "string"
-                    }
-                },
-                "type": "object"
-            },
-            "requests.A2AMessage": {
-                "properties": {
-                    "contextId": {
-                        "type": "string"
-                    },
-                    "messageId": {
-                        "type": "string"
-                    },
-                    "parts": {
-                        "items": {
-                            "$ref": "#/components/schemas/requests.A2APart"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "role": {
-                        "type": "string"
-                    },
-                    "taskId": {
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            },
-            "requests.A2AMessageSendParams": {
-                "properties": {
-                    "message": {
-                        "$ref": "#/components/schemas/requests.A2AMessage"
-                    },
-                    "pageSize": {
-                        "type": "integer"
-                    }
-                },
-                "type": "object"
-            },
-            "requests.A2AMethod": {
-                "enum": [
-                    "SendMessage",
-                    "SendStreamingMessage",
-                    "GetTask",
-                    "ListTasks",
-                    "CancelTask",
-                    "SubscribeToTask",
-                    "CreateTaskPushNotificationConfig",
-                    "GetTaskPushNotificationConfig",
-                    "ListTaskPushNotificationConfigs",
-                    "DeleteTaskPushNotificationConfig",
-                    "GetExtendedAgentCard"
-                ],
-                "type": "string",
-                "x-enum-varnames": [
-                    "A2AMethodSendMessage",
-                    "A2AMethodSendStreamingMessage",
-                    "A2AMethodGetTask",
-                    "A2AMethodListTasks",
-                    "A2AMethodCancelTask",
-                    "A2AMethodSubscribeToTask",
-                    "A2AMethodCreateTaskPushNotificationConfig",
-                    "A2AMethodGetTaskPushNotificationConfig",
-                    "A2AMethodListTaskPushNotificationConfigs",
-                    "A2AMethodDeleteTaskPushNotificationConfig",
-                    "A2AMethodGetExtendedAgentCard"
-                ]
-            },
-            "requests.A2APart": {
-                "properties": {
-                    "data": {
-                        "type": "object"
-                    },
-                    "raw": {
-                        "type": "string"
-                    },
-                    "text": {
-                        "type": "string"
-                    },
-                    "url": {
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            },
-            "requests.A2ARequest": {
-                "properties": {
-                    "id": {
-                        "items": {
-                            "type": "integer"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "jsonrpc": {
-                        "type": "string"
-                    },
-                    "method": {
-                        "$ref": "#/components/schemas/requests.A2AMethod"
-                    },
-                    "params": {
-                        "$ref": "#/components/schemas/requests.A2AMessageSendParams"
                     }
                 },
                 "type": "object"
@@ -547,22 +553,6 @@
                     "signature": {
                         "type": "string"
                     }
-                },
-                "type": "object"
-            },
-            "responses.A2AResponse": {
-                "properties": {
-                    "id": {
-                        "items": {
-                            "type": "integer"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "jsonrpc": {
-                        "type": "string"
-                    },
-                    "result": {}
                 },
                 "type": "object"
             },
@@ -1739,7 +1729,7 @@
                                         "type": "object"
                                     },
                                     {
-                                        "$ref": "#/components/schemas/requests.A2ARequest",
+                                        "$ref": "#/components/schemas/a2a.Request",
                                         "summary": "request",
                                         "description": "JSON-RPC request"
                                     }
@@ -1755,7 +1745,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/responses.A2AResponse"
+                                    "$ref": "#/components/schemas/a2a.Response"
                                 }
                             }
                         },
@@ -4276,19 +4266,19 @@
                 "parameters": [
                     {
                         "in": "query",
-                        "name": "asset",
+                        "name": "network",
                         "required": true,
                         "schema": {
-                            "form": "asset",
+                            "form": "network",
                             "type": "string"
                         }
                     },
                     {
                         "in": "query",
-                        "name": "network",
+                        "name": "asset",
                         "required": true,
                         "schema": {
-                            "form": "network",
+                            "form": "asset",
                             "type": "string"
                         }
                     }

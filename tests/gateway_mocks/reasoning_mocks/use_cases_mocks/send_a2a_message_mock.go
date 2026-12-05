@@ -43,10 +43,10 @@ func (m *MockSendA2AMessageInterface) EXPECT() *MockSendA2AMessageInterfaceMockR
 }
 
 // Execute mocks base method.
-func (m *MockSendA2AMessageInterface) Execute(ctx context.Context, request *requests.A2ARequest) (*responses.A2AResponse, error) {
+func (m *MockSendA2AMessageInterface) Execute(ctx context.Context, request *requests.SendA2AMessageRequest) (*responses.SendA2AMessageResponse, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Execute", ctx, request)
-	ret0, _ := ret[0].(*responses.A2AResponse)
+	ret0, _ := ret[0].(*responses.SendA2AMessageResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

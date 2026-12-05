@@ -67,6 +67,13 @@ func AddAgentReasoningConfiguration(container *dig.Container) {
 	}
 
 	if err := container.Provide(
+		services.NewAgentContextLoader,
+		dig.As(new(interfaces.AgentContextLoaderInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
 		services.NewResponseDriver,
 		dig.As(new(interfaces.ResponseDriverInterface)),
 	); err != nil {
@@ -76,6 +83,13 @@ func AddAgentReasoningConfiguration(container *dig.Container) {
 	if err := container.Provide(
 		use_cases.NewCreateResponse,
 		dig.As(new(use_cases.CreateResponseInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
+		use_cases.NewHandleA2AMessage,
+		dig.As(new(use_cases.HandleA2AMessageInterface)),
 	); err != nil {
 		panic(err)
 	}

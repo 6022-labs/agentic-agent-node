@@ -1,6 +1,13 @@
 package responses
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/requests"
+	"github.com/google/uuid"
+)
 
 // OutputContent is one content part of an output message (OpenAI: output_text).
 type OutputContent struct {
@@ -51,4 +58,42 @@ type CreateResponseResponse struct {
 	Error              *ResponseError    `json:"error"`
 	// PaymentReceipt is in its method's shape (x402: a SettleResponse); paid calls only.
 	PaymentReceipt json.RawMessage `json:"paymentReceipt,omitempty" swaggertype:"object"`
+}
+
+// FromTurn answers with the conversation key as the response id, so callers continue via previous_response_id.
+func (r *CreateResponseResponse) FromTurn(
+	request *requests.CreateResponseRequest,
+	result *interfaces.ResponseTurnResult,
+) {
+	r.Id = result.ConversationKey
+	r.Object = "response"
+	r.CreatedAt = time.Now().Unix()
+	r.Status = "incomplete"
+	r.Model = request.Model
+	r.Output = []OutputItem{}
+	r.Conversation = &ConversationRef{Id: result.ConversationKey}
+	r.Metadata = request.Metadata
+	r.PaymentReceipt = result.PaymentReceipt
+	if previous := request.PreviousResponseId; previous != "" {
+		r.PreviousResponseId = &previous
+	}
+
+	if result.Completed {
+		r.Status = "completed"
+		r.Output = []OutputItem{
+			{
+				Type:   "message",
+				Id:     "msg_" + uuid.NewString(),
+				Status: "completed",
+				Role:   "assistant",
+				Content: []OutputContent{
+					{
+						Type:        "output_text",
+						Text:        result.Reply,
+						Annotations: []any{},
+					},
+				},
+			},
+		}
+	}
 }

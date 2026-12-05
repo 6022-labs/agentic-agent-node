@@ -8,13 +8,14 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
 )
 
-type CreateResponsePaymentRequest struct {
+// TurnPaymentRequest is a verified payment the turn settles once it succeeds.
+type TurnPaymentRequest struct {
 	Method       enums.PaymentMethod `json:"method"`
 	Payload      json.RawMessage     `json:"payload"      swaggertype:"object"`
 	Requirements json.RawMessage     `json:"requirements" swaggertype:"object"`
 }
 
-func (p *CreateResponsePaymentRequest) ValidateAndSanitize() error {
+func (p *TurnPaymentRequest) ValidateAndSanitize() error {
 	if err := p.Method.Set(p.Method.String()); err != nil {
 		return errors.NewValidationError(
 			"payment.method",
@@ -30,7 +31,10 @@ func (p *CreateResponsePaymentRequest) ValidateAndSanitize() error {
 	return nil
 }
 
-func (p *CreateResponsePaymentRequest) ToPayment() *payment_interfaces.PaymentReceivePayment {
+func (p *TurnPaymentRequest) ToPayment() *payment_interfaces.PaymentReceivePayment {
+	if p == nil {
+		return nil
+	}
 	return &payment_interfaces.PaymentReceivePayment{
 		Method:       p.Method,
 		Payload:      p.Payload,

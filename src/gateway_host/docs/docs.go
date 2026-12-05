@@ -123,7 +123,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/requests.A2ARequest"
+                            "$ref": "#/definitions/a2a.Request"
                         }
                     }
                 ],
@@ -131,7 +131,7 @@ const docTemplate = `{
                     "200": {
                         "description": "result (SendMessageResult, ListTasksResult) or a JSON-RPC error",
                         "schema": {
-                            "$ref": "#/definitions/responses.A2AResponse"
+                            "$ref": "#/definitions/a2a.Response"
                         },
                         "headers": {
                             "PAYMENT-RESPONSE": {
@@ -2624,6 +2624,113 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "a2a.Message": {
+            "type": "object",
+            "properties": {
+                "contextId": {
+                    "type": "string"
+                },
+                "messageId": {
+                    "type": "string"
+                },
+                "parts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/a2a.Part"
+                    }
+                },
+                "role": {
+                    "type": "string"
+                },
+                "taskId": {
+                    "type": "string"
+                }
+            }
+        },
+        "a2a.Method": {
+            "type": "string",
+            "enum": [
+                "SendMessage",
+                "SendStreamingMessage",
+                "GetTask",
+                "ListTasks",
+                "CancelTask",
+                "SubscribeToTask",
+                "CreateTaskPushNotificationConfig",
+                "GetTaskPushNotificationConfig",
+                "ListTaskPushNotificationConfigs",
+                "DeleteTaskPushNotificationConfig",
+                "GetExtendedAgentCard"
+            ],
+            "x-enum-varnames": [
+                "MethodSendMessage",
+                "MethodSendStreamingMessage",
+                "MethodGetTask",
+                "MethodListTasks",
+                "MethodCancelTask",
+                "MethodSubscribeToTask",
+                "MethodCreateTaskPushNotificationConfig",
+                "MethodGetTaskPushNotificationConfig",
+                "MethodListTaskPushNotificationConfigs",
+                "MethodDeleteTaskPushNotificationConfig",
+                "MethodGetExtendedAgentCard"
+            ]
+        },
+        "a2a.Params": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "$ref": "#/definitions/a2a.Message"
+                },
+                "pageSize": {
+                    "type": "integer"
+                }
+            }
+        },
+        "a2a.Part": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "object"
+                },
+                "raw": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "a2a.Request": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "jsonrpc": {
+                    "type": "string"
+                },
+                "method": {
+                    "$ref": "#/definitions/a2a.Method"
+                },
+                "params": {
+                    "$ref": "#/definitions/a2a.Params"
+                }
+            }
+        },
+        "a2a.Response": {
+            "type": "object",
+            "properties": {
+                "id": {},
+                "jsonrpc": {
+                    "type": "string"
+                },
+                "result": {}
+            }
+        },
         "enums.MessageRole": {
             "type": "string",
             "enum": [
@@ -2731,106 +2838,6 @@ const docTemplate = `{
                 },
                 "network": {
                     "type": "string"
-                }
-            }
-        },
-        "requests.A2AMessage": {
-            "type": "object",
-            "properties": {
-                "contextId": {
-                    "type": "string"
-                },
-                "messageId": {
-                    "type": "string"
-                },
-                "parts": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/requests.A2APart"
-                    }
-                },
-                "role": {
-                    "type": "string"
-                },
-                "taskId": {
-                    "type": "string"
-                }
-            }
-        },
-        "requests.A2AMessageSendParams": {
-            "type": "object",
-            "properties": {
-                "message": {
-                    "$ref": "#/definitions/requests.A2AMessage"
-                },
-                "pageSize": {
-                    "type": "integer"
-                }
-            }
-        },
-        "requests.A2AMethod": {
-            "type": "string",
-            "enum": [
-                "SendMessage",
-                "SendStreamingMessage",
-                "GetTask",
-                "ListTasks",
-                "CancelTask",
-                "SubscribeToTask",
-                "CreateTaskPushNotificationConfig",
-                "GetTaskPushNotificationConfig",
-                "ListTaskPushNotificationConfigs",
-                "DeleteTaskPushNotificationConfig",
-                "GetExtendedAgentCard"
-            ],
-            "x-enum-varnames": [
-                "A2AMethodSendMessage",
-                "A2AMethodSendStreamingMessage",
-                "A2AMethodGetTask",
-                "A2AMethodListTasks",
-                "A2AMethodCancelTask",
-                "A2AMethodSubscribeToTask",
-                "A2AMethodCreateTaskPushNotificationConfig",
-                "A2AMethodGetTaskPushNotificationConfig",
-                "A2AMethodListTaskPushNotificationConfigs",
-                "A2AMethodDeleteTaskPushNotificationConfig",
-                "A2AMethodGetExtendedAgentCard"
-            ]
-        },
-        "requests.A2APart": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "type": "object"
-                },
-                "raw": {
-                    "type": "string"
-                },
-                "text": {
-                    "type": "string"
-                },
-                "url": {
-                    "type": "string"
-                }
-            }
-        },
-        "requests.A2ARequest": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "jsonrpc": {
-                    "type": "string"
-                },
-                "method": {
-                    "$ref": "#/definitions/requests.A2AMethod"
-                },
-                "params": {
-                    "$ref": "#/definitions/requests.A2AMessageSendParams"
                 }
             }
         },
@@ -3159,21 +3166,6 @@ const docTemplate = `{
                 "signature": {
                     "type": "string"
                 }
-            }
-        },
-        "responses.A2AResponse": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "jsonrpc": {
-                    "type": "string"
-                },
-                "result": {}
             }
         },
         "responses.Agent6022Endpoints": {

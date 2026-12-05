@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
+	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
 )
 
@@ -25,7 +25,7 @@ type CreateResponseRequest struct {
 	Stream             bool              `json:"stream,omitempty"`
 	Metadata           map[string]string `json:"metadata,omitempty"`
 	// Payment is settled only after a successful turn.
-	Payment *CreateResponsePaymentRequest `json:"payment,omitempty"`
+	Payment *TurnPaymentRequest `json:"payment,omitempty"`
 }
 
 type InputMessage struct {
@@ -33,9 +33,6 @@ type InputMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
-
-// ConversationKeyMaxLength matches the conversations.id column.
-const ConversationKeyMaxLength = 128
 
 type ConversationRef struct {
 	Id string `json:"id"`
@@ -51,6 +48,20 @@ func (r *CreateResponseRequest) ConversationKey() string {
 		return strings.TrimSpace(r.Conversation.Id)
 	}
 	return ""
+}
+
+func (r *CreateResponseRequest) ToTurn() *interfaces.ResponseTurn {
+	inputs := make([]interfaces.ResponseTurnInput, 0, len(r.Input))
+	for _, message := range r.Input {
+		inputs = append(inputs, interfaces.ResponseTurnInput{Role: message.Role, Content: message.Content})
+	}
+	return &interfaces.ResponseTurn{
+		ConversationKey: r.ConversationKey(),
+		Instructions:    r.Instructions,
+		Model:           r.Model,
+		Inputs:          inputs,
+		Payment:         r.Payment.ToPayment(),
+	}
 }
 
 // inputRoles excludes system (session context only enters via instructions) and tool (orphan rows break pairing).
@@ -81,12 +92,6 @@ func (r *CreateResponseRequest) ValidateAndSanitize() error {
 				),
 			)
 		}
-	}
-	if utf8.RuneCountInString(r.ConversationKey()) > ConversationKeyMaxLength {
-		return errors.NewValidationError(
-			"conversation",
-			"key must be at most "+strconv.Itoa(ConversationKeyMaxLength)+" characters",
-		)
 	}
 	if r.Payment != nil {
 		return r.Payment.ValidateAndSanitize()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/6022-labs/agentic-agent-node/src/common/a2a"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -65,11 +66,11 @@ func (suite *WhenSendingA2AMessageTestingSuite) send(
 		JsonRpc: "2.0",
 		Id:      "request-1",
 		Method:  "SendMessage",
-		Params: models.ExternalA2AMessageSendParams{
-			Message: models.ExternalA2AMessage{
+		Params: a2a.Params{
+			Message: a2a.Message{
 				MessageId: "message-1",
 				Role:      "ROLE_USER",
-				Parts:     []models.ExternalA2APart{{Text: "hello"}},
+				Parts:     []a2a.Part{{Text: "hello"}},
 			},
 		},
 	}, paymentSignature, signInWithX)

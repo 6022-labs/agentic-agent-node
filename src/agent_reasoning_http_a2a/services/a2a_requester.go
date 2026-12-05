@@ -10,14 +10,10 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_a2a/clients"
 	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_a2a/metrics/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_a2a/models"
+	"github.com/6022-labs/agentic-agent-node/src/common/a2a"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 	"github.com/google/uuid"
 )
-
-// a2aMethodSendMessage is the only method 6022 agents answer; the "message/send" spelling is rejected.
-const a2aMethodSendMessage = "SendMessage"
-
-const a2aRoleUser = "ROLE_USER"
 
 type A2ARequester struct {
 	a2aClient  clients.A2AClientInterface
@@ -58,12 +54,12 @@ func (r *A2ARequester) SendMessage(
 	request := &models.ExternalA2ARequest{
 		JsonRpc: "2.0",
 		Id:      uuid.NewString(),
-		Method:  a2aMethodSendMessage,
-		Params: models.ExternalA2AMessageSendParams{
-			Message: models.ExternalA2AMessage{
+		Method:  a2a.MethodSendMessage,
+		Params: a2a.Params{
+			Message: a2a.Message{
 				MessageId: uuid.NewString(),
-				Role:      a2aRoleUser,
-				Parts:     []models.ExternalA2APart{{Text: message}},
+				Role:      a2a.RoleUser,
+				Parts:     []a2a.Part{{Text: message}},
 				ContextId: contextId,
 			},
 		},

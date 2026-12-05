@@ -15,6 +15,57 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/internal/a2a": {
+            "post": {
+                "security": [
+                    {
+                        "CallerId": []
+                    }
+                ],
+                "description": "JSON-RPC 2.0, A2A v1.0: SendMessage runs one agent turn, settling its payment if any; ListTasks,\nGetTask and CancelTask answer an agent that keeps no tasks; streaming, push notifications and the\nextended card are unsupported. JSON-RPC failures come back in response with HTTP 200.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Internal"
+                ],
+                "summary": "Internal A2A JSON-RPC call",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "A2A protocol version; only 1.0 is served",
+                        "name": "A2A-Version",
+                        "in": "header"
+                    },
+                    {
+                        "description": "JSON-RPC request and verified payment",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requests.HandleA2AMessageRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "JSON-RPC answer, whether a turn ran, payment receipt",
+                        "schema": {
+                            "$ref": "#/definitions/responses.HandleA2AMessageResponse"
+                        }
+                    },
+                    "402": {
+                        "description": "settlement_failed or payment_authorization_expired",
+                        "schema": {
+                            "$ref": "#/definitions/errors.PaymentRequiredError"
+                        }
+                    }
+                }
+            }
+        },
         "/internal/agent/collections": {
             "get": {
                 "produces": [
@@ -2174,6 +2225,113 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "a2a.Message": {
+            "type": "object",
+            "properties": {
+                "contextId": {
+                    "type": "string"
+                },
+                "messageId": {
+                    "type": "string"
+                },
+                "parts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/a2a.Part"
+                    }
+                },
+                "role": {
+                    "type": "string"
+                },
+                "taskId": {
+                    "type": "string"
+                }
+            }
+        },
+        "a2a.Method": {
+            "type": "string",
+            "enum": [
+                "SendMessage",
+                "SendStreamingMessage",
+                "GetTask",
+                "ListTasks",
+                "CancelTask",
+                "SubscribeToTask",
+                "CreateTaskPushNotificationConfig",
+                "GetTaskPushNotificationConfig",
+                "ListTaskPushNotificationConfigs",
+                "DeleteTaskPushNotificationConfig",
+                "GetExtendedAgentCard"
+            ],
+            "x-enum-varnames": [
+                "MethodSendMessage",
+                "MethodSendStreamingMessage",
+                "MethodGetTask",
+                "MethodListTasks",
+                "MethodCancelTask",
+                "MethodSubscribeToTask",
+                "MethodCreateTaskPushNotificationConfig",
+                "MethodGetTaskPushNotificationConfig",
+                "MethodListTaskPushNotificationConfigs",
+                "MethodDeleteTaskPushNotificationConfig",
+                "MethodGetExtendedAgentCard"
+            ]
+        },
+        "a2a.Params": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "$ref": "#/definitions/a2a.Message"
+                },
+                "pageSize": {
+                    "type": "integer"
+                }
+            }
+        },
+        "a2a.Part": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "object"
+                },
+                "raw": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "a2a.Request": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "jsonrpc": {
+                    "type": "string"
+                },
+                "method": {
+                    "$ref": "#/definitions/a2a.Method"
+                },
+                "params": {
+                    "$ref": "#/definitions/a2a.Params"
+                }
+            }
+        },
+        "a2a.Response": {
+            "type": "object",
+            "properties": {
+                "id": {},
+                "jsonrpc": {
+                    "type": "string"
+                },
+                "result": {}
+            }
+        },
         "enums.AssetTransferMethod": {
             "type": "string",
             "enum": [
@@ -2408,20 +2566,6 @@ const docTemplate = `{
                 }
             }
         },
-        "requests.CreateResponsePaymentRequest": {
-            "type": "object",
-            "properties": {
-                "method": {
-                    "$ref": "#/definitions/enums.PaymentMethod"
-                },
-                "payload": {
-                    "type": "object"
-                },
-                "requirements": {
-                    "type": "object"
-                }
-            }
-        },
         "requests.CreateResponseRequest": {
             "type": "object",
             "properties": {
@@ -2453,7 +2597,7 @@ const docTemplate = `{
                     "description": "Payment is settled only after a successful turn.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/requests.CreateResponsePaymentRequest"
+                            "$ref": "#/definitions/requests.TurnPaymentRequest"
                         }
                     ]
                 },
@@ -2488,6 +2632,22 @@ const docTemplate = `{
                 },
                 "url": {
                     "type": "string"
+                }
+            }
+        },
+        "requests.HandleA2AMessageRequest": {
+            "type": "object",
+            "properties": {
+                "payment": {
+                    "description": "Payment is settled only by a SendMessage turn that succeeds.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/requests.TurnPaymentRequest"
+                        }
+                    ]
+                },
+                "request": {
+                    "$ref": "#/definitions/a2a.Request"
                 }
             }
         },
@@ -2641,6 +2801,20 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "card": {
+                    "type": "object"
+                }
+            }
+        },
+        "requests.TurnPaymentRequest": {
+            "type": "object",
+            "properties": {
+                "method": {
+                    "$ref": "#/definitions/enums.PaymentMethod"
+                },
+                "payload": {
+                    "type": "object"
+                },
+                "requirements": {
                     "type": "object"
                 }
             }
@@ -3024,6 +3198,27 @@ const docTemplate = `{
                 },
                 "tokenId": {
                     "type": "integer"
+                }
+            }
+        },
+        "responses.HandleA2AMessageResponse": {
+            "type": "object",
+            "properties": {
+                "paymentReceipt": {
+                    "description": "PaymentReceipt is in its method's shape (x402: a SettleResponse); paid turns only.",
+                    "type": "object"
+                },
+                "response": {
+                    "description": "Response's Result is a SendMessageResult or a ListTasksResult; a failed call carries a JSON-RPC error instead.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/a2a.Response"
+                        }
+                    ]
+                },
+                "turnServed": {
+                    "description": "TurnServed is true only when the call ran an agent turn, the one call a payment may settle.",
+                    "type": "boolean"
                 }
             }
         },

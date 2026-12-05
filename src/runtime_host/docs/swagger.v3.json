@@ -1,6 +1,115 @@
 {
     "components": {
         "schemas": {
+            "a2a.Message": {
+                "properties": {
+                    "contextId": {
+                        "type": "string"
+                    },
+                    "messageId": {
+                        "type": "string"
+                    },
+                    "parts": {
+                        "items": {
+                            "$ref": "#/components/schemas/a2a.Part"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "role": {
+                        "type": "string"
+                    },
+                    "taskId": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "a2a.Method": {
+                "enum": [
+                    "SendMessage",
+                    "SendStreamingMessage",
+                    "GetTask",
+                    "ListTasks",
+                    "CancelTask",
+                    "SubscribeToTask",
+                    "CreateTaskPushNotificationConfig",
+                    "GetTaskPushNotificationConfig",
+                    "ListTaskPushNotificationConfigs",
+                    "DeleteTaskPushNotificationConfig",
+                    "GetExtendedAgentCard"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "MethodSendMessage",
+                    "MethodSendStreamingMessage",
+                    "MethodGetTask",
+                    "MethodListTasks",
+                    "MethodCancelTask",
+                    "MethodSubscribeToTask",
+                    "MethodCreateTaskPushNotificationConfig",
+                    "MethodGetTaskPushNotificationConfig",
+                    "MethodListTaskPushNotificationConfigs",
+                    "MethodDeleteTaskPushNotificationConfig",
+                    "MethodGetExtendedAgentCard"
+                ]
+            },
+            "a2a.Params": {
+                "properties": {
+                    "message": {
+                        "$ref": "#/components/schemas/a2a.Message"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "a2a.Part": {
+                "properties": {
+                    "data": {
+                        "type": "object"
+                    },
+                    "raw": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "a2a.Request": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "jsonrpc": {
+                        "type": "string"
+                    },
+                    "method": {
+                        "$ref": "#/components/schemas/a2a.Method"
+                    },
+                    "params": {
+                        "$ref": "#/components/schemas/a2a.Params"
+                    }
+                },
+                "type": "object"
+            },
+            "a2a.Response": {
+                "description": "Response's Result is a SendMessageResult or a ListTasksResult; a failed call carries a JSON-RPC error instead.",
+                "properties": {
+                    "id": {},
+                    "jsonrpc": {
+                        "type": "string"
+                    },
+                    "result": {}
+                },
+                "type": "object"
+            },
             "enums.AssetTransferMethod": {
                 "enum": [
                     "eip3009",
@@ -234,21 +343,6 @@
                 },
                 "type": "object"
             },
-            "requests.CreateResponsePaymentRequest": {
-                "description": "Payment is settled only after a successful turn.",
-                "properties": {
-                    "method": {
-                        "$ref": "#/components/schemas/enums.PaymentMethod"
-                    },
-                    "payload": {
-                        "type": "object"
-                    },
-                    "requirements": {
-                        "type": "object"
-                    }
-                },
-                "type": "object"
-            },
             "requests.CreateResponseRequest": {
                 "properties": {
                     "conversation": {
@@ -277,7 +371,7 @@
                         "type": "string"
                     },
                     "payment": {
-                        "$ref": "#/components/schemas/requests.CreateResponsePaymentRequest"
+                        "$ref": "#/components/schemas/requests.TurnPaymentRequest"
                     },
                     "previous_response_id": {
                         "type": "string"
@@ -310,6 +404,17 @@
                     },
                     "url": {
                         "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "requests.HandleA2AMessageRequest": {
+                "properties": {
+                    "payment": {
+                        "$ref": "#/components/schemas/requests.TurnPaymentRequest"
+                    },
+                    "request": {
+                        "$ref": "#/components/schemas/a2a.Request"
                     }
                 },
                 "type": "object"
@@ -468,6 +573,21 @@
             "requests.SignAgentCardRequest": {
                 "properties": {
                     "card": {
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
+            "requests.TurnPaymentRequest": {
+                "description": "Payment is settled only after a successful turn.",
+                "properties": {
+                    "method": {
+                        "$ref": "#/components/schemas/enums.PaymentMethod"
+                    },
+                    "payload": {
+                        "type": "object"
+                    },
+                    "requirements": {
                         "type": "object"
                     }
                 },
@@ -853,6 +973,22 @@
                     },
                     "tokenId": {
                         "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.HandleA2AMessageResponse": {
+                "properties": {
+                    "paymentReceipt": {
+                        "description": "PaymentReceipt is in its method's shape (x402: a SettleResponse); paid turns only.",
+                        "type": "object"
+                    },
+                    "response": {
+                        "$ref": "#/components/schemas/a2a.Response"
+                    },
+                    "turnServed": {
+                        "description": "TurnServed is true only when the call ran an agent turn, the one call a payment may settle.",
+                        "type": "boolean"
                     }
                 },
                 "type": "object"
@@ -1425,6 +1561,72 @@
         "url": ""
     },
     "paths": {
+        "/internal/a2a": {
+            "post": {
+                "description": "JSON-RPC 2.0, A2A v1.0: SendMessage runs one agent turn, settling its payment if any; ListTasks,\nGetTask and CancelTask answer an agent that keeps no tasks; streaming, push notifications and the\nextended card are unsupported. JSON-RPC failures come back in response with HTTP 200.",
+                "parameters": [
+                    {
+                        "description": "A2A protocol version; only 1.0 is served",
+                        "in": "header",
+                        "name": "A2A-Version",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/requests.HandleA2AMessageRequest",
+                                        "summary": "request",
+                                        "description": "JSON-RPC request and verified payment"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "JSON-RPC request and verified payment",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.HandleA2AMessageResponse"
+                                }
+                            }
+                        },
+                        "description": "JSON-RPC answer, whether a turn ran, payment receipt"
+                    },
+                    "402": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.PaymentRequiredError"
+                                }
+                            }
+                        },
+                        "description": "settlement_failed or payment_authorization_expired"
+                    }
+                },
+                "security": [
+                    {
+                        "CallerId": []
+                    }
+                ],
+                "summary": "Internal A2A JSON-RPC call",
+                "tags": [
+                    "Internal"
+                ]
+            }
+        },
         "/internal/agent/collections": {
             "get": {
                 "parameters": [
