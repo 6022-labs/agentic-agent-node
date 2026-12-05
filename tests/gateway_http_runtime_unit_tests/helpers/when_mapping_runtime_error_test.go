@@ -50,6 +50,24 @@ func TestWhenMappingRuntimeError(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the runtime answers 402", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should map it to a payment-required error with the runtime code", func(t *testing.T) {
+			t.Parallel()
+
+			err := helpers.MapRuntimeError(&helpers.RuntimeStatusError{
+				StatusCode: http.StatusPaymentRequired,
+				Code:       "settlement_failed",
+				Message:    "the payment could not be settled",
+			})
+
+			var paymentRequiredErr *apperrors.PaymentRequiredError
+			assert.ErrorAs(t, err, &paymentRequiredErr)
+			assert.Equal(t, "settlement_failed", paymentRequiredErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime answers 404", func(t *testing.T) {
 		t.Parallel()
 
@@ -123,6 +141,49 @@ func TestWhenMappingRuntimeError(t *testing.T) {
 			err := helpers.MapRuntimeError(statusErr)
 
 			assert.ErrorIs(t, err, statusErr)
+		})
+	})
+
+	t.Run("Given the runtime answers a coded 502", func(t *testing.T) {
+		t.Parallel()
+
+		statusErr := &helpers.RuntimeStatusError{
+			StatusCode: http.StatusBadGateway,
+			Code:       "facilitator_unavailable",
+			Message:    "the payment facilitator is unavailable",
+		}
+
+		t.Run("Should keep the runtime's code and fixed message", func(t *testing.T) {
+			t.Parallel()
+
+			err := helpers.MapRuntimeError(statusErr)
+
+			var unavailableErr *apperrors.UnavailableError
+			assert.ErrorAs(t, err, &unavailableErr)
+			assert.Equal(t, "facilitator_unavailable", unavailableErr.Code)
+			assert.Equal(t, "the payment facilitator is unavailable", unavailableErr.Message)
+		})
+
+		t.Run("Should keep the status error as the cause", func(t *testing.T) {
+			t.Parallel()
+
+			err := helpers.MapRuntimeError(statusErr)
+
+			assert.ErrorIs(t, err, statusErr)
+		})
+	})
+
+	t.Run("Given the runtime answers a 502 with no code", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should collapse it to runtime_unavailable", func(t *testing.T) {
+			t.Parallel()
+
+			err := helpers.MapRuntimeError(&helpers.RuntimeStatusError{StatusCode: http.StatusBadGateway})
+
+			var unavailableErr *apperrors.UnavailableError
+			assert.ErrorAs(t, err, &unavailableErr)
+			assert.Equal(t, "runtime_unavailable", unavailableErr.Code)
 		})
 	})
 

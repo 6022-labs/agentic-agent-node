@@ -27,7 +27,7 @@ func (c *ResponseController) RegisterRoutes(app fiber.Router) {
 }
 
 // CreateResponse runs the agent's inference loop and persists the resulting
-// assistant turn alongside any new inputs.
+// assistant turn alongside any new inputs; a paid turn answers only once its payment settled.
 // @Summary Internal create response
 // @Tags Internal
 // @Accept json
@@ -36,8 +36,10 @@ func (c *ResponseController) RegisterRoutes(app fiber.Router) {
 // @Success 200 {object} responses.CreateResponseResponse
 // @Failure 400 {object} errors.ValidationError
 // @Failure 401 {object} errors.UnauthorizedError
+// @Failure 402 {object} errors.PaymentRequiredError "settlement_failed or payment_authorization_expired"
 // @Failure 409 {object} errors.ConflictError "conversation_unavailable or agent_not_minted"
 // @Failure 500 {object} errors.InternalError "create_response_failed"
+// @Failure 502 {object} errors.UnavailableError "facilitator_unavailable"
 // @Security CallerId
 // @Router /internal/responses [post]
 func (c *ResponseController) CreateResponse(ctx fiber.Ctx) error {

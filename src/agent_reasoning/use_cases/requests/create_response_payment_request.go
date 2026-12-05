@@ -1,0 +1,39 @@
+package requests
+
+import (
+	"encoding/json"
+
+	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
+	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/common/errors"
+)
+
+type CreateResponsePaymentRequest struct {
+	Method       enums.PaymentMethod `json:"method"`
+	Payload      json.RawMessage     `json:"payload"      swaggertype:"object"`
+	Requirements json.RawMessage     `json:"requirements" swaggertype:"object"`
+}
+
+func (p *CreateResponsePaymentRequest) ValidateAndSanitize() error {
+	if err := p.Method.Set(p.Method.String()); err != nil {
+		return errors.NewValidationError(
+			"payment.method",
+			"must be one of: "+enums.GetAllPaymentMethods().String(),
+		)
+	}
+	if len(p.Payload) == 0 {
+		return errors.NewValidationError("payment.payload", "is required")
+	}
+	if len(p.Requirements) == 0 {
+		return errors.NewValidationError("payment.requirements", "is required")
+	}
+	return nil
+}
+
+func (p *CreateResponsePaymentRequest) ToPayment() *payment_interfaces.PaymentReceivePayment {
+	return &payment_interfaces.PaymentReceivePayment{
+		Method:       p.Method,
+		Payload:      p.Payload,
+		Requirements: p.Requirements,
+	}
+}

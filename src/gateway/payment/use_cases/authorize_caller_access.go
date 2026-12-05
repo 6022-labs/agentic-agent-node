@@ -87,6 +87,10 @@ func (u *AuthorizeCallerAccess) Execute(
 	}
 
 	decision, err := u.paymentReceiveAccessClient.Authorize(ctx, credentials)
+	var unavailableError *apperrors.UnavailableError
+	if errors.As(err, &unavailableError) && unavailableError.Code == apperrors.FacilitatorUnavailableCode {
+		return nil, err
+	}
 	if err != nil {
 		// This route is unauthenticated and the runtime's text can carry schema detail.
 		return nil, apperrors.NewUnavailableError(

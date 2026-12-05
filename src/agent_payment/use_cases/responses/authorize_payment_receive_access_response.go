@@ -1,6 +1,8 @@
 package responses
 
 import (
+	"encoding/json"
+
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
 	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
@@ -15,17 +17,17 @@ type AuthorizePaymentReceiveAccessResponse struct {
 	ErrorCode string `json:"errorCode,omitempty"`
 	// Accepts carries public rules only; scoped ones would leak their patterns.
 	Accepts []x402.PaymentRequirements `json:"accepts"`
-	// Settlement is set only when the outcome is payable.
-	Settlement *PaymentReceiveSettlementResponse `json:"settlement,omitempty"`
+	// Payment is set only when the outcome is payable.
+	Payment *PaymentReceivePaymentResponse `json:"payment,omitempty"`
 	// Nonce is the claimed signature nonce, for the gateway to release when the request fails.
 	Nonce string `json:"nonce,omitempty"`
 }
 
-// PaymentReceiveSettlementResponse pairs the matched requirements with the facilitator that can settle them.
-type PaymentReceiveSettlementResponse struct {
-	Requirements       x402.PaymentRequirements `json:"requirements"`
-	FacilitatorBaseUrl string                   `json:"facilitatorBaseUrl"`
-	Network            string                   `json:"network"`
+// PaymentReceivePaymentResponse is opaque to the gateway: only the payment's method reads it.
+type PaymentReceivePaymentResponse struct {
+	Method       enums.PaymentMethod `json:"method"`
+	Payload      json.RawMessage     `json:"payload"      swaggertype:"object"`
+	Requirements json.RawMessage     `json:"requirements" swaggertype:"object"`
 }
 
 func ToAuthorizePaymentReceiveAccessResponse(
@@ -40,11 +42,11 @@ func ToAuthorizePaymentReceiveAccessResponse(
 	if decision.Nonce != nil {
 		response.Nonce = decision.Nonce.Value
 	}
-	if decision.Settlement != nil {
-		response.Settlement = &PaymentReceiveSettlementResponse{
-			Requirements:       decision.Settlement.Requirements,
-			FacilitatorBaseUrl: decision.Settlement.FacilitatorBaseUrl,
-			Network:            decision.Settlement.Network,
+	if decision.Payment != nil {
+		response.Payment = &PaymentReceivePaymentResponse{
+			Method:       decision.Payment.Method,
+			Payload:      decision.Payment.Payload,
+			Requirements: decision.Payment.Requirements,
 		}
 	}
 	return response

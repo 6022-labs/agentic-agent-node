@@ -36,7 +36,7 @@ func (c *PaymentReceiveAccessController) RegisterRoutes(app fiber.Router) {
 	app.Post(InternalPaymentReceiveAccessReleaseEndpoint, c.Release)
 }
 
-// Authorize decides whether the caller may reach a gated route.
+// Authorize decides whether the caller may reach a gated route; a payable verdict's payment is already verified.
 // @Summary Internal authorize payment receive access
 // @Tags Internal
 // @Accept json
@@ -45,7 +45,7 @@ func (c *PaymentReceiveAccessController) RegisterRoutes(app fiber.Router) {
 // @Success 200 {object} responses.AuthorizePaymentReceiveAccessResponse
 // @Failure 400 {object} errors.ValidationError
 // @Failure 500 {object} errors.InternalError "access_evaluation_failed"
-// @Failure 502 {object} errors.UnavailableError "collection_membership_unavailable"
+// @Failure 502 {object} errors.UnavailableError "collection_membership_unavailable or facilitator_unavailable"
 // @Router /internal/payment/receive/access [post]
 func (c *PaymentReceiveAccessController) Authorize(ctx fiber.Ctx) error {
 	request := &requests.AuthorizePaymentReceiveAccessRequest{}

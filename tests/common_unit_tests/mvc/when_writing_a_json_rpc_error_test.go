@@ -54,6 +54,24 @@ func (s *WhenWritingAJsonRpcErrorTestingSuite) write(
 func TestWhenWritingAJsonRpcError(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given a PaymentRequiredError", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should answer HTTP 402, as payment stays outside JSON-RPC", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenWritingAJsonRpcErrorBeforeEach(t)
+
+			status, _ := suite.write(
+				t,
+				json.RawMessage(`1`),
+				apperrors.NewPaymentRequiredError("settlement_failed", "the payment could not be settled", nil),
+			)
+
+			assert.Equal(t, http.StatusPaymentRequired, status)
+		})
+	})
+
 	t.Run("Given a protocol JsonRpcError", func(t *testing.T) {
 		t.Parallel()
 

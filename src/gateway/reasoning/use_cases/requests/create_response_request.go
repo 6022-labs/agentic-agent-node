@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
+	payment_models "github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 )
 
 type CreateResponseRequest struct {
@@ -21,6 +22,8 @@ type CreateResponseRequest struct {
 	Store              *bool             `json:"store,omitempty"`
 	Stream             bool              `json:"stream,omitempty"`
 	Metadata           map[string]string `json:"metadata,omitempty"`
+	// Payment comes from the access gate, never from the body.
+	Payment *payment_models.ExternalPaymentReceivePayment `json:"-"`
 }
 
 type InputMessage struct {

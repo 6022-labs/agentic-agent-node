@@ -24,11 +24,12 @@ type PaymentReceiveAddressProof struct {
 
 // PaymentReceiveAccessDecision is the verdict plus what executing it needs.
 type PaymentReceiveAccessDecision struct {
-	Outcome    enums.PaymentReceiveAccessOutcome
-	Payer      string
-	ErrorCode  string
-	Accepts    []x402.PaymentRequirements
-	Settlement *PaymentReceiveSettlement
+	Outcome   enums.PaymentReceiveAccessOutcome
+	Payer     string
+	ErrorCode string
+	Accepts   []x402.PaymentRequirements
+	// Payment is set only when the outcome is payable.
+	Payment *PaymentReceivePayment
 	// Nonce is set when a signature or an address proof granted access, so it can be spent once.
 	Nonce *PaymentReceiveSignedNonce
 }
@@ -39,15 +40,8 @@ type PaymentReceiveSignedNonce struct {
 	ExpiresAt time.Time
 }
 
-// PaymentReceiveSettlement pairs the matched requirements with the facilitator that can settle them.
-type PaymentReceiveSettlement struct {
-	Requirements       x402.PaymentRequirements
-	FacilitatorBaseUrl string
-	Network            string
-}
-
 // X402PaymentReceivePolicyEvaluatorInterface decides whether a caller may reach a gated route.
 type X402PaymentReceivePolicyEvaluatorInterface interface {
-	// Evaluate returns the verdict plus what the gateway needs to advertise a 402 or settle a payment.
+	// Evaluate returns the verdict plus what advertising a 402 or settling the payment needs.
 	Evaluate(ctx context.Context, credentials *PaymentReceiveAccessCredentials) (*PaymentReceiveAccessDecision, error)
 }

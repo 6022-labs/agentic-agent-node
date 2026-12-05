@@ -114,6 +114,17 @@ func TestWhenValidatingCreateResponseRequest(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a payment that fails validation", func(t *testing.T) {
+		t.Parallel()
+		req := validCreateResponseRequest()
+		req.Payment = &requests.CreateResponsePaymentRequest{Method: "x402"}
+
+		t.Run("Should reject on the payment field", func(t *testing.T) {
+			t.Parallel()
+			assert.ErrorContains(t, req.ValidateAndSanitize(), "payment.payload")
+		})
+	})
+
 	t.Run("Given a fully populated request", func(t *testing.T) {
 		t.Parallel()
 		req := validCreateResponseRequest()

@@ -52,11 +52,12 @@ const (
 
 // ExternalPaymentReceiveAccessDecision mirrors POST /internal/payment/receive/access.
 type ExternalPaymentReceiveAccessDecision struct {
-	Outcome    string                            `json:"outcome"`
-	Payer      string                            `json:"payer,omitempty"`
-	ErrorCode  string                            `json:"errorCode,omitempty"`
-	Accepts    []x402.PaymentRequirements        `json:"accepts"`
-	Settlement *ExternalPaymentReceiveSettlement `json:"settlement,omitempty"`
+	Outcome   string                     `json:"outcome"`
+	Payer     string                     `json:"payer,omitempty"`
+	ErrorCode string                     `json:"errorCode,omitempty"`
+	Accepts   []x402.PaymentRequirements `json:"accepts"`
+	// Payment is set only when the outcome is payable.
+	Payment *ExternalPaymentReceivePayment `json:"payment,omitempty"`
 	// Nonce is set when a signature granted access; release it if the request fails.
 	Nonce string `json:"nonce,omitempty"`
 }
@@ -75,9 +76,9 @@ type ExternalPaymentReceiveAddressProof struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 
-// ExternalPaymentReceiveSettlement is what verifying and settling a payable request needs.
-type ExternalPaymentReceiveSettlement struct {
-	Requirements       x402.PaymentRequirements `json:"requirements"`
-	FacilitatorBaseUrl string                   `json:"facilitatorBaseUrl"`
-	Network            string                   `json:"network"`
+// ExternalPaymentReceivePayment is opaque to the gateway: it goes back to /internal/responses unread.
+type ExternalPaymentReceivePayment struct {
+	Method       string          `json:"method"`
+	Payload      json.RawMessage `json:"payload"      swaggertype:"object"`
+	Requirements json.RawMessage `json:"requirements" swaggertype:"object"`
 }

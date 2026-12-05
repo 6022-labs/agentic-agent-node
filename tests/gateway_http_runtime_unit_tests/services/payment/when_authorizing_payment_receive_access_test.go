@@ -86,7 +86,7 @@ func TestWhenAuthorizingPaymentReceiveAccessOverHttp(t *testing.T) {
 				}, nil)
 		}
 
-		t.Run("Should decode the refusal without a settlement", func(t *testing.T) {
+		t.Run("Should decode the refusal without a payment", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
@@ -100,7 +100,7 @@ func TestWhenAuthorizingPaymentReceiveAccessOverHttp(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, models.PaymentReceiveAccessOutcomePaymentRequired, decision.Outcome)
 			assert.Equal(t, "invalid_exact_evm_payload_authorization_value_mismatch", decision.ErrorCode)
-			assert.Nil(t, decision.Settlement)
+			assert.Nil(t, decision.Payment)
 		})
 	})
 
@@ -131,14 +131,14 @@ func TestWhenAuthorizingPaymentReceiveAccessOverHttp(t *testing.T) {
 						Body: []byte(
 							`{"outcome":"payable","payer":"` + gatePayerAddress + `",` +
 								`"accepts":[{"network":"eip155:80002","amount":"10000"}],` +
-								`"settlement":{"requirements":{"amount":"10000"},` +
-								`"facilitatorBaseUrl":"https://facilitator.test","network":"eip155:80002"}}`,
+								`"payment":{"method":"x402","payload":{"x402Version":2},` +
+								`"requirements":{"amount":"10000"}}}`,
 						),
 					}, nil
 				})
 		}
 
-		t.Run("Should decode the verdict and its settlement", func(t *testing.T) {
+		t.Run("Should decode the verdict and its payment", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
@@ -152,11 +152,11 @@ func TestWhenAuthorizingPaymentReceiveAccessOverHttp(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, models.PaymentReceiveAccessOutcomePayable, decision.Outcome)
 			assert.Len(t, decision.Accepts, 1)
-			if assert.NotNil(t, decision.Settlement) {
-				assert.Equal(t, "https://facilitator.test", decision.Settlement.FacilitatorBaseUrl)
-				assert.Equal(t, "10000", decision.Settlement.Requirements.Amount)
-				assert.Equal(t, "eip155:80002", decision.Settlement.Network)
-				assert.Equal(t, gatePayerAddress, decision.Payer)
+			assert.Equal(t, gatePayerAddress, decision.Payer)
+			if assert.NotNil(t, decision.Payment) {
+				assert.Equal(t, "x402", decision.Payment.Method)
+				assert.JSONEq(t, `{"x402Version":2}`, string(decision.Payment.Payload))
+				assert.JSONEq(t, `{"amount":"10000"}`, string(decision.Payment.Requirements))
 			}
 		})
 	})

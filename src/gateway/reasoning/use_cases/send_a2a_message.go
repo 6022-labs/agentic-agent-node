@@ -106,6 +106,7 @@ func (u *SendA2AMessage) sendMessage(
 				Content: text,
 			}},
 		},
+		Payment: request.Payment,
 	}
 	contextId := request.Params.Message.ContextId
 	if contextId != "" {
@@ -120,9 +121,10 @@ func (u *SendA2AMessage) sendMessage(
 	}
 
 	return &responses.A2AResponse{
-		JsonRpc:  "2.0",
-		Id:       request.Id,
-		Billable: true,
+		JsonRpc:        "2.0",
+		Id:             request.Id,
+		Billable:       true,
+		PaymentReceipt: result.PaymentReceipt,
 		Result: &responses.SendMessageResult{
 			Message: &responses.A2AMessage{
 				MessageId: uuid.NewString(),

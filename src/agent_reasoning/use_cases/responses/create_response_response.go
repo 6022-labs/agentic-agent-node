@@ -1,5 +1,7 @@
 package responses
 
+import "encoding/json"
+
 // OutputContent is one content part of an output message (OpenAI: output_text).
 type OutputContent struct {
 	Type        string `json:"type"`
@@ -47,4 +49,6 @@ type CreateResponseResponse struct {
 	Conversation       *ConversationRef  `json:"conversation"`
 	Metadata           map[string]string `json:"metadata,omitempty"`
 	Error              *ResponseError    `json:"error"`
+	// PaymentReceipt is in its method's shape (x402: a SettleResponse); paid calls only.
+	PaymentReceipt json.RawMessage `json:"paymentReceipt,omitempty" swaggertype:"object"`
 }

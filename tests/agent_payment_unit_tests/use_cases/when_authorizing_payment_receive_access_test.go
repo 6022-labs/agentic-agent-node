@@ -2,6 +2,7 @@ package use_cases_test
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -18,13 +19,16 @@ import (
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
+	"go.uber.org/zap"
 )
 
 type WhenAuthorizingPaymentReceiveAccessTestingSuite struct {
 	sut *use_cases.AuthorizePaymentReceiveAccess
 
-	mockEvaluator                     *payment_interfaces_mocks.MockX402PaymentReceivePolicyEvaluatorInterface
-	mockPaymentReceiveNonceRepository *payment_repositories_mocks.MockPaymentReceiveNonceRepositoryInterface
+	mockEvaluator                          *payment_interfaces_mocks.MockX402PaymentReceivePolicyEvaluatorInterface
+	mockPaymentReceiveSettlementStrategies *payment_interfaces_mocks.MockPaymentReceiveSettlementStrategiesInterface
+	mockPaymentReceiveSettlementStrategy   *payment_interfaces_mocks.MockPaymentReceiveSettlementStrategyInterface
+	mockPaymentReceiveNonceRepository      *payment_repositories_mocks.MockPaymentReceiveNonceRepositoryInterface
 }
 
 func WhenAuthorizingPaymentReceiveAccessBeforeEach(
@@ -33,18 +37,37 @@ func WhenAuthorizingPaymentReceiveAccessBeforeEach(
 	mockController := gomock.NewController(t)
 
 	mockEvaluator := payment_interfaces_mocks.NewMockX402PaymentReceivePolicyEvaluatorInterface(mockController)
+	mockPaymentReceiveSettlementStrategies := payment_interfaces_mocks.NewMockPaymentReceiveSettlementStrategiesInterface(
+		mockController,
+	)
+	mockPaymentReceiveSettlementStrategy := payment_interfaces_mocks.NewMockPaymentReceiveSettlementStrategyInterface(
+		mockController,
+	)
+	mockPaymentReceiveSettlementStrategies.EXPECT().
+		For(enums.PaymentMethodX402).
+		Return(mockPaymentReceiveSettlementStrategy, true).
+		AnyTimes()
 	mockPaymentReceiveNonceRepository := payment_repositories_mocks.NewMockPaymentReceiveNonceRepositoryInterface(
 		mockController,
 	)
 
 	return &WhenAuthorizingPaymentReceiveAccessTestingSuite{
 		sut: use_cases.NewAuthorizePaymentReceiveAccess(
+			zap.NewNop(),
 			mockEvaluator,
+			mockPaymentReceiveSettlementStrategies,
 			mockPaymentReceiveNonceRepository,
 		),
-		mockEvaluator:                     mockEvaluator,
-		mockPaymentReceiveNonceRepository: mockPaymentReceiveNonceRepository,
+		mockEvaluator:                          mockEvaluator,
+		mockPaymentReceiveSettlementStrategies: mockPaymentReceiveSettlementStrategies,
+		mockPaymentReceiveSettlementStrategy:   mockPaymentReceiveSettlementStrategy,
+		mockPaymentReceiveNonceRepository:      mockPaymentReceiveNonceRepository,
 	}
+}
+
+func (s *WhenAuthorizingPaymentReceiveAccessTestingSuite) expectClaim() {
+	s.mockPaymentReceiveNonceRepository.EXPECT().DeleteExpired(gomock.Any(), gomock.Any()).Return(nil)
+	s.mockPaymentReceiveNonceRepository.EXPECT().Claim(gomock.Any(), gomock.Any()).Return(true, nil)
 }
 
 func TestWhenAuthorizingPaymentReceiveAccess(t *testing.T) {
@@ -106,7 +129,7 @@ func TestWhenAuthorizingPaymentReceiveAccess(t *testing.T) {
 				Times(1)
 		}
 
-		t.Run("Should carry no settlement", func(t *testing.T) {
+		t.Run("Should carry no payment", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
@@ -117,54 +140,7 @@ func TestWhenAuthorizingPaymentReceiveAccess(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomePaymentRequired, response.Outcome)
 			assert.Equal(t, "invalid_exact_evm_payload_authorization_value_mismatch", response.ErrorCode)
-			assert.Nil(t, response.Settlement)
-		})
-	})
-
-	t.Run("Given the evaluator authorizes a payable request", func(t *testing.T) {
-		t.Parallel()
-
-		payer := common_tests.RandomEthAddress().Hex()
-
-		initSuite := func(suite *WhenAuthorizingPaymentReceiveAccessTestingSuite) {
-			// The credentials the evaluator receives are the use case's only real work.
-			suite.mockEvaluator.EXPECT().
-				Evaluate(gomock.Any(), &payment_interfaces.PaymentReceiveAccessCredentials{
-					Address:          payer,
-					PaymentSignature: "a-header",
-				}).
-				Return(&payment_interfaces.PaymentReceiveAccessDecision{
-					Outcome: enums.PaymentReceiveAccessOutcomePayable,
-					Payer:   payer,
-					Accepts: []x402.PaymentRequirements{{Network: "eip155:80002", Amount: "10000"}},
-					Settlement: &payment_interfaces.PaymentReceiveSettlement{
-						Requirements:       x402.PaymentRequirements{Amount: "10000"},
-						FacilitatorBaseUrl: "https://facilitator.test",
-						Network:            "eip155:80002",
-					},
-				}, nil).
-				Times(1)
-		}
-
-		t.Run("Should map the settlement the gateway needs", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
-			initSuite(suite)
-
-			response, err := suite.sut.Execute(context.Background(), &requests.AuthorizePaymentReceiveAccessRequest{
-				Address:          "  " + payer + "  ",
-				PaymentSignature: "  a-header  ",
-			})
-
-			assert.NoError(t, err)
-			assert.Equal(t, enums.PaymentReceiveAccessOutcomePayable, response.Outcome)
-			assert.NotNil(t, response.Settlement)
-			assert.Equal(t, "https://facilitator.test", response.Settlement.FacilitatorBaseUrl)
-			assert.Equal(t, "eip155:80002", response.Settlement.Network)
-			// Payer becomes the caller's identity downstream, so it must survive the mapping.
-			assert.Equal(t, payer, response.Payer)
-			assert.Len(t, response.Accepts, 1)
+			assert.Nil(t, response.Payment)
 		})
 	})
 
@@ -349,6 +325,178 @@ func TestWhenAuthorizingPaymentReceiveAccess(t *testing.T) {
 			assert.Equal(t, decision.Nonce.Value, response.Nonce)
 		})
 	})
+
+	t.Run("Given a payable signature the facilitator refuses", func(t *testing.T) {
+		t.Parallel()
+
+		payer := common_tests.RandomEthAddress().Hex()
+		decision := payableDecision(payer)
+
+		initSuite := func(suite *WhenAuthorizingPaymentReceiveAccessTestingSuite) {
+			suite.mockEvaluator.EXPECT().Evaluate(gomock.Any(), gomock.Any()).Return(decision, nil)
+			suite.expectClaim()
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				Verify(gomock.Any(), decision.Payment).
+				Return(apperrors.NewPaymentRequiredError("insufficient_funds", "refused", nil))
+		}
+
+		t.Run("Should require payment with the facilitator's reason", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
+			initSuite(suite)
+			suite.mockPaymentReceiveNonceRepository.EXPECT().
+				DeleteByPayerAndNonce(gomock.Any(), gomock.Any(), gomock.Any())
+
+			response, err := suite.sut.Execute(context.Background(), &requests.AuthorizePaymentReceiveAccessRequest{})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePaymentRequired, response.Outcome)
+			assert.Equal(t, "insufficient_funds", response.ErrorCode)
+			assert.Nil(t, response.Payment)
+			assert.Empty(t, response.Nonce)
+		})
+
+		// The DeleteByPayerAndNonce expectation is the assertion.
+		t.Run("Should release the claimed nonce", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
+			initSuite(suite)
+			suite.mockPaymentReceiveNonceRepository.EXPECT().
+				DeleteByPayerAndNonce(gomock.Any(), strings.ToLower(payer), decision.Nonce.Value).
+				Return(nil).
+				Times(1)
+
+			_, err := suite.sut.Execute(context.Background(), &requests.AuthorizePaymentReceiveAccessRequest{})
+
+			assert.NoError(t, err)
+		})
+	})
+
+	t.Run("Given a payable signature and the facilitator is unreachable", func(t *testing.T) {
+		t.Parallel()
+
+		payer := common_tests.RandomEthAddress().Hex()
+		decision := payableDecision(payer)
+
+		initSuite := func(suite *WhenAuthorizingPaymentReceiveAccessTestingSuite) {
+			suite.mockEvaluator.EXPECT().Evaluate(gomock.Any(), gomock.Any()).Return(decision, nil)
+			suite.expectClaim()
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				Verify(gomock.Any(), decision.Payment).
+				Return(apperrors.NewUnavailableError(apperrors.FacilitatorUnavailableCode, "down", assert.AnError))
+		}
+
+		t.Run("Should return an UnavailableError facilitator_unavailable", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
+			initSuite(suite)
+			suite.mockPaymentReceiveNonceRepository.EXPECT().
+				DeleteByPayerAndNonce(gomock.Any(), gomock.Any(), gomock.Any())
+
+			response, err := suite.sut.Execute(context.Background(), &requests.AuthorizePaymentReceiveAccessRequest{})
+
+			assert.Nil(t, response)
+			var unavailableError *apperrors.UnavailableError
+			assert.ErrorAs(t, err, &unavailableError)
+			assert.Equal(t, apperrors.FacilitatorUnavailableCode, unavailableError.Code)
+		})
+
+		// The DeleteByPayerAndNonce expectation is the assertion.
+		t.Run("Should release the claimed nonce", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
+			initSuite(suite)
+			suite.mockPaymentReceiveNonceRepository.EXPECT().
+				DeleteByPayerAndNonce(gomock.Any(), strings.ToLower(payer), decision.Nonce.Value).
+				Return(nil).
+				Times(1)
+
+			_, _ = suite.sut.Execute(context.Background(), &requests.AuthorizePaymentReceiveAccessRequest{})
+		})
+	})
+
+	t.Run("Given a payable signature the facilitator verifies", func(t *testing.T) {
+		t.Parallel()
+
+		payer := common_tests.RandomEthAddress().Hex()
+		decision := payableDecision(payer)
+
+		initSuite := func(suite *WhenAuthorizingPaymentReceiveAccessTestingSuite) {
+			// The credentials the evaluator receives are sanitized by the use case.
+			suite.mockEvaluator.EXPECT().
+				Evaluate(gomock.Any(), &payment_interfaces.PaymentReceiveAccessCredentials{
+					Address:          payer,
+					PaymentSignature: "a-header",
+				}).
+				Return(decision, nil).
+				Times(1)
+			suite.expectClaim()
+		}
+
+		// The Verify expectation is the assertion.
+		t.Run("Should verify the payment once its nonce is claimed", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
+			initSuite(suite)
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				Verify(gomock.Any(), decision.Payment).
+				Return(nil).
+				Times(1)
+
+			_, err := suite.sut.Execute(context.Background(), &requests.AuthorizePaymentReceiveAccessRequest{
+				Address:          "  " + payer + "  ",
+				PaymentSignature: "  a-header  ",
+			})
+
+			assert.NoError(t, err)
+		})
+
+		t.Run("Should hand the verified payment to the gateway", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingPaymentReceiveAccessBeforeEach(t)
+			initSuite(suite)
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().Verify(gomock.Any(), gomock.Any()).Return(nil)
+
+			response, err := suite.sut.Execute(context.Background(), &requests.AuthorizePaymentReceiveAccessRequest{
+				Address:          payer,
+				PaymentSignature: "a-header",
+			})
+
+			assert.NoError(t, err)
+			assert.Equal(t, enums.PaymentReceiveAccessOutcomePayable, response.Outcome)
+			if assert.NotNil(t, response.Payment) {
+				assert.Equal(t, enums.PaymentMethodX402, response.Payment.Method)
+				assert.JSONEq(t, string(decision.Payment.Payload), string(response.Payment.Payload))
+				assert.JSONEq(t, string(decision.Payment.Requirements), string(response.Payment.Requirements))
+			}
+			// Payer becomes the caller's identity downstream, so it must survive the mapping.
+			assert.Equal(t, payer, response.Payer)
+			assert.Equal(t, decision.Nonce.Value, response.Nonce)
+		})
+	})
+}
+
+func payableDecision(payer string) *payment_interfaces.PaymentReceiveAccessDecision {
+	return &payment_interfaces.PaymentReceiveAccessDecision{
+		Outcome: enums.PaymentReceiveAccessOutcomePayable,
+		Payer:   payer,
+		Accepts: []x402.PaymentRequirements{{Network: "eip155:80002", Amount: "10000"}},
+		Payment: &payment_interfaces.PaymentReceivePayment{
+			Method:       enums.PaymentMethodX402,
+			Payload:      json.RawMessage(`{"x402Version":2}`),
+			Requirements: json.RawMessage(`{"network":"eip155:80002","amount":"10000"}`),
+		},
+		Nonce: &payment_interfaces.PaymentReceiveSignedNonce{
+			Value:     "172",
+			ExpiresAt: time.Now().Add(time.Minute).Truncate(time.Second),
+		},
+	}
 }
 
 // signedFreeDecision is free access a signature earned, so it carries a nonce to spend.

@@ -32,7 +32,10 @@ func (u *CreateResponse) Execute(
 		return nil, err
 	}
 
-	result, err := u.client.Create(ctx, toExternalPayload(request))
+	payload := toExternalPayload(request)
+	payload.Payment = request.Payment
+
+	result, err := u.client.Create(ctx, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -97,6 +100,7 @@ func toResponse(result *models.ExternalCreateResponseResultPayload) *responses.R
 		Output:             output,
 		PreviousResponseId: result.PreviousResponseId,
 		Metadata:           result.Metadata,
+		PaymentReceipt:     result.PaymentReceipt,
 	}
 	if result.Usage != nil {
 		response.Usage = &responses.Usage{

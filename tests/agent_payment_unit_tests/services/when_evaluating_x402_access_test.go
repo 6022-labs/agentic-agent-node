@@ -806,7 +806,7 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomePaymentRequired, decision.Outcome)
 			assert.Equal(t, "invalid_exact_evm_payload_authorization_value_mismatch", decision.ErrorCode)
-			assert.Nil(t, decision.Settlement)
+			assert.Nil(t, decision.Payment)
 		})
 	})
 
@@ -884,8 +884,8 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 			})
 
 			assert.NoError(t, err)
-			if assert.NotNil(t, decision.Settlement) {
-				assert.Equal(t, testPrice, decision.Settlement.Requirements.Amount)
+			if assert.NotNil(t, decision.Payment) {
+				assert.Equal(t, testPrice, paidRequirements(t, decision).Amount)
 			}
 		})
 
@@ -905,8 +905,8 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 			})
 
 			assert.NoError(t, err)
-			if assert.NotNil(t, decision.Settlement) {
-				assert.Equal(t, "4000", decision.Settlement.Requirements.Amount)
+			if assert.NotNil(t, decision.Payment) {
+				assert.Equal(t, "4000", paidRequirements(t, decision).Amount)
 			}
 		})
 	})
@@ -933,9 +933,9 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomePayable, decision.Outcome)
-			if assert.NotNil(t, decision.Settlement) {
-				assert.Equal(t, testPrice, decision.Settlement.Requirements.Amount)
-				assert.Equal(t, x402TestAcceptOption().Asset, decision.Settlement.Requirements.Asset)
+			if assert.NotNil(t, decision.Payment) {
+				assert.Equal(t, testPrice, paidRequirements(t, decision).Amount)
+				assert.Equal(t, x402TestAcceptOption().Asset, paidRequirements(t, decision).Asset)
 			}
 		})
 	})
@@ -963,7 +963,7 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
-			assert.Nil(t, decision.Settlement)
+			assert.Nil(t, decision.Payment)
 		})
 
 		// The orchestrator's identity call signs 0 while accepted still echoes the advertised price.
@@ -991,7 +991,7 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
-			assert.Nil(t, decision.Settlement)
+			assert.Nil(t, decision.Payment)
 		})
 
 		t.Run("Should carry the signed nonce in decimal", func(t *testing.T) {
@@ -1043,7 +1043,7 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomeFree, decision.Outcome)
-			assert.Nil(t, decision.Settlement)
+			assert.Nil(t, decision.Payment)
 		})
 
 		t.Run("Should not advertise the collection's price", func(t *testing.T) {
@@ -1122,8 +1122,8 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomePayable, decision.Outcome)
-			if assert.NotNil(t, decision.Settlement) {
-				assert.Equal(t, testPrice, decision.Settlement.Requirements.Amount)
+			if assert.NotNil(t, decision.Payment) {
+				assert.Equal(t, testPrice, paidRequirements(t, decision).Amount)
 			}
 		})
 	})
@@ -1255,9 +1255,13 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, enums.PaymentReceiveAccessOutcomePayable, decision.Outcome)
 			assert.Equal(t, crypto.PubkeyToAddress(suite.callerKey.PublicKey).Hex(), decision.Payer)
-			assert.NotNil(t, decision.Settlement)
-			assert.Equal(t, "https://facilitator.test", decision.Settlement.FacilitatorBaseUrl)
-			assert.Equal(t, testPrice, decision.Settlement.Requirements.Amount)
+			if assert.NotNil(t, decision.Payment) {
+				assert.Equal(t, enums.PaymentMethodX402, decision.Payment.Method)
+				assert.Equal(t, testPrice, paidRequirements(t, decision).Amount)
+				var payload x402.PaymentPayload
+				assert.NoError(t, json.Unmarshal(decision.Payment.Payload, &payload))
+				assert.Equal(t, testPrice, payload.Payload.Eip3009Authorization.Value)
+			}
 		})
 
 		t.Run("Should carry the signed nonce and when the signature expires", func(t *testing.T) {
@@ -1283,6 +1287,16 @@ func TestWhenEvaluatingX402Access(t *testing.T) {
 }
 
 // x402TestNonceDecimal is x402TestAuthorization's hex nonce in decimal.
+func paidRequirements(
+	t *testing.T,
+	decision *payment_interfaces.PaymentReceiveAccessDecision,
+) *x402.PaymentRequirements {
+	t.Helper()
+	var requirements x402.PaymentRequirements
+	assert.NoError(t, json.Unmarshal(decision.Payment.Requirements, &requirements))
+	return &requirements
+}
+
 func x402TestNonceDecimal(t *testing.T) string {
 	t.Helper()
 

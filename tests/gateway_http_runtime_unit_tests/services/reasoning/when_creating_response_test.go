@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	payment_models "github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_http_runtime/clients"
 	services "github.com/6022-labs/agentic-agent-node/src/gateway_http_runtime/services/reasoning"
@@ -148,6 +149,32 @@ func TestWhenCreatingResponse(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the runtime could not settle the payment", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCreatingResponseTestingSuite) {
+			suite.mockClient.EXPECT().
+				PostInternalResponsesWithBodyWithResponse(gomock.Any(), "application/json", gomock.Any()).
+				Return(&clients.PostInternalResponsesResponse{
+					HTTPResponse: &http.Response{StatusCode: http.StatusPaymentRequired},
+					Body:         []byte(`{"code":"settlement_failed","message":"the payment could not be settled"}`),
+				}, nil)
+		}
+
+		t.Run("Should map the 402 onto a PaymentRequiredError", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Create(context.Background(), request)
+
+			var paymentRequiredErr *apperrors.PaymentRequiredError
+			assert.ErrorAs(t, err, &paymentRequiredErr)
+			assert.Equal(t, "settlement_failed", paymentRequiredErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime answers 500", func(t *testing.T) {
 		t.Parallel()
 
@@ -252,6 +279,65 @@ func TestWhenCreatingResponse(t *testing.T) {
 				assert.Equal(t, "incomplete", result.Status)
 				assert.Empty(t, result.Output)
 			}
+		})
+	})
+
+	t.Run("Given a paid request the runtime settles", func(t *testing.T) {
+		t.Parallel()
+
+		paidRequest := &models.ExternalCreateResponsePayload{
+			Input: []models.ExternalInputMessagePayload{{Type: "message", Role: "user", Content: "hello"}},
+			Payment: &payment_models.ExternalPaymentReceivePayment{
+				Method:       "x402",
+				Payload:      json.RawMessage(`{"x402Version":2}`),
+				Requirements: json.RawMessage(`{"amount":"10000"}`),
+			},
+		}
+
+		initSuite := func(suite *WhenCreatingResponseTestingSuite) *models.ExternalCreateResponsePayload {
+			sent := &models.ExternalCreateResponsePayload{}
+			suite.mockClient.EXPECT().
+				PostInternalResponsesWithBodyWithResponse(gomock.Any(), "application/json", gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, reader io.Reader, _ ...clients.RequestEditorFn) (*clients.PostInternalResponsesResponse, error) {
+					raw, _ := io.ReadAll(reader)
+					_ = json.Unmarshal(raw, sent)
+					return &clients.PostInternalResponsesResponse{
+						HTTPResponse: &http.Response{StatusCode: http.StatusOK},
+						Body: []byte(
+							`{"id":"conv-1","object":"response","status":"completed","output":[],` +
+								`"paymentReceipt":{"success":true,"transaction":"0xtxhash"}}`,
+						),
+					}, nil
+				})
+			return sent
+		}
+
+		t.Run("Should send the payment", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			sent := initSuite(suite)
+
+			_, err := suite.sut.Create(context.Background(), paidRequest)
+
+			assert.NoError(t, err)
+			if assert.NotNil(t, sent.Payment) {
+				assert.Equal(t, "x402", sent.Payment.Method)
+				assert.JSONEq(t, `{"x402Version":2}`, string(sent.Payment.Payload))
+				assert.JSONEq(t, `{"amount":"10000"}`, string(sent.Payment.Requirements))
+			}
+		})
+
+		t.Run("Should decode the payment receipt", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+
+			result, err := suite.sut.Create(context.Background(), paidRequest)
+
+			assert.NoError(t, err)
+			assert.JSONEq(t, `{"success":true,"transaction":"0xtxhash"}`, string(result.PaymentReceipt))
 		})
 	})
 }

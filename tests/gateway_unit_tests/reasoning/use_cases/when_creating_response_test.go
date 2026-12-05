@@ -2,9 +2,11 @@ package use_cases_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	payment_models "github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases/requests"
@@ -150,6 +152,29 @@ func TestWhenCreatingResponse(t *testing.T) {
 			var conflictErr *apperrors.ConflictError
 			assert.ErrorAs(t, err, &conflictErr)
 			assert.Equal(t, "conversation_unavailable", conflictErr.Code)
+		})
+	})
+
+	t.Run("Given the runtime could not settle the payment", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCreatingResponseTestingSuite) {
+			suite.mockClient.EXPECT().
+				Create(gomock.Any(), gomock.Any()).
+				Return(nil, apperrors.NewPaymentRequiredError("settlement_failed", "not settled", nil))
+		}
+
+		t.Run("Should surface the PaymentRequiredError unchanged", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(ctx, userInputRequest("conv-1", "hello"))
+
+			var paymentRequiredErr *apperrors.PaymentRequiredError
+			assert.ErrorAs(t, err, &paymentRequiredErr)
+			assert.Equal(t, "settlement_failed", paymentRequiredErr.Code)
 		})
 	})
 
@@ -304,5 +329,73 @@ func TestWhenCreatingResponse(t *testing.T) {
 				}
 			},
 		)
+	})
+
+	t.Run("Given a call the access gate verified a payment for", func(t *testing.T) {
+		t.Parallel()
+
+		payment := &payment_models.ExternalPaymentReceivePayment{
+			Method:       "x402",
+			Payload:      json.RawMessage(`{"x402Version":2}`),
+			Requirements: json.RawMessage(`{"amount":"10000"}`),
+		}
+		paidRequest := func() *requests.CreateResponseRequest {
+			request := userInputRequest("conv-1", "hello")
+			request.Payment = payment
+			return request
+		}
+		receipt := json.RawMessage(`{"success":true,"transaction":"0xtxhash"}`)
+
+		// The Create expectation is the assertion.
+		t.Run("Should forward the payment to the runtime", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			suite.mockClient.EXPECT().
+				Create(gomock.Any(), gomock.Cond(func(payload *models.ExternalCreateResponsePayload) bool {
+					return payload.Payment == payment
+				})).
+				Return(&models.ExternalCreateResponseResultPayload{Id: "conv-1", PaymentReceipt: receipt}, nil).
+				Times(1)
+
+			_, err := suite.sut.Execute(ctx, paidRequest())
+
+			assert.NoError(t, err)
+		})
+
+		t.Run("Should return the runtime's payment receipt", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			suite.mockClient.EXPECT().
+				Create(gomock.Any(), gomock.Any()).
+				Return(&models.ExternalCreateResponseResultPayload{Id: "conv-1", PaymentReceipt: receipt}, nil)
+
+			resp, err := suite.sut.Execute(ctx, paidRequest())
+
+			assert.NoError(t, err)
+			assert.Equal(t, receipt, resp.PaymentReceipt)
+		})
+	})
+
+	t.Run("Given a call with no verified payment", func(t *testing.T) {
+		t.Parallel()
+
+		// The Create expectation is the assertion.
+		t.Run("Should send no payment", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			suite.mockClient.EXPECT().
+				Create(gomock.Any(), gomock.Cond(func(payload *models.ExternalCreateResponsePayload) bool {
+					return payload.Payment == nil
+				})).
+				Return(&models.ExternalCreateResponseResultPayload{Id: "conv-1"}, nil).
+				Times(1)
+
+			_, err := suite.sut.Execute(ctx, userInputRequest("conv-1", "hello"))
+
+			assert.NoError(t, err)
+		})
 	})
 }

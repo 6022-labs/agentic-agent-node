@@ -34,6 +34,12 @@ definitions:
     type: string
     x-enum-varnames:
     - LLMConnectionSetupStatusEstablished
+  enums.PaymentMethod:
+    enum:
+    - x402
+    type: string
+    x-enum-varnames:
+    - PaymentMethodX402
   enums.PaymentReceiveAccessOutcome:
     enum:
     - free
@@ -59,6 +65,13 @@ definitions:
         type: string
     type: object
   errors.NotFoundError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  errors.PaymentRequiredError:
     properties:
       code:
         type: string
@@ -146,6 +159,15 @@ definitions:
       url:
         type: string
     type: object
+  requests.CreateResponsePaymentRequest:
+    properties:
+      method:
+        $ref: '#/definitions/enums.PaymentMethod'
+      payload:
+        type: object
+      requirements:
+        type: object
+    type: object
   requests.CreateResponseRequest:
     properties:
       conversation:
@@ -164,6 +186,10 @@ definitions:
         type: object
       model:
         type: string
+      payment:
+        allOf:
+        - $ref: '#/definitions/requests.CreateResponsePaymentRequest'
+        description: Payment is settled only after a successful turn.
       previous_response_id:
         type: string
       store:
@@ -416,10 +442,10 @@ definitions:
       payer:
         description: Payer is empty when the outcome refuses.
         type: string
-      settlement:
+      payment:
         allOf:
-        - $ref: '#/definitions/responses.PaymentReceiveSettlementResponse'
-        description: Settlement is set only when the outcome is payable.
+        - $ref: '#/definitions/responses.PaymentReceivePaymentResponse'
+        description: Payment is set only when the outcome is payable.
     type: object
   responses.AuthorizeResponse:
     properties:
@@ -490,6 +516,10 @@ definitions:
         items:
           $ref: '#/definitions/responses.OutputItem'
         type: array
+      paymentReceipt:
+        description: 'PaymentReceipt is in its method''s shape (x402: a SettleResponse);
+          paid calls only.'
+        type: object
       previous_response_id:
         type: string
       status:
@@ -684,6 +714,15 @@ definitions:
       type:
         type: string
     type: object
+  responses.PaymentReceivePaymentResponse:
+    properties:
+      method:
+        $ref: '#/definitions/enums.PaymentMethod'
+      payload:
+        type: object
+      requirements:
+        type: object
+    type: object
   responses.PaymentReceivePolicyResponse:
     properties:
       agentId:
@@ -735,15 +774,6 @@ definitions:
         type: array
       updatedAt:
         type: string
-    type: object
-  responses.PaymentReceiveSettlementResponse:
-    properties:
-      facilitatorBaseUrl:
-        type: string
-      network:
-        type: string
-      requirements:
-        $ref: '#/definitions/x402.PaymentRequirements'
     type: object
   responses.PaymentSpendPolicyResponse:
     properties:
@@ -2217,7 +2247,7 @@ paths:
           schema:
             $ref: '#/definitions/errors.InternalError'
         "502":
-          description: collection_membership_unavailable
+          description: collection_membership_unavailable or facilitator_unavailable
           schema:
             $ref: '#/definitions/errors.UnavailableError'
       summary: Internal authorize payment receive access
@@ -2274,6 +2304,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "402":
+          description: settlement_failed or payment_authorization_expired
+          schema:
+            $ref: '#/definitions/errors.PaymentRequiredError'
         "409":
           description: conversation_unavailable or agent_not_minted
           schema:
@@ -2282,6 +2316,10 @@ paths:
           description: create_response_failed
           schema:
             $ref: '#/definitions/errors.InternalError'
+        "502":
+          description: facilitator_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
       security:
       - CallerId: []
       summary: Internal create response

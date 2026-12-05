@@ -46,6 +46,11 @@ const (
 	LLMConnectionSetupStatusEstablished EnumsLLMConnectionSetupStatus = "established"
 )
 
+// Defines values for EnumsPaymentMethod.
+const (
+	PaymentMethodX402 EnumsPaymentMethod = "x402"
+)
+
 // Defines values for EnumsPaymentReceiveAccessOutcome.
 const (
 	PaymentReceiveAccessOutcomeFree            EnumsPaymentReceiveAccessOutcome = "free"
@@ -61,6 +66,9 @@ type EnumsLLMConnectionPlatform string
 
 // EnumsLLMConnectionSetupStatus defines model for enums.LLMConnectionSetupStatus.
 type EnumsLLMConnectionSetupStatus string
+
+// EnumsPaymentMethod defines model for enums.PaymentMethod.
+type EnumsPaymentMethod string
 
 // EnumsPaymentReceiveAccessOutcome defines model for enums.PaymentReceiveAccessOutcome.
 type EnumsPaymentReceiveAccessOutcome string
@@ -79,6 +87,12 @@ type ErrorsInternalError struct {
 
 // ErrorsNotFoundError defines model for errors.NotFoundError.
 type ErrorsNotFoundError struct {
+	Code    *string `json:"code,omitempty"`
+	Message *string `json:"message,omitempty"`
+}
+
+// ErrorsPaymentRequiredError defines model for errors.PaymentRequiredError.
+type ErrorsPaymentRequiredError struct {
 	Code    *string `json:"code,omitempty"`
 	Message *string `json:"message,omitempty"`
 }
@@ -146,19 +160,29 @@ type RequestsCreateMCPConnectionRequest struct {
 	Url                 *string            `json:"url,omitempty"`
 }
 
+// RequestsCreateResponsePaymentRequest Payment is set on a paid call; the runtime settles it after the turn, never after a failed one.
+type RequestsCreateResponsePaymentRequest struct {
+	Method       *EnumsPaymentMethod     `json:"method,omitempty"`
+	Payload      *map[string]interface{} `json:"payload,omitempty"`
+	Requirements *map[string]interface{} `json:"requirements,omitempty"`
+}
+
 // RequestsCreateResponseRequest defines model for requests.CreateResponseRequest.
 type RequestsCreateResponseRequest struct {
-	Conversation       *RequestsConversationRef `json:"conversation,omitempty"`
-	Input              *[]RequestsInputMessage  `json:"input,omitempty"`
-	Instructions       *string                  `json:"instructions,omitempty"`
-	MaxOutputTokens    *int                     `json:"max_output_tokens,omitempty"`
-	Metadata           *map[string]string       `json:"metadata,omitempty"`
-	Model              *string                  `json:"model,omitempty"`
-	PreviousResponseId *string                  `json:"previous_response_id,omitempty"`
-	Store              *bool                    `json:"store,omitempty"`
-	Stream             *bool                    `json:"stream,omitempty"`
-	Temperature        *float32                 `json:"temperature,omitempty"`
-	TopP               *float32                 `json:"top_p,omitempty"`
+	Conversation    *RequestsConversationRef `json:"conversation,omitempty"`
+	Input           *[]RequestsInputMessage  `json:"input,omitempty"`
+	Instructions    *string                  `json:"instructions,omitempty"`
+	MaxOutputTokens *int                     `json:"max_output_tokens,omitempty"`
+	Metadata        *map[string]string       `json:"metadata,omitempty"`
+	Model           *string                  `json:"model,omitempty"`
+
+	// Payment Payment is set on a paid call; the runtime settles it after the turn, never after a failed one.
+	Payment            *RequestsCreateResponsePaymentRequest `json:"payment,omitempty"`
+	PreviousResponseId *string                               `json:"previous_response_id,omitempty"`
+	Store              *bool                                 `json:"store,omitempty"`
+	Stream             *bool                                 `json:"stream,omitempty"`
+	Temperature        *float32                              `json:"temperature,omitempty"`
+	TopP               *float32                              `json:"top_p,omitempty"`
 }
 
 // RequestsDiscoverMCPServerToolsRequest defines model for requests.DiscoverMCPServerToolsRequest.
@@ -331,8 +355,8 @@ type ResponsesAuthorizePaymentReceiveAccessResponse struct {
 	// Payer Payer is empty when the outcome refuses.
 	Payer *string `json:"payer,omitempty"`
 
-	// Settlement Settlement is set only when the outcome is payable.
-	Settlement *ResponsesPaymentReceiveSettlementResponse `json:"settlement,omitempty"`
+	// Payment Payment is set only when the outcome is payable: the verified payment to hand back to /internal/responses.
+	Payment *ResponsesPaymentReceivePaymentResponse `json:"payment,omitempty"`
 }
 
 // ResponsesAuthorizeResponse defines model for responses.AuthorizeResponse.
@@ -372,17 +396,20 @@ type ResponsesConversationResponse struct {
 
 // ResponsesCreateResponseResponse defines model for responses.CreateResponseResponse.
 type ResponsesCreateResponseResponse struct {
-	Conversation       *ResponsesConversationRef `json:"conversation,omitempty"`
-	CreatedAt          *int                      `json:"created_at,omitempty"`
-	Error              *ResponsesResponseError   `json:"error,omitempty"`
-	Id                 *string                   `json:"id,omitempty"`
-	Metadata           *map[string]string        `json:"metadata,omitempty"`
-	Model              *string                   `json:"model,omitempty"`
-	Object             *string                   `json:"object,omitempty"`
-	Output             *[]ResponsesOutputItem    `json:"output,omitempty"`
-	PreviousResponseId *string                   `json:"previous_response_id,omitempty"`
-	Status             *string                   `json:"status,omitempty"`
-	Usage              *ResponsesUsage           `json:"usage,omitempty"`
+	Conversation *ResponsesConversationRef `json:"conversation,omitempty"`
+	CreatedAt    *int                      `json:"created_at,omitempty"`
+	Error        *ResponsesResponseError   `json:"error,omitempty"`
+	Id           *string                   `json:"id,omitempty"`
+	Metadata     *map[string]string        `json:"metadata,omitempty"`
+	Model        *string                   `json:"model,omitempty"`
+	Object       *string                   `json:"object,omitempty"`
+	Output       *[]ResponsesOutputItem    `json:"output,omitempty"`
+
+	// PaymentReceipt PaymentReceipt is the settled payment's receipt in its method's shape (x402: a SettleResponse); paid calls only.
+	PaymentReceipt     *map[string]interface{} `json:"paymentReceipt,omitempty"`
+	PreviousResponseId *string                 `json:"previous_response_id,omitempty"`
+	Status             *string                 `json:"status,omitempty"`
+	Usage              *ResponsesUsage         `json:"usage,omitempty"`
 }
 
 // ResponsesEnsInfoResponse defines model for responses.EnsInfoResponse.
@@ -505,6 +532,13 @@ type ResponsesOutputItem struct {
 	Type    *string                   `json:"type,omitempty"`
 }
 
+// ResponsesPaymentReceivePaymentResponse Payment is set only when the outcome is payable: the verified payment to hand back to /internal/responses.
+type ResponsesPaymentReceivePaymentResponse struct {
+	Method       *EnumsPaymentMethod     `json:"method,omitempty"`
+	Payload      *map[string]interface{} `json:"payload,omitempty"`
+	Requirements *map[string]interface{} `json:"requirements,omitempty"`
+}
+
 // ResponsesPaymentReceivePolicyResponse defines model for responses.PaymentReceivePolicyResponse.
 type ResponsesPaymentReceivePolicyResponse struct {
 	AgentId            *string `json:"agentId,omitempty"`
@@ -536,13 +570,6 @@ type ResponsesPaymentReceiveRuleResponse struct {
 	Name      *string                                     `json:"name,omitempty"`
 	Prices    *[]ResponsesPaymentReceiveRulePriceResponse `json:"prices,omitempty"`
 	UpdatedAt *string                                     `json:"updatedAt,omitempty"`
-}
-
-// ResponsesPaymentReceiveSettlementResponse Settlement is set only when the outcome is payable.
-type ResponsesPaymentReceiveSettlementResponse struct {
-	FacilitatorBaseUrl *string                  `json:"facilitatorBaseUrl,omitempty"`
-	Network            *string                  `json:"network,omitempty"`
-	Requirements       *X402PaymentRequirements `json:"requirements,omitempty"`
 }
 
 // ResponsesPaymentSpendPolicyResponse defines model for responses.PaymentSpendPolicyResponse.
@@ -761,8 +788,8 @@ type PutInternalConfigPaymentSpendPolicyRulesIdJSONBody0 = map[string]interface{
 
 // GetInternalConfigPaymentTokensParams defines parameters for GetInternalConfigPaymentTokens.
 type GetInternalConfigPaymentTokensParams struct {
-	Asset   string `form:"asset" json:"asset"`
 	Network string `form:"network" json:"network"`
+	Asset   string `form:"asset" json:"asset"`
 }
 
 // PutInternalConfigSelfToolsIdJSONBody defines parameters for PutInternalConfigSelfToolsId.
@@ -3252,7 +3279,7 @@ func NewGetInternalConfigPaymentTokensRequest(server string, params *GetInternal
 	if params != nil {
 		queryValues := queryURL.Query()
 
-		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "asset", runtime.ParamLocationQuery, params.Asset); err != nil {
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "network", runtime.ParamLocationQuery, params.Network); err != nil {
 			return nil, err
 		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
 			return nil, err
@@ -3264,7 +3291,7 @@ func NewGetInternalConfigPaymentTokensRequest(server string, params *GetInternal
 			}
 		}
 
-		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "network", runtime.ParamLocationQuery, params.Network); err != nil {
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "asset", runtime.ParamLocationQuery, params.Asset); err != nil {
 			return nil, err
 		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
 			return nil, err
@@ -5247,8 +5274,10 @@ type PostInternalResponsesResponse struct {
 	JSON200      *ResponsesCreateResponseResponse
 	JSON400      *ErrorsValidationError
 	JSON401      *ErrorsUnauthorizedError
+	JSON402      *ErrorsPaymentRequiredError
 	JSON409      *ErrorsConflictError
 	JSON500      *ErrorsInternalError
+	JSON502      *ErrorsUnavailableError
 }
 
 // Status returns HTTPResponse.Status
@@ -8027,6 +8056,13 @@ func ParsePostInternalResponsesResponse(rsp *http.Response) (*PostInternalRespon
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 402:
+		var dest ErrorsPaymentRequiredError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON402 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest ErrorsConflictError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -8040,6 +8076,13 @@ func ParsePostInternalResponsesResponse(rsp *http.Response) (*PostInternalRespon
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ErrorsUnavailableError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

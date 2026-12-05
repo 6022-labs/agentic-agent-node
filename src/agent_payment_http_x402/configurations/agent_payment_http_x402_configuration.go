@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"time"
 
+	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/clients"
 	common_metrics "github.com/6022-labs/agentic-agent-node/src/common/metrics"
-	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/payment/services/interfaces"
-	"github.com/6022-labs/agentic-agent-node/src/gateway_http_x402/clients"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	metricnoop "go.opentelemetry.io/otel/metric/noop"
 	"go.uber.org/dig"
@@ -15,14 +15,14 @@ import (
 // facilitatorHttpTimeout bounds /settle, which blocks until the payment transaction lands on-chain.
 const facilitatorHttpTimeout = 75 * time.Second
 
-func AddGatewayHttpX402Configuration(container *dig.Container) {
+func AddAgentPaymentHttpX402Configuration(container *dig.Container) {
 	if err := container.Provide(
 		func() *http.Client {
 			return &http.Client{
 				Timeout: facilitatorHttpTimeout,
 				Transport: otelhttp.NewTransport(common_metrics.NewHttpMetricsRoundTripper(
 					http.DefaultTransport,
-					common_metrics.NewExternalHttpMetrics("agentic_gateway_http_x402"),
+					common_metrics.NewExternalHttpMetrics("agentic_runtime_http_x402"),
 				),
 					otelhttp.WithMeterProvider(metricnoop.NewMeterProvider()),
 				),
@@ -34,7 +34,7 @@ func AddGatewayHttpX402Configuration(container *dig.Container) {
 	}
 	if err := container.Provide(
 		clients.NewFacilitatorClient,
-		dig.As(new(gateway_interfaces.X402FacilitatorClientInterface)),
+		dig.As(new(payment_interfaces.X402FacilitatorClientInterface)),
 	); err != nil {
 		panic(err)
 	}

@@ -20,8 +20,8 @@ const legacyPaymentReceiveSettingsKey = "payment.facilitators"
 // defaultMaxTimeoutSeconds bounds signatures on a network with no facilitator, which only free prices accept.
 const defaultMaxTimeoutSeconds = 60
 
-// settlementMarginSeconds covers the verify before a paid turn and the settlement (up to 75 s) after it.
-const settlementMarginSeconds = 90
+// SettlementMarginSeconds is left between a paid turn's deadline and its signature's expiry to settle (up to 75 s).
+const SettlementMarginSeconds = 90
 
 // PaymentFacilitator is one network's x402 facilitator; the timeout is network-level.
 type PaymentFacilitator struct {
@@ -72,7 +72,7 @@ func NewPaymentFacilitatorsSettings(
 	}
 
 	// A paid turn settles after its inference, so its signature must outlive the longest turn.
-	turnMaxTimeoutSeconds := inferenceLoopSettings.MaxDurationSeconds + settlementMarginSeconds
+	turnMaxTimeoutSeconds := inferenceLoopSettings.MaxDurationSeconds + SettlementMarginSeconds
 
 	settings := PaymentFacilitatorsSettings{}
 	for chainIdKey, facilitator := range configByChainId {

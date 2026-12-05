@@ -46,6 +46,15 @@
                     "LLMConnectionSetupStatusEstablished"
                 ]
             },
+            "enums.PaymentMethod": {
+                "enum": [
+                    "x402"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "PaymentMethodX402"
+                ]
+            },
             "enums.PaymentReceiveAccessOutcome": {
                 "enum": [
                     "free",
@@ -82,6 +91,17 @@
                 "type": "object"
             },
             "errors.NotFoundError": {
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "errors.PaymentRequiredError": {
                 "properties": {
                     "code": {
                         "type": "string"
@@ -214,6 +234,21 @@
                 },
                 "type": "object"
             },
+            "requests.CreateResponsePaymentRequest": {
+                "description": "Payment is settled only after a successful turn.",
+                "properties": {
+                    "method": {
+                        "$ref": "#/components/schemas/enums.PaymentMethod"
+                    },
+                    "payload": {
+                        "type": "object"
+                    },
+                    "requirements": {
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
             "requests.CreateResponseRequest": {
                 "properties": {
                     "conversation": {
@@ -240,6 +275,9 @@
                     },
                     "model": {
                         "type": "string"
+                    },
+                    "payment": {
+                        "$ref": "#/components/schemas/requests.CreateResponsePaymentRequest"
                     },
                     "previous_response_id": {
                         "type": "string"
@@ -636,8 +674,8 @@
                         "description": "Payer is empty when the outcome refuses.",
                         "type": "string"
                     },
-                    "settlement": {
-                        "$ref": "#/components/schemas/responses.PaymentReceiveSettlementResponse"
+                    "payment": {
+                        "$ref": "#/components/schemas/responses.PaymentReceivePaymentResponse"
                     }
                 },
                 "type": "object"
@@ -747,6 +785,10 @@
                         },
                         "type": "array",
                         "uniqueItems": false
+                    },
+                    "paymentReceipt": {
+                        "description": "PaymentReceipt is in its method's shape (x402: a SettleResponse); paid calls only.",
+                        "type": "object"
                     },
                     "previous_response_id": {
                         "type": "string"
@@ -1061,6 +1103,21 @@
                 },
                 "type": "object"
             },
+            "responses.PaymentReceivePaymentResponse": {
+                "description": "Payment is set only when the outcome is payable.",
+                "properties": {
+                    "method": {
+                        "$ref": "#/components/schemas/enums.PaymentMethod"
+                    },
+                    "payload": {
+                        "type": "object"
+                    },
+                    "requirements": {
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
             "responses.PaymentReceivePolicyResponse": {
                 "properties": {
                     "agentId": {
@@ -1140,21 +1197,6 @@
                     },
                     "updatedAt": {
                         "type": "string"
-                    }
-                },
-                "type": "object"
-            },
-            "responses.PaymentReceiveSettlementResponse": {
-                "description": "Settlement is set only when the outcome is payable.",
-                "properties": {
-                    "facilitatorBaseUrl": {
-                        "type": "string"
-                    },
-                    "network": {
-                        "type": "string"
-                    },
-                    "requirements": {
-                        "$ref": "#/components/schemas/x402.PaymentRequirements"
                     }
                 },
                 "type": "object"
@@ -3303,19 +3345,19 @@
                 "parameters": [
                     {
                         "in": "query",
-                        "name": "asset",
+                        "name": "network",
                         "required": true,
                         "schema": {
-                            "form": "asset",
+                            "form": "network",
                             "type": "string"
                         }
                     },
                     {
                         "in": "query",
-                        "name": "network",
+                        "name": "asset",
                         "required": true,
                         "schema": {
-                            "form": "network",
+                            "form": "asset",
                             "type": "string"
                         }
                     }
@@ -4109,7 +4151,7 @@
                                 }
                             }
                         },
-                        "description": "collection_membership_unavailable"
+                        "description": "collection_membership_unavailable or facilitator_unavailable"
                     }
                 },
                 "summary": "Internal authorize payment receive access",
@@ -4224,6 +4266,16 @@
                         },
                         "description": "Unauthorized"
                     },
+                    "402": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.PaymentRequiredError"
+                                }
+                            }
+                        },
+                        "description": "settlement_failed or payment_authorization_expired"
+                    },
                     "409": {
                         "content": {
                             "application/json": {
@@ -4243,6 +4295,16 @@
                             }
                         },
                         "description": "create_response_failed"
+                    },
+                    "502": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.UnavailableError"
+                                }
+                            }
+                        },
+                        "description": "facilitator_unavailable"
                     }
                 },
                 "security": [

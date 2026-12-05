@@ -24,6 +24,8 @@ type CreateResponseRequest struct {
 	Store              *bool             `json:"store,omitempty"`
 	Stream             bool              `json:"stream,omitempty"`
 	Metadata           map[string]string `json:"metadata,omitempty"`
+	// Payment is settled only after a successful turn.
+	Payment *CreateResponsePaymentRequest `json:"payment,omitempty"`
 }
 
 type InputMessage struct {
@@ -85,6 +87,9 @@ func (r *CreateResponseRequest) ValidateAndSanitize() error {
 			"conversation",
 			"key must be at most "+strconv.Itoa(ConversationKeyMaxLength)+" characters",
 		)
+	}
+	if r.Payment != nil {
+		return r.Payment.ValidateAndSanitize()
 	}
 	return nil
 }

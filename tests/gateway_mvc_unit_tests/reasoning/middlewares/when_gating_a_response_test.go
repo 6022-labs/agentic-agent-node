@@ -6,9 +6,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
 	"github.com/6022-labs/agentic-agent-node/src/common/mvc"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
@@ -17,7 +19,6 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mvc/reasoning/middlewares"
 	payment_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/payment_mocks/services_mocks/interfaces_mocks"
 	use_cases_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/payment_mocks/use_cases_mocks"
-	metrics_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mvc_mocks/metrics_mocks/interfaces_mocks"
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
@@ -30,12 +31,20 @@ const (
 	gateSignInProof = "c2lnbi1pbg=="
 )
 
+var (
+	gatePayment = &models.ExternalPaymentReceivePayment{
+		Method:       "x402",
+		Payload:      json.RawMessage(`{"x402Version":2}`),
+		Requirements: json.RawMessage(`{"network":"eip155:80002","amount":"10000"}`),
+	}
+	gateReceipt = json.RawMessage(`{"success":true,"transaction":"0xtxhash","network":"eip155:80002"}`)
+)
+
 type WhenGatingAResponseTestingSuite struct {
 	sut *middlewares.ResponseAccessGateMiddleware
 
 	mockAuthorizeCallerAccess      *use_cases_mocks.MockAuthorizeCallerAccessInterface
 	mockPaymentReceiveAccessClient *payment_mocks.MockPaymentReceiveAccessClientInterface
-	mockX402FacilitatorClient      *payment_mocks.MockX402FacilitatorClientInterface
 }
 
 func WhenGatingAResponseBeforeEach(t *testing.T) *WhenGatingAResponseTestingSuite {
@@ -43,17 +52,11 @@ func WhenGatingAResponseBeforeEach(t *testing.T) *WhenGatingAResponseTestingSuit
 
 	mockAuthorizeCallerAccess := use_cases_mocks.NewMockAuthorizeCallerAccessInterface(mockController)
 	mockPaymentReceiveAccessClient := payment_mocks.NewMockPaymentReceiveAccessClientInterface(mockController)
-	mockX402FacilitatorClient := payment_mocks.NewMockX402FacilitatorClientInterface(mockController)
-	mockPaymentMetrics := metrics_mocks.NewMockPaymentMetricsInterface(mockController)
-	mockPaymentMetrics.EXPECT().RecordSettled(gomock.Any(), gomock.Any()).AnyTimes()
-	mockPaymentMetrics.EXPECT().RecordRejected(gomock.Any(), gomock.Any()).AnyTimes()
 
 	sut := middlewares.NewResponseAccessGateMiddleware(
 		zap.NewNop(),
 		mockAuthorizeCallerAccess,
 		mockPaymentReceiveAccessClient,
-		mockX402FacilitatorClient,
-		mockPaymentMetrics,
 		mvc.NewErrorWriter(zap.NewNop()),
 	)
 
@@ -61,7 +64,6 @@ func WhenGatingAResponseBeforeEach(t *testing.T) *WhenGatingAResponseTestingSuit
 		sut:                            sut,
 		mockAuthorizeCallerAccess:      mockAuthorizeCallerAccess,
 		mockPaymentReceiveAccessClient: mockPaymentReceiveAccessClient,
-		mockX402FacilitatorClient:      mockX402FacilitatorClient,
 	}
 }
 
@@ -92,18 +94,7 @@ func (s *WhenGatingAResponseTestingSuite) serveResponse(t *testing.T, handler fi
 func (s *WhenGatingAResponseTestingSuite) decide(outcome string) {
 	decision := &models.ExternalPaymentReceiveAccessDecision{Outcome: outcome, Payer: gatePayer, Nonce: gateNonce}
 	if outcome == models.PaymentReceiveAccessOutcomePayable {
-		decision.Settlement = &models.ExternalPaymentReceiveSettlement{
-			Requirements: x402.PaymentRequirements{
-				Scheme:  x402.SchemeExact,
-				Network: "eip155:80002",
-				Amount:  "10000",
-			},
-			FacilitatorBaseUrl: "https://facilitator.test",
-			Network:            "eip155:80002",
-		}
-		s.mockX402FacilitatorClient.EXPECT().
-			Verify(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(&x402.VerifyResponse{IsValid: true}, nil)
+		decision.Payment = gatePayment
 	}
 	s.mockAuthorizeCallerAccess.EXPECT().
 		Execute(gomock.Any(), gomock.Any()).
@@ -112,6 +103,23 @@ func (s *WhenGatingAResponseTestingSuite) decide(outcome string) {
 
 func servedTurn(ctx fiber.Ctx) error {
 	return ctx.SendString("answer")
+}
+
+func settledTurn(ctx fiber.Ctx) error {
+	ctx.Locals(middlewares.PaymentReceiptLocal, gateReceipt)
+	return ctx.SendString("answer")
+}
+
+func unsettledTurn(ctx fiber.Ctx) error {
+	refusal := apperrors.NewPaymentRequiredError("settlement_failed", "the payment could not be settled", nil)
+	ctx.Locals(middlewares.PaymentRequiredLocal, refusal)
+	return mvc.NewErrorWriter(zap.NewNop()).Write(ctx, refusal)
+}
+
+func expiredTurn(ctx fiber.Ctx) error {
+	refusal := apperrors.NewPaymentRequiredError("payment_authorization_expired", "the authorization expired", nil)
+	ctx.Locals(middlewares.PaymentRequiredLocal, refusal)
+	return mvc.NewErrorWriter(zap.NewNop()).Write(ctx, refusal)
 }
 
 func notBillable(ctx fiber.Ctx) error {
@@ -126,29 +134,156 @@ func failedTurn(ctx fiber.Ctx) error {
 func TestWhenGatingAResponse(t *testing.T) {
 	t.Parallel()
 
-	t.Run("Given a payable call that served a turn", func(t *testing.T) {
+	t.Run("Given a payable call whose decision carries no payment", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should settle and keep the nonce", func(t *testing.T) {
+		initSuite := func(suite *WhenGatingAResponseTestingSuite) {
+			suite.mockAuthorizeCallerAccess.EXPECT().
+				Execute(gomock.Any(), gomock.Any()).
+				Return(&responses.CallerAccessResponse{
+					ExternalPaymentReceiveAccessDecision: &models.ExternalPaymentReceiveAccessDecision{
+						Outcome: models.PaymentReceiveAccessOutcomePayable,
+						Payer:   gatePayer,
+						Nonce:   gateNonce,
+					},
+				}, nil)
+			suite.mockPaymentReceiveAccessClient.EXPECT().Release(gomock.Any(), gatePayer, gateNonce).Return(nil)
+		}
+
+		t.Run("Should answer 502 without running the handler", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			initSuite(suite)
+
+			status := suite.serve(t, func(fiber.Ctx) error {
+				t.Error("the handler ran")
+				return nil
+			})
+
+			assert.Equal(t, http.StatusBadGateway, status)
+		})
+	})
+
+	t.Run("Given a payable call", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should hand the payer and the verified payment to the handler", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenGatingAResponseBeforeEach(t)
 			suite.decide(models.PaymentReceiveAccessOutcomePayable)
-			suite.mockX402FacilitatorClient.EXPECT().
-				Settle(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(&x402.SettleResponse{Success: true}, nil).
-				Times(1)
 
-			status := suite.serve(t, servedTurn)
+			status := suite.serve(t, func(ctx fiber.Ctx) error {
+				callerId, _ := helpers.CallerIdFromContext(ctx.Context())
+				payment := ctx.Locals(middlewares.VerifiedPaymentLocal)
+				assert.Equal(t, strings.ToLower(gatePayer), callerId)
+				assert.Equal(t, gatePayment, payment)
+				return ctx.SendString("answer")
+			})
 
 			assert.Equal(t, http.StatusOK, status)
+		})
+	})
+
+	t.Run("Given a payable call whose payment the runtime settled", func(t *testing.T) {
+		t.Parallel()
+
+		// No Release expectation: releasing the nonce would fail the mock.
+		t.Run("Should answer and keep the nonce", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			suite.decide(models.PaymentReceiveAccessOutcomePayable)
+
+			status := suite.serve(t, settledTurn)
+
+			assert.Equal(t, http.StatusOK, status)
+		})
+
+		t.Run("Should send the runtime's receipt in PAYMENT-RESPONSE", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			suite.decide(models.PaymentReceiveAccessOutcomePayable)
+
+			resp := suite.serveResponse(t, settledTurn)
+
+			decoded, err := base64.StdEncoding.DecodeString(resp.Header.Get(middlewares.PaymentResponseHeader))
+			assert.NoError(t, err)
+			assert.JSONEq(t, string(gateReceipt), string(decoded))
+		})
+	})
+
+	t.Run("Given a payable call whose payment the runtime could not settle", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenGatingAResponseTestingSuite) {
+			suite.decide(models.PaymentReceiveAccessOutcomePayable)
+		}
+
+		t.Run("Should answer the x402 402 naming settlement_failed", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			initSuite(suite)
+
+			resp := suite.serveResponse(t, unsettledTurn)
+
+			assert.Equal(t, http.StatusPaymentRequired, resp.StatusCode)
+			body, err := io.ReadAll(resp.Body)
+			assert.NoError(t, err)
+			var paymentRequired x402.PaymentRequired
+			assert.NoError(t, json.Unmarshal(body, &paymentRequired))
+			assert.Equal(t, "settlement_failed", paymentRequired.Error)
+			assert.Equal(t, x402.Version, paymentRequired.X402Version)
+		})
+
+		t.Run("Should advertise the requirements in PAYMENT-REQUIRED", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			initSuite(suite)
+
+			resp := suite.serveResponse(t, unsettledTurn)
+
+			assert.NotEmpty(t, resp.Header.Get(middlewares.PaymentRequiredHeader))
+		})
+
+		// No Release expectation: the turn ran, so a replay of the signature must stay refused.
+		t.Run("Should keep the nonce", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			initSuite(suite)
+
+			suite.serve(t, unsettledTurn)
+		})
+	})
+
+	t.Run("Given a payable call whose authorization the runtime found expired before the turn", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should release the nonce and answer the x402 402", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGatingAResponseBeforeEach(t)
+			suite.decide(models.PaymentReceiveAccessOutcomePayable)
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Release(gomock.Any(), gatePayer, gateNonce).
+				Return(nil).
+				Times(1)
+
+			status := suite.serve(t, expiredTurn)
+
+			assert.Equal(t, http.StatusPaymentRequired, status)
 		})
 	})
 
 	t.Run("Given a payable call the handler flagged not billable", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should neither settle nor keep the nonce, and still answer", func(t *testing.T) {
+		t.Run("Should release the nonce and still answer", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenGatingAResponseBeforeEach(t)
@@ -167,7 +302,7 @@ func TestWhenGatingAResponse(t *testing.T) {
 	t.Run("Given a payable call whose turn failed with an error status", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should neither settle nor keep the nonce", func(t *testing.T) {
+		t.Run("Should release the nonce", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenGatingAResponseBeforeEach(t)
