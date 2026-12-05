@@ -654,7 +654,6 @@ func TestWhenCallingAgent(t *testing.T) {
 	t.Run("Given the agent admits the caller once signed in", func(t *testing.T) {
 		t.Parallel()
 
-		request := signInRequest()
 		signer := common_tests.RandomEthAddress()
 
 		initSuite := func(suite *WhenCallingAgentTestingSuite) {
@@ -681,7 +680,7 @@ func TestWhenCallingAgent(t *testing.T) {
 				SendMessage(ctx, callAgentCardUrl, callAgentMessage, callAgentContextId, gomock.Any()).
 				Return(&reasoning_interfaces.A2AReply{Text: "hi"}, nil, nil)
 
-			_, err := suite.sut.Execute(ctx, request)
+			_, err := suite.sut.Execute(ctx, signInRequest())
 
 			assert.NoError(t, err)
 		})
@@ -703,7 +702,7 @@ func TestWhenCallingAgent(t *testing.T) {
 				Return(&reasoning_interfaces.A2AReply{Text: "hi", ContextId: callAgentContextId}, nil, nil).
 				Times(1)
 
-			response, err := suite.sut.Execute(ctx, request)
+			response, err := suite.sut.Execute(ctx, signInRequest())
 
 			assert.NoError(t, err)
 			assert.Equal(t, &responses.CallAgentResponse{
