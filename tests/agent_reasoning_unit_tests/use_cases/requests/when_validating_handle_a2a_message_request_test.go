@@ -4,21 +4,24 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/requests"
+	"github.com/6022-labs/agentic-agent-node/src/common/a2a"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
-	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases/requests"
 	"github.com/stretchr/testify/assert"
 )
 
-func validA2ARequest() *requests.A2ARequest {
-	return &requests.A2ARequest{
-		JsonRpc: "2.0",
-		Id:      json.RawMessage(`"1"`),
-		Method:  requests.A2AMethodSendMessage,
-		Params: requests.A2AMessageSendParams{
-			Message: requests.A2AMessage{
-				MessageId: "m-1",
-				Role:      "ROLE_USER",
-				Parts:     []requests.A2APart{{Text: "hi"}},
+func validA2ARequest() *requests.HandleA2AMessageRequest {
+	return &requests.HandleA2AMessageRequest{
+		Request: a2a.Request{
+			JsonRpc: "2.0",
+			Id:      json.RawMessage(`"1"`),
+			Method:  a2a.MethodSendMessage,
+			Params: a2a.Params{
+				Message: a2a.Message{
+					MessageId: "m-1",
+					Role:      "ROLE_USER",
+					Parts:     []a2a.Part{{Text: "hi"}},
+				},
 			},
 		},
 	}
@@ -40,13 +43,13 @@ func assertValidationField(t *testing.T, err error, field string) {
 	}
 }
 
-func TestWhenValidatingA2AEnvelope(t *testing.T) {
+func TestWhenValidatingHandleA2AMessageEnvelope(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Given jsonrpc is not 2.0", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should refuse it as an invalid request", func(t *testing.T) {
+		t.Run("Should refuse the envelope as an invalid request", func(t *testing.T) {
 			t.Parallel()
 
 			req := validA2ARequest()
@@ -74,13 +77,13 @@ func TestWhenValidatingA2AEnvelope(t *testing.T) {
 	t.Run("Given an A2A-Version other than 1.0", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should refuse it as an unsupported version", func(t *testing.T) {
+		t.Run("Should refuse the version as unsupported", func(t *testing.T) {
 			t.Parallel()
 
 			req := validA2ARequest()
 			req.Version = "0.3"
 
-			assertJsonRpcCode(t, req.ValidateEnvelope(), requests.A2AVersionNotSupported)
+			assertJsonRpcCode(t, req.ValidateEnvelope(), a2a.VersionNotSupported)
 		})
 	})
 
@@ -93,14 +96,14 @@ func TestWhenValidatingA2AEnvelope(t *testing.T) {
 			req := validA2ARequest()
 			req.Method = "message/send"
 
-			assertJsonRpcCode(t, req.ValidateEnvelope(), requests.A2AVersionNotSupported)
+			assertJsonRpcCode(t, req.ValidateEnvelope(), a2a.VersionNotSupported)
 		})
 	})
 
 	t.Run("Given no A2A-Version and a 1.0 method", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should accept it", func(t *testing.T) {
+		t.Run("Should accept the request as A2A 1.0", func(t *testing.T) {
 			t.Parallel()
 
 			assert.NoError(t, validA2ARequest().ValidateEnvelope())
@@ -110,7 +113,7 @@ func TestWhenValidatingA2AEnvelope(t *testing.T) {
 	t.Run("Given A2A-Version 1.0", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should accept it", func(t *testing.T) {
+		t.Run("Should accept the request", func(t *testing.T) {
 			t.Parallel()
 
 			req := validA2ARequest()
@@ -121,7 +124,7 @@ func TestWhenValidatingA2AEnvelope(t *testing.T) {
 	})
 }
 
-func TestWhenValidatingA2ARequest(t *testing.T) {
+func TestWhenValidatingHandleA2AMessageRequest(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Given a message without text", func(t *testing.T) {
@@ -131,7 +134,7 @@ func TestWhenValidatingA2ARequest(t *testing.T) {
 			t.Parallel()
 
 			req := validA2ARequest()
-			req.Params.Message.Parts = []requests.A2APart{{Text: "  "}}
+			req.Params.Message.Parts = []a2a.Part{{Text: "  "}}
 
 			assertValidationField(t, req.ValidateAndSanitize(), "params.message")
 		})
@@ -165,10 +168,10 @@ func TestWhenValidatingA2ARequest(t *testing.T) {
 		}
 	})
 
-	t.Run("Given the A2A 0.3 role spelling", func(t *testing.T) {
+	t.Run("Given the A2A 0.3 role spelling user", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should accept it", func(t *testing.T) {
+		t.Run("Should accept it as ROLE_USER", func(t *testing.T) {
 			t.Parallel()
 
 			req := validA2ARequest()
@@ -181,7 +184,7 @@ func TestWhenValidatingA2ARequest(t *testing.T) {
 	t.Run("Given a file or data part", func(t *testing.T) {
 		t.Parallel()
 
-		parts := map[string]requests.A2APart{
+		parts := map[string]a2a.Part{
 			"url":  {Url: "https://example.com/a.pdf"},
 			"raw":  {Raw: json.RawMessage(`"aGk="`)},
 			"data": {Data: json.RawMessage(`{"a":1}`)},
@@ -193,7 +196,7 @@ func TestWhenValidatingA2ARequest(t *testing.T) {
 				req := validA2ARequest()
 				req.Params.Message.Parts = append(req.Params.Message.Parts, part)
 
-				assertJsonRpcCode(t, req.ValidateAndSanitize(), requests.A2AContentTypeNotSupported)
+				assertJsonRpcCode(t, req.ValidateAndSanitize(), a2a.ContentTypeNotSupported)
 			})
 		}
 	})
@@ -205,7 +208,7 @@ func TestWhenValidatingA2ARequest(t *testing.T) {
 			t.Parallel()
 
 			req := validA2ARequest()
-			req.Params.Message.Parts = []requests.A2APart{{
+			req.Params.Message.Parts = []a2a.Part{{
 				Text: "hi", Raw: json.RawMessage(`null`), Data: json.RawMessage(` null `),
 			}}
 
@@ -216,20 +219,20 @@ func TestWhenValidatingA2ARequest(t *testing.T) {
 	t.Run("Given a taskId", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should refuse it as a task that does not exist", func(t *testing.T) {
+		t.Run("Should refuse the taskId as a task that does not exist", func(t *testing.T) {
 			t.Parallel()
 
 			req := validA2ARequest()
 			req.Params.Message.TaskId = "t-1"
 
-			assertJsonRpcCode(t, req.ValidateAndSanitize(), requests.A2ATaskNotFound)
+			assertJsonRpcCode(t, req.ValidateAndSanitize(), a2a.TaskNotFound)
 		})
 	})
 
 	t.Run("Given a padded contextId", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should trim it", func(t *testing.T) {
+		t.Run("Should trim the contextId", func(t *testing.T) {
 			t.Parallel()
 
 			req := validA2ARequest()

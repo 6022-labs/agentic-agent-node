@@ -229,4 +229,59 @@ func TestWhenWritingAJsonRpcError(t *testing.T) {
 			}
 		})
 	})
+
+	t.Run("Given an envelope to wrap the error in", func(t *testing.T) {
+		t.Parallel()
+
+		wrap := func(response *mvc.JsonRpcErrorResponse) any {
+			return map[string]any{"response": response, "turnServed": false}
+		}
+
+		t.Run("Should answer HTTP 200 with the JSON-RPC error inside the envelope", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenWritingAJsonRpcErrorBeforeEach(t)
+			app := fiber.New()
+			app.Post("/a2a", func(ctx fiber.Ctx) error {
+				return suite.sut.WriteWrappedJsonRpc(
+					ctx,
+					json.RawMessage(`1`),
+					apperrors.NewValidationError("params.message", "message must contain non-empty text"),
+					wrap,
+				)
+			})
+
+			resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/a2a", nil))
+
+			assert.NoError(t, err)
+			assert.Equal(t, http.StatusOK, resp.StatusCode)
+			var decoded struct {
+				Response   mvc.JsonRpcErrorResponse `json:"response"`
+				TurnServed bool                     `json:"turnServed"`
+			}
+			assert.NoError(t, json.NewDecoder(resp.Body).Decode(&decoded))
+			assert.Equal(t, apperrors.JsonRpcInvalidParams, decoded.Response.Error.Code)
+			assert.JSONEq(t, `1`, string(decoded.Response.Id))
+		})
+
+		t.Run("Should still answer a PaymentRequiredError with HTTP 402", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenWritingAJsonRpcErrorBeforeEach(t)
+			app := fiber.New()
+			app.Post("/a2a", func(ctx fiber.Ctx) error {
+				return suite.sut.WriteWrappedJsonRpc(
+					ctx,
+					json.RawMessage(`1`),
+					apperrors.NewPaymentRequiredError("settlement_failed", "the payment could not be settled", nil),
+					wrap,
+				)
+			})
+
+			resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/a2a", nil))
+
+			assert.NoError(t, err)
+			assert.Equal(t, http.StatusPaymentRequired, resp.StatusCode)
+		})
+	})
 }

@@ -10,20 +10,20 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func validCreateResponsePaymentRequest() *requests.CreateResponsePaymentRequest {
-	return &requests.CreateResponsePaymentRequest{
+func validTurnPaymentRequest() *requests.TurnPaymentRequest {
+	return &requests.TurnPaymentRequest{
 		Method:       enums.PaymentMethodX402,
 		Payload:      json.RawMessage(`{"x402Version":2}`),
 		Requirements: json.RawMessage(`{"network":"eip155:80002"}`),
 	}
 }
 
-func TestWhenValidatingCreateResponsePaymentRequest(t *testing.T) {
+func TestWhenValidatingTurnPaymentRequest(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Given an unknown method", func(t *testing.T) {
 		t.Parallel()
-		req := validCreateResponsePaymentRequest()
+		req := validTurnPaymentRequest()
 		req.Method = "lightning"
 
 		t.Run("Should reject on the payment.method field", func(t *testing.T) {
@@ -36,7 +36,7 @@ func TestWhenValidatingCreateResponsePaymentRequest(t *testing.T) {
 
 	t.Run("Given a method in another case", func(t *testing.T) {
 		t.Parallel()
-		req := validCreateResponsePaymentRequest()
+		req := validTurnPaymentRequest()
 		req.Method = " X402 "
 
 		t.Run("Should normalize it", func(t *testing.T) {
@@ -48,7 +48,7 @@ func TestWhenValidatingCreateResponsePaymentRequest(t *testing.T) {
 
 	t.Run("Given no payload", func(t *testing.T) {
 		t.Parallel()
-		req := validCreateResponsePaymentRequest()
+		req := validTurnPaymentRequest()
 		req.Payload = nil
 
 		t.Run("Should reject on the payment.payload field", func(t *testing.T) {
@@ -61,7 +61,7 @@ func TestWhenValidatingCreateResponsePaymentRequest(t *testing.T) {
 
 	t.Run("Given no requirements", func(t *testing.T) {
 		t.Parallel()
-		req := validCreateResponsePaymentRequest()
+		req := validTurnPaymentRequest()
 		req.Requirements = nil
 
 		t.Run("Should reject on the payment.requirements field", func(t *testing.T) {
@@ -74,7 +74,7 @@ func TestWhenValidatingCreateResponsePaymentRequest(t *testing.T) {
 
 	t.Run("Given a fully populated payment", func(t *testing.T) {
 		t.Parallel()
-		req := validCreateResponsePaymentRequest()
+		req := validTurnPaymentRequest()
 
 		t.Run("Should pass validation", func(t *testing.T) {
 			t.Parallel()

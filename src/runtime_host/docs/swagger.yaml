@@ -1,5 +1,82 @@
 basePath: /
 definitions:
+  a2a.Message:
+    properties:
+      contextId:
+        type: string
+      messageId:
+        type: string
+      parts:
+        items:
+          $ref: '#/definitions/a2a.Part'
+        type: array
+      role:
+        type: string
+      taskId:
+        type: string
+    type: object
+  a2a.Method:
+    enum:
+    - SendMessage
+    - SendStreamingMessage
+    - GetTask
+    - ListTasks
+    - CancelTask
+    - SubscribeToTask
+    - CreateTaskPushNotificationConfig
+    - GetTaskPushNotificationConfig
+    - ListTaskPushNotificationConfigs
+    - DeleteTaskPushNotificationConfig
+    - GetExtendedAgentCard
+    type: string
+    x-enum-varnames:
+    - MethodSendMessage
+    - MethodSendStreamingMessage
+    - MethodGetTask
+    - MethodListTasks
+    - MethodCancelTask
+    - MethodSubscribeToTask
+    - MethodCreateTaskPushNotificationConfig
+    - MethodGetTaskPushNotificationConfig
+    - MethodListTaskPushNotificationConfigs
+    - MethodDeleteTaskPushNotificationConfig
+    - MethodGetExtendedAgentCard
+  a2a.Params:
+    properties:
+      message:
+        $ref: '#/definitions/a2a.Message'
+      pageSize:
+        type: integer
+    type: object
+  a2a.Part:
+    properties:
+      data:
+        type: object
+      raw:
+        type: string
+      text:
+        type: string
+      url:
+        type: string
+    type: object
+  a2a.Request:
+    properties:
+      id:
+        type: string
+      jsonrpc:
+        type: string
+      method:
+        $ref: '#/definitions/a2a.Method'
+      params:
+        $ref: '#/definitions/a2a.Params'
+    type: object
+  a2a.Response:
+    properties:
+      id: {}
+      jsonrpc:
+        type: string
+      result: {}
+    type: object
   enums.AssetTransferMethod:
     enum:
     - eip3009
@@ -159,15 +236,6 @@ definitions:
       url:
         type: string
     type: object
-  requests.CreateResponsePaymentRequest:
-    properties:
-      method:
-        $ref: '#/definitions/enums.PaymentMethod'
-      payload:
-        type: object
-      requirements:
-        type: object
-    type: object
   requests.CreateResponseRequest:
     properties:
       conversation:
@@ -188,7 +256,7 @@ definitions:
         type: string
       payment:
         allOf:
-        - $ref: '#/definitions/requests.CreateResponsePaymentRequest'
+        - $ref: '#/definitions/requests.TurnPaymentRequest'
         description: Payment is settled only after a successful turn.
       previous_response_id:
         type: string
@@ -211,6 +279,15 @@ definitions:
         type: object
       url:
         type: string
+    type: object
+  requests.HandleA2AMessageRequest:
+    properties:
+      payment:
+        allOf:
+        - $ref: '#/definitions/requests.TurnPaymentRequest'
+        description: Payment is settled only by a SendMessage turn that succeeds.
+      request:
+        $ref: '#/definitions/a2a.Request'
     type: object
   requests.InputMessage:
     properties:
@@ -309,6 +386,15 @@ definitions:
   requests.SignAgentCardRequest:
     properties:
       card:
+        type: object
+    type: object
+  requests.TurnPaymentRequest:
+    properties:
+      method:
+        $ref: '#/definitions/enums.PaymentMethod'
+      payload:
+        type: object
+      requirements:
         type: object
     type: object
   requests.UpdateConversationRequest:
@@ -561,6 +647,22 @@ definitions:
         type: string
       tokenId:
         type: integer
+    type: object
+  responses.HandleA2AMessageResponse:
+    properties:
+      paymentReceipt:
+        description: 'PaymentReceipt is in its method''s shape (x402: a SettleResponse);
+          paid turns only.'
+        type: object
+      response:
+        allOf:
+        - $ref: '#/definitions/a2a.Response'
+        description: Response's Result is a SendMessageResult or a ListTasksResult;
+          a failed call carries a JSON-RPC error instead.
+      turnServed:
+        description: TurnServed is true only when the call ran an agent turn, the
+          one call a payment may settle.
+        type: boolean
     type: object
   responses.KeyValue:
     properties:
@@ -917,6 +1019,41 @@ info:
   title: Agentic Agent Node — Runtime Host API
   version: "1.0"
 paths:
+  /internal/a2a:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        JSON-RPC 2.0, A2A v1.0: SendMessage runs one agent turn, settling its payment if any; ListTasks,
+        GetTask and CancelTask answer an agent that keeps no tasks; streaming, push notifications and the
+        extended card are unsupported. JSON-RPC failures come back in response with HTTP 200.
+      parameters:
+      - description: A2A protocol version; only 1.0 is served
+        in: header
+        name: A2A-Version
+        type: string
+      - description: JSON-RPC request and verified payment
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/requests.HandleA2AMessageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: JSON-RPC answer, whether a turn ran, payment receipt
+          schema:
+            $ref: '#/definitions/responses.HandleA2AMessageResponse'
+        "402":
+          description: settlement_failed or payment_authorization_expired
+          schema:
+            $ref: '#/definitions/errors.PaymentRequiredError'
+      security:
+      - CallerId: []
+      summary: Internal A2A JSON-RPC call
+      tags:
+      - Internal
   /internal/agent/collections:
     get:
       parameters:

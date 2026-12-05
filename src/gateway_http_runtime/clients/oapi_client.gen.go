@@ -21,6 +21,21 @@ const (
 	CallerIdScopes = "CallerId.Scopes"
 )
 
+// Defines values for A2aMethod.
+const (
+	MethodCancelTask                       A2aMethod = "CancelTask"
+	MethodCreateTaskPushNotificationConfig A2aMethod = "CreateTaskPushNotificationConfig"
+	MethodDeleteTaskPushNotificationConfig A2aMethod = "DeleteTaskPushNotificationConfig"
+	MethodGetExtendedAgentCard             A2aMethod = "GetExtendedAgentCard"
+	MethodGetTask                          A2aMethod = "GetTask"
+	MethodGetTaskPushNotificationConfig    A2aMethod = "GetTaskPushNotificationConfig"
+	MethodListTaskPushNotificationConfigs  A2aMethod = "ListTaskPushNotificationConfigs"
+	MethodListTasks                        A2aMethod = "ListTasks"
+	MethodSendMessage                      A2aMethod = "SendMessage"
+	MethodSendStreamingMessage             A2aMethod = "SendStreamingMessage"
+	MethodSubscribeToTask                  A2aMethod = "SubscribeToTask"
+)
+
 // Defines values for EnumsAssetTransferMethod.
 const (
 	AssetTransferMethodEip3009 EnumsAssetTransferMethod = "eip3009"
@@ -57,6 +72,47 @@ const (
 	PaymentReceiveAccessOutcomePayable         EnumsPaymentReceiveAccessOutcome = "payable"
 	PaymentReceiveAccessOutcomePaymentRequired EnumsPaymentReceiveAccessOutcome = "payment_required"
 )
+
+// A2aMessage defines model for a2a.Message.
+type A2aMessage struct {
+	ContextId *string    `json:"contextId,omitempty"`
+	MessageId *string    `json:"messageId,omitempty"`
+	Parts     *[]A2aPart `json:"parts,omitempty"`
+	Role      *string    `json:"role,omitempty"`
+	TaskId    *string    `json:"taskId,omitempty"`
+}
+
+// A2aMethod defines model for a2a.Method.
+type A2aMethod string
+
+// A2aParams defines model for a2a.Params.
+type A2aParams struct {
+	Message  *A2aMessage `json:"message,omitempty"`
+	PageSize *int        `json:"pageSize,omitempty"`
+}
+
+// A2aPart defines model for a2a.Part.
+type A2aPart struct {
+	Data *map[string]interface{} `json:"data,omitempty"`
+	Raw  *string                 `json:"raw,omitempty"`
+	Text *string                 `json:"text,omitempty"`
+	Url  *string                 `json:"url,omitempty"`
+}
+
+// A2aRequest defines model for a2a.Request.
+type A2aRequest struct {
+	Id      *string    `json:"id,omitempty"`
+	Jsonrpc *string    `json:"jsonrpc,omitempty"`
+	Method  *A2aMethod `json:"method,omitempty"`
+	Params  *A2aParams `json:"params,omitempty"`
+}
+
+// A2aResponse Response's Result is a SendMessageResult or a ListTasksResult; a failed call carries a JSON-RPC error instead.
+type A2aResponse struct {
+	Id      interface{} `json:"id,omitempty"`
+	Jsonrpc *string     `json:"jsonrpc,omitempty"`
+	Result  interface{} `json:"result,omitempty"`
+}
 
 // EnumsAssetTransferMethod defines model for enums.AssetTransferMethod.
 type EnumsAssetTransferMethod string
@@ -160,13 +216,6 @@ type RequestsCreateMCPConnectionRequest struct {
 	Url                 *string            `json:"url,omitempty"`
 }
 
-// RequestsCreateResponsePaymentRequest Payment is set on a paid call; the runtime settles it after the turn, never after a failed one.
-type RequestsCreateResponsePaymentRequest struct {
-	Method       *EnumsPaymentMethod     `json:"method,omitempty"`
-	Payload      *map[string]interface{} `json:"payload,omitempty"`
-	Requirements *map[string]interface{} `json:"requirements,omitempty"`
-}
-
 // RequestsCreateResponseRequest defines model for requests.CreateResponseRequest.
 type RequestsCreateResponseRequest struct {
 	Conversation    *RequestsConversationRef `json:"conversation,omitempty"`
@@ -176,13 +225,13 @@ type RequestsCreateResponseRequest struct {
 	Metadata        *map[string]string       `json:"metadata,omitempty"`
 	Model           *string                  `json:"model,omitempty"`
 
-	// Payment Payment is set on a paid call; the runtime settles it after the turn, never after a failed one.
-	Payment            *RequestsCreateResponsePaymentRequest `json:"payment,omitempty"`
-	PreviousResponseId *string                               `json:"previous_response_id,omitempty"`
-	Store              *bool                                 `json:"store,omitempty"`
-	Stream             *bool                                 `json:"stream,omitempty"`
-	Temperature        *float32                              `json:"temperature,omitempty"`
-	TopP               *float32                              `json:"top_p,omitempty"`
+	// Payment Payment is settled only after a successful turn.
+	Payment            *RequestsTurnPaymentRequest `json:"payment,omitempty"`
+	PreviousResponseId *string                     `json:"previous_response_id,omitempty"`
+	Store              *bool                       `json:"store,omitempty"`
+	Stream             *bool                       `json:"stream,omitempty"`
+	Temperature        *float32                    `json:"temperature,omitempty"`
+	TopP               *float32                    `json:"top_p,omitempty"`
 }
 
 // RequestsDiscoverMCPServerToolsRequest defines model for requests.DiscoverMCPServerToolsRequest.
@@ -190,6 +239,13 @@ type RequestsDiscoverMCPServerToolsRequest struct {
 	ConnectionId *string            `json:"connectionId,omitempty"`
 	HeaderAuth   *map[string]string `json:"headerAuth,omitempty"`
 	Url          *string            `json:"url,omitempty"`
+}
+
+// RequestsHandleA2AMessageRequest defines model for requests.HandleA2AMessageRequest.
+type RequestsHandleA2AMessageRequest struct {
+	// Payment Payment is settled only after a successful turn.
+	Payment *RequestsTurnPaymentRequest `json:"payment,omitempty"`
+	Request *A2aRequest                 `json:"request,omitempty"`
 }
 
 // RequestsInputMessage defines model for requests.InputMessage.
@@ -263,6 +319,13 @@ type RequestsSetupLLMConnectionRequest struct {
 // RequestsSignAgentCardRequest defines model for requests.SignAgentCardRequest.
 type RequestsSignAgentCardRequest struct {
 	Card *map[string]interface{} `json:"card,omitempty"`
+}
+
+// RequestsTurnPaymentRequest Payment is settled only after a successful turn.
+type RequestsTurnPaymentRequest struct {
+	Method       *EnumsPaymentMethod     `json:"method,omitempty"`
+	Payload      *map[string]interface{} `json:"payload,omitempty"`
+	Requirements *map[string]interface{} `json:"requirements,omitempty"`
 }
 
 // RequestsUpdateConversationRequest defines model for requests.UpdateConversationRequest.
@@ -355,7 +418,7 @@ type ResponsesAuthorizePaymentReceiveAccessResponse struct {
 	// Payer Payer is empty when the outcome refuses.
 	Payer *string `json:"payer,omitempty"`
 
-	// Payment Payment is set only when the outcome is payable: the verified payment to hand back to /internal/responses.
+	// Payment Payment is set only when the outcome is payable.
 	Payment *ResponsesPaymentReceivePaymentResponse `json:"payment,omitempty"`
 }
 
@@ -405,7 +468,7 @@ type ResponsesCreateResponseResponse struct {
 	Object       *string                   `json:"object,omitempty"`
 	Output       *[]ResponsesOutputItem    `json:"output,omitempty"`
 
-	// PaymentReceipt PaymentReceipt is the settled payment's receipt in its method's shape (x402: a SettleResponse); paid calls only.
+	// PaymentReceipt PaymentReceipt is in its method's shape (x402: a SettleResponse); paid calls only.
 	PaymentReceipt     *map[string]interface{} `json:"paymentReceipt,omitempty"`
 	PreviousResponseId *string                 `json:"previous_response_id,omitempty"`
 	Status             *string                 `json:"status,omitempty"`
@@ -434,6 +497,18 @@ type ResponsesGetAgentIdentityResponse struct {
 	CollectionAddress *string `json:"collectionAddress,omitempty"`
 	Name              *string `json:"name,omitempty"`
 	TokenId           *int    `json:"tokenId,omitempty"`
+}
+
+// ResponsesHandleA2AMessageResponse defines model for responses.HandleA2AMessageResponse.
+type ResponsesHandleA2AMessageResponse struct {
+	// PaymentReceipt PaymentReceipt is in its method's shape (x402: a SettleResponse); paid turns only.
+	PaymentReceipt *map[string]interface{} `json:"paymentReceipt,omitempty"`
+
+	// Response Response's Result is a SendMessageResult or a ListTasksResult; a failed call carries a JSON-RPC error instead.
+	Response *A2aResponse `json:"response,omitempty"`
+
+	// TurnServed TurnServed is true only when the call ran an agent turn, the one call a payment may settle.
+	TurnServed *bool `json:"turnServed,omitempty"`
 }
 
 // ResponsesKeyValue defines model for responses.KeyValue.
@@ -532,7 +607,7 @@ type ResponsesOutputItem struct {
 	Type    *string                   `json:"type,omitempty"`
 }
 
-// ResponsesPaymentReceivePaymentResponse Payment is set only when the outcome is payable: the verified payment to hand back to /internal/responses.
+// ResponsesPaymentReceivePaymentResponse Payment is set only when the outcome is payable.
 type ResponsesPaymentReceivePaymentResponse struct {
 	Method       *EnumsPaymentMethod     `json:"method,omitempty"`
 	Payload      *map[string]interface{} `json:"payload,omitempty"`
@@ -658,6 +733,20 @@ type X402PaymentRequirements struct {
 	PayTo             *string                 `json:"payTo,omitempty"`
 	Scheme            *string                 `json:"scheme,omitempty"`
 }
+
+// PostInternalA2aJSONBody defines parameters for PostInternalA2a.
+type PostInternalA2aJSONBody struct {
+	union json.RawMessage
+}
+
+// PostInternalA2aParams defines parameters for PostInternalA2a.
+type PostInternalA2aParams struct {
+	// A2AVersion A2A protocol version; only 1.0 is served
+	A2AVersion *string `json:"A2A-Version,omitempty"`
+}
+
+// PostInternalA2aJSONBody0 defines parameters for PostInternalA2a.
+type PostInternalA2aJSONBody0 = map[string]interface{}
 
 // GetInternalAgentCollectionsParams defines parameters for GetInternalAgentCollections.
 type GetInternalAgentCollectionsParams struct {
@@ -865,6 +954,9 @@ type PostInternalResponsesJSONBody struct {
 // PostInternalResponsesJSONBody0 defines parameters for PostInternalResponses.
 type PostInternalResponsesJSONBody0 = map[string]interface{}
 
+// PostInternalA2aJSONRequestBody defines body for PostInternalA2a for application/json ContentType.
+type PostInternalA2aJSONRequestBody PostInternalA2aJSONBody
+
 // PutInternalAgentGuidanceJSONRequestBody defines body for PutInternalAgentGuidance for application/json ContentType.
 type PutInternalAgentGuidanceJSONRequestBody PutInternalAgentGuidanceJSONBody
 
@@ -1004,6 +1096,11 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// PostInternalA2aWithBody request with any body
+	PostInternalA2aWithBody(ctx context.Context, params *PostInternalA2aParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostInternalA2a(ctx context.Context, params *PostInternalA2aParams, body PostInternalA2aJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInternalAgentCollections request
 	GetInternalAgentCollections(ctx context.Context, params *GetInternalAgentCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1195,6 +1292,30 @@ type ClientInterface interface {
 	PostInternalResponsesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PostInternalResponses(ctx context.Context, body PostInternalResponsesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (c *Client) PostInternalA2aWithBody(ctx context.Context, params *PostInternalA2aParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostInternalA2aRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostInternalA2a(ctx context.Context, params *PostInternalA2aParams, body PostInternalA2aJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostInternalA2aRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 func (c *Client) GetInternalAgentCollections(ctx context.Context, params *GetInternalAgentCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2047,6 +2168,61 @@ func (c *Client) PostInternalResponses(ctx context.Context, body PostInternalRes
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewPostInternalA2aRequest calls the generic PostInternalA2a builder with application/json body
+func NewPostInternalA2aRequest(server string, params *PostInternalA2aParams, body PostInternalA2aJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostInternalA2aRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewPostInternalA2aRequestWithBody generates requests for PostInternalA2a with any type of body
+func NewPostInternalA2aRequestWithBody(server string, params *PostInternalA2aParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/a2a")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.A2AVersion != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithLocation("simple", false, "A2A-Version", runtime.ParamLocationHeader, *params.A2AVersion)
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("A2A-Version", headerParam0)
+		}
+
+	}
+
+	return req, nil
 }
 
 // NewGetInternalAgentCollectionsRequest generates requests for GetInternalAgentCollections
@@ -3878,6 +4054,11 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+	// PostInternalA2aWithBodyWithResponse request with any body
+	PostInternalA2aWithBodyWithResponse(ctx context.Context, params *PostInternalA2aParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalA2aResponse, error)
+
+	PostInternalA2aWithResponse(ctx context.Context, params *PostInternalA2aParams, body PostInternalA2aJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalA2aResponse, error)
+
 	// GetInternalAgentCollectionsWithResponse request
 	GetInternalAgentCollectionsWithResponse(ctx context.Context, params *GetInternalAgentCollectionsParams, reqEditors ...RequestEditorFn) (*GetInternalAgentCollectionsResponse, error)
 
@@ -4069,6 +4250,29 @@ type ClientWithResponsesInterface interface {
 	PostInternalResponsesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalResponsesResponse, error)
 
 	PostInternalResponsesWithResponse(ctx context.Context, body PostInternalResponsesJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalResponsesResponse, error)
+}
+
+type PostInternalA2aResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ResponsesHandleA2AMessageResponse
+	JSON402      *ErrorsPaymentRequiredError
+}
+
+// Status returns HTTPResponse.Status
+func (r PostInternalA2aResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostInternalA2aResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
 }
 
 type GetInternalAgentCollectionsResponse struct {
@@ -5296,6 +5500,23 @@ func (r PostInternalResponsesResponse) StatusCode() int {
 	return 0
 }
 
+// PostInternalA2aWithBodyWithResponse request with arbitrary body returning *PostInternalA2aResponse
+func (c *ClientWithResponses) PostInternalA2aWithBodyWithResponse(ctx context.Context, params *PostInternalA2aParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalA2aResponse, error) {
+	rsp, err := c.PostInternalA2aWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostInternalA2aResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostInternalA2aWithResponse(ctx context.Context, params *PostInternalA2aParams, body PostInternalA2aJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalA2aResponse, error) {
+	rsp, err := c.PostInternalA2a(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostInternalA2aResponse(rsp)
+}
+
 // GetInternalAgentCollectionsWithResponse request returning *GetInternalAgentCollectionsResponse
 func (c *ClientWithResponses) GetInternalAgentCollectionsWithResponse(ctx context.Context, params *GetInternalAgentCollectionsParams, reqEditors ...RequestEditorFn) (*GetInternalAgentCollectionsResponse, error) {
 	rsp, err := c.GetInternalAgentCollections(ctx, params, reqEditors...)
@@ -5912,6 +6133,39 @@ func (c *ClientWithResponses) PostInternalResponsesWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParsePostInternalResponsesResponse(rsp)
+}
+
+// ParsePostInternalA2aResponse parses an HTTP response from a PostInternalA2aWithResponse call
+func ParsePostInternalA2aResponse(rsp *http.Response) (*PostInternalA2aResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostInternalA2aResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResponsesHandleA2AMessageResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 402:
+		var dest ErrorsPaymentRequiredError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON402 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseGetInternalAgentCollectionsResponse parses an HTTP response from a GetInternalAgentCollectionsWithResponse call

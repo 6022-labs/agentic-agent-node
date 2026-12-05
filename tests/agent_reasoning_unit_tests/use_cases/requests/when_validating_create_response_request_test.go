@@ -1,7 +1,6 @@
 package requests_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/requests"
@@ -69,55 +68,10 @@ func TestWhenValidatingCreateResponseRequest(t *testing.T) {
 		})
 	})
 
-	t.Run("Given a previous_response_id longer than the column", func(t *testing.T) {
-		t.Parallel()
-		req := validCreateResponseRequest()
-		req.PreviousResponseId = strings.Repeat("k", requests.ConversationKeyMaxLength+1)
-
-		t.Run("Should reject on the conversation field", func(t *testing.T) {
-			t.Parallel()
-			assert.ErrorContains(t, req.ValidateAndSanitize(), "conversation")
-		})
-	})
-
-	t.Run("Given a conversation.id longer than the column", func(t *testing.T) {
-		t.Parallel()
-		req := validCreateResponseRequest()
-		req.PreviousResponseId = ""
-		req.Conversation = &requests.ConversationRef{Id: strings.Repeat("k", requests.ConversationKeyMaxLength+1)}
-
-		t.Run("Should reject on the conversation field", func(t *testing.T) {
-			t.Parallel()
-			assert.ErrorContains(t, req.ValidateAndSanitize(), "conversation")
-		})
-	})
-
-	t.Run("Given a conversation key of exactly the maximum length", func(t *testing.T) {
-		t.Parallel()
-		req := validCreateResponseRequest()
-		req.PreviousResponseId = strings.Repeat("k", requests.ConversationKeyMaxLength)
-
-		t.Run("Should pass validation", func(t *testing.T) {
-			t.Parallel()
-			assert.NoError(t, req.ValidateAndSanitize())
-		})
-	})
-
-	t.Run("Given a multibyte conversation key of exactly the maximum length", func(t *testing.T) {
-		t.Parallel()
-		req := validCreateResponseRequest()
-		req.PreviousResponseId = strings.Repeat("é", requests.ConversationKeyMaxLength)
-
-		t.Run("Should pass validation", func(t *testing.T) {
-			t.Parallel()
-			assert.NoError(t, req.ValidateAndSanitize())
-		})
-	})
-
 	t.Run("Given a payment that fails validation", func(t *testing.T) {
 		t.Parallel()
 		req := validCreateResponseRequest()
-		req.Payment = &requests.CreateResponsePaymentRequest{Method: "x402"}
+		req.Payment = &requests.TurnPaymentRequest{Method: "x402"}
 
 		t.Run("Should reject on the payment field", func(t *testing.T) {
 			t.Parallel()

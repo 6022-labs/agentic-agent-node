@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"context"
+	"github.com/6022-labs/agentic-agent-node/src/common/a2a"
 	"testing"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
@@ -168,7 +169,7 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 		initSuite := func(suite *WhenSendingA2AMessageTestingSuite) {
 			suite.mockA2AClient.EXPECT().
 				SendMessage(ctx, sendEndpointUrl, gomock.Any(), sendSignature, sendSignIn).
-				Return(&models.ExternalA2AResponse{Result: &models.ExternalSendMessageResult{}}, nil, nil).
+				Return(&models.ExternalA2AResponse{Result: &a2a.SendMessageResult{}}, nil, nil).
 				Times(1)
 			suite.mockA2AMetrics.EXPECT().
 				RecordSendMessage(ctx, sendEndpointUrl, gomock.Any(), nil, false).
@@ -191,9 +192,9 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 		t.Parallel()
 
 		response := &models.ExternalA2AResponse{
-			Result: &models.ExternalSendMessageResult{
-				Message: &models.ExternalA2AMessage{
-					Parts:     []models.ExternalA2APart{{Text: "hi"}},
+			Result: &a2a.SendMessageResult{
+				Message: &a2a.Message{
+					Parts:     []a2a.Part{{Text: "hi"}},
 					ContextId: sendContextId,
 				},
 			},
@@ -219,9 +220,9 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 					_ string,
 					_ string,
 				) (*models.ExternalA2AResponse, *x402.PaymentRequired, error) {
-					assert.Equal(t, "SendMessage", request.Method)
+					assert.Equal(t, a2a.MethodSendMessage, request.Method)
 					assert.Equal(t, "ROLE_USER", request.Params.Message.Role)
-					assert.Equal(t, []models.ExternalA2APart{{Text: sendMessage}}, request.Params.Message.Parts)
+					assert.Equal(t, []a2a.Part{{Text: sendMessage}}, request.Params.Message.Parts)
 					assert.Equal(t, sendContextId, request.Params.Message.ContextId)
 					return response, nil, nil
 				}).

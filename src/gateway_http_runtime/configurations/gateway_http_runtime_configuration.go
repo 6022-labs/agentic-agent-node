@@ -173,6 +173,12 @@ func addReasoningConfiguration(container *dig.Container) {
 		panic(err)
 	}
 	if err := container.Provide(
+		reasoning_services.NewHttpA2AMessageClient,
+		dig.As(new(reasoning_interfaces.A2AMessageClientInterface)),
+	); err != nil {
+		panic(err)
+	}
+	if err := container.Provide(
 		reasoning_services.NewHttpAgentGuidanceClient,
 		dig.As(new(reasoning_interfaces.AgentGuidanceClientInterface)),
 	); err != nil {

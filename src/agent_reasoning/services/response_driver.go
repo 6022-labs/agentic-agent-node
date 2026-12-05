@@ -3,96 +3,152 @@ package services
 import (
 	"context"
 	"encoding/json"
+	goerrors "errors"
 	"fmt"
-	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
-	identity_models "github.com/6022-labs/agentic-agent-node/src/agent_identity/models"
-	identity_repositories "github.com/6022-labs/agentic-agent-node/src/agent_identity/repositories"
-	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"
 	knowledge_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services/interfaces"
+	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
+	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/metrics/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
-	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/repositories"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	traces_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/traces/interfaces"
-	reasoning_utils "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/utils"
+	"github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
 	runtime_services_interfaces "github.com/6022-labs/agentic-agent-node/src/runtime_common/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_common/utils"
-	"github.com/google/uuid"
 	"go.uber.org/zap"
-	"golang.org/x/sync/errgroup"
 )
 
-// ResponseDriver runs the inference loop over a conversation, dedups inputs
-// against stored history, and persists new inputs + the final assistant turn
-// atomically after the loop succeeds.
+// ResponseDriver answers a caller's turn: it scopes the conversation to the caller, runs the inference
+// loop over deduped history, persists the new messages atomically after it, and settles a paid turn.
 type ResponseDriver struct {
-	logger                     *zap.Logger
-	inferenceLoop              interfaces.InferenceLoopInterface
-	mcpConnectionRepository    repositories.MCPConnectionRepositoryInterface
-	llmConnectionRepository    repositories.LLMConnectionRepositoryInterface
-	agentGuidanceRepository    repositories.AgentGuidanceRepositoryInterface
-	mcpHeaderAuthSecretStorage interfaces.MCPHeaderAuthSecretStorageInterface
-	conversationHistory        knowledge_interfaces.ConversationHistoryInterface
-	agentResolver              identity_interfaces.AgentResolverInterface
-	agentAddressRepository     identity_repositories.AgentAddressRepositoryInterface
-	systemPromptBuilder        interfaces.SystemPromptBuilderInterface
-	mcpRequester               interfaces.McpRequesterInterface
-	selfToolRegistry           interfaces.SelfToolRegistryInterface
-	selfToolRepository         repositories.SelfToolRepositoryInterface
-	reasoningTracer            traces_interfaces.ReasoningTracerInterface
-	emojiDecoder               runtime_services_interfaces.EmojiDecoderInterface
-	conversationTitler         interfaces.ConversationTitlerInterface
-	conversationTitlerSettings *settings.ConversationTitlerSettings
+	logger                             *zap.Logger
+	conversationResolver               knowledge_interfaces.ConversationResolverInterface
+	conversationHistory                knowledge_interfaces.ConversationHistoryInterface
+	agentContextLoader                 interfaces.AgentContextLoaderInterface
+	systemPromptBuilder                interfaces.SystemPromptBuilderInterface
+	inferenceLoop                      interfaces.InferenceLoopInterface
+	emojiDecoder                       runtime_services_interfaces.EmojiDecoderInterface
+	conversationTitler                 interfaces.ConversationTitlerInterface
+	conversationTitlerSettings         *settings.ConversationTitlerSettings
+	paymentReceiveSettlementStrategies payment_interfaces.PaymentReceiveSettlementStrategiesInterface
+	responseMetrics                    metrics_interfaces.ResponseMetricsInterface
+	reasoningTracer                    traces_interfaces.ReasoningTracerInterface
 }
 
 func NewResponseDriver(
 	logger *zap.Logger,
-	inferenceLoop interfaces.InferenceLoopInterface,
-	mcpConnectionRepository repositories.MCPConnectionRepositoryInterface,
-	llmConnectionRepository repositories.LLMConnectionRepositoryInterface,
-	agentGuidanceRepository repositories.AgentGuidanceRepositoryInterface,
-	mcpHeaderAuthSecretStorage interfaces.MCPHeaderAuthSecretStorageInterface,
+	conversationResolver knowledge_interfaces.ConversationResolverInterface,
 	conversationHistory knowledge_interfaces.ConversationHistoryInterface,
-	agentResolver identity_interfaces.AgentResolverInterface,
-	agentAddressRepository identity_repositories.AgentAddressRepositoryInterface,
+	agentContextLoader interfaces.AgentContextLoaderInterface,
 	systemPromptBuilder interfaces.SystemPromptBuilderInterface,
-	mcpRequester interfaces.McpRequesterInterface,
-	selfToolRegistry interfaces.SelfToolRegistryInterface,
-	selfToolRepository repositories.SelfToolRepositoryInterface,
-	reasoningTracer traces_interfaces.ReasoningTracerInterface,
+	inferenceLoop interfaces.InferenceLoopInterface,
 	emojiDecoder runtime_services_interfaces.EmojiDecoderInterface,
 	conversationTitler interfaces.ConversationTitlerInterface,
 	conversationTitlerSettings *settings.ConversationTitlerSettings,
+	paymentReceiveSettlementStrategies payment_interfaces.PaymentReceiveSettlementStrategiesInterface,
+	responseMetrics metrics_interfaces.ResponseMetricsInterface,
+	reasoningTracer traces_interfaces.ReasoningTracerInterface,
 ) *ResponseDriver {
 	return &ResponseDriver{
-		logger:                     logger,
-		inferenceLoop:              inferenceLoop,
-		mcpConnectionRepository:    mcpConnectionRepository,
-		llmConnectionRepository:    llmConnectionRepository,
-		agentGuidanceRepository:    agentGuidanceRepository,
-		mcpHeaderAuthSecretStorage: mcpHeaderAuthSecretStorage,
-		conversationHistory:        conversationHistory,
-		agentResolver:              agentResolver,
-		agentAddressRepository:     agentAddressRepository,
-		systemPromptBuilder:        systemPromptBuilder,
-		mcpRequester:               mcpRequester,
-		selfToolRegistry:           selfToolRegistry,
-		selfToolRepository:         selfToolRepository,
-		reasoningTracer:            reasoningTracer,
-		emojiDecoder:               emojiDecoder,
-		conversationTitler:         conversationTitler,
-		conversationTitlerSettings: conversationTitlerSettings,
+		logger:                             logger,
+		conversationResolver:               conversationResolver,
+		conversationHistory:                conversationHistory,
+		agentContextLoader:                 agentContextLoader,
+		systemPromptBuilder:                systemPromptBuilder,
+		inferenceLoop:                      inferenceLoop,
+		emojiDecoder:                       emojiDecoder,
+		conversationTitler:                 conversationTitler,
+		conversationTitlerSettings:         conversationTitlerSettings,
+		paymentReceiveSettlementStrategies: paymentReceiveSettlementStrategies,
+		responseMetrics:                    responseMetrics,
+		reasoningTracer:                    reasoningTracer,
 	}
+}
+
+type paidTurn struct {
+	payment                          *payment_interfaces.PaymentReceivePayment
+	paymentReceiveSettlementStrategy payment_interfaces.PaymentReceiveSettlementStrategyInterface
+	settleBy                         time.Time
 }
 
 func (d *ResponseDriver) Drive(
 	ctx context.Context,
+	turn *interfaces.ResponseTurn,
+) (*interfaces.ResponseTurnResult, error) {
+	if err := d.validate(turn); err != nil {
+		return nil, err
+	}
+
+	callerId, err := helpers.RequireCallerId(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	paid, err := d.preparePaidTurn(turn)
+	if err != nil {
+		return nil, err
+	}
+
+	conversationId, err := d.conversationResolver.Resolve(ctx, turn.ConversationKey, callerId)
+	if err != nil {
+		d.responseMetrics.RecordResponseFailed(ctx)
+		return nil, d.resolveError(err)
+	}
+	echoedKey := turn.ConversationKey
+	if echoedKey == "" {
+		echoedKey = conversationId
+	}
+
+	ctx, span := d.reasoningTracer.StartInference(ctx, conversationId, turn.Model)
+	defer span.End()
+
+	turnCtx, cancel := d.turnContext(ctx, paid)
+	defer cancel()
+	reply, err := d.respond(turnCtx, conversationId, turn)
+	if err != nil {
+		span.Fail(err)
+		d.responseMetrics.RecordResponseFailed(ctx)
+		if paid != nil && goerrors.Is(turnCtx.Err(), context.DeadlineExceeded) {
+			return nil, errors.NewPaymentRequiredError(
+				"payment_authorization_expired",
+				"the turn ran past what its payment authorization allows",
+				err,
+			)
+		}
+		return nil, errors.NewInternalError("create_response_failed", err)
+	}
+
+	result := &interfaces.ResponseTurnResult{ConversationKey: echoedKey}
+	if reply != nil {
+		result.Completed = true
+		result.Reply = reply.Content
+	}
+	if paid != nil {
+		// The work is done: a caller hanging up must not skip collecting its payment.
+		receipt, err := paid.paymentReceiveSettlementStrategy.Settle(context.WithoutCancel(ctx), paid.payment)
+		if err != nil {
+			span.Fail(err)
+			d.responseMetrics.RecordResponseFailed(ctx)
+			return nil, err
+		}
+		result.PaymentReceipt = receipt
+	}
+
+	d.responseMetrics.RecordResponseSucceeded(ctx)
+	return result, nil
+}
+
+// respond runs the inference loop over the deduped history and persists what it added; nil when no final answer.
+func (d *ResponseDriver) respond(
+	ctx context.Context,
 	conversationId string,
-	instructions string,
-	inputs []knowledge_interfaces.ConversationMessage,
+	turn *interfaces.ResponseTurn,
 ) (*knowledge_interfaces.ConversationMessage, error) {
 	history, err := d.conversationHistory.Read(ctx, conversationId)
 	if err != nil {
@@ -104,7 +160,7 @@ func (d *ResponseDriver) Drive(
 		return nil, err
 	}
 
-	newInputs, err := d.dedupInputsAgainstHistory(conversationId, inputs, historyHashes)
+	newInputs, err := d.dedupInputsAgainstHistory(conversationId, d.turnInputs(turn), historyHashes)
 	if err != nil {
 		return nil, err
 	}
@@ -115,52 +171,28 @@ func (d *ResponseDriver) Drive(
 
 	messages := d.knowledgeMessagesToChatMessages(combined)
 
-	agent, err := d.loadAgent(ctx)
+	agentContext, err := d.agentContextLoader.Load(ctx)
 	if err != nil {
 		return nil, err
-	}
-
-	llmConnection, err := d.loadLLMConnection(ctx, agent.Id)
-	if err != nil {
-		return nil, err
-	}
-
-	mcpConnections, err := d.loadMCPConnections(ctx, agent.Id)
-	if err != nil {
-		return nil, err
-	}
-
-	mcpTools, err := d.mcpConnectionsToTools(ctx, mcpConnections)
-	if err != nil {
-		return nil, err
-	}
-
-	selfTools, err := d.loadSelfTools(ctx, agent.Id)
-	if err != nil {
-		return nil, err
-	}
-
-	guidance, err := d.loadGuidance(ctx, agent.Id)
-	if err != nil {
-		return nil, err
-	}
-
-	addresses, err := d.agentAddressRepository.GetAllByAgentId(ctx, agent.Id)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load agent addresses: %w", err)
 	}
 
 	systemPrompt := d.systemPromptBuilder.Build(
-		agent,
-		addresses,
-		guidance,
-		selfTools,
-		mcpTools,
-		instructions,
+		agentContext.Agent,
+		agentContext.Addresses,
+		agentContext.Guidance,
+		agentContext.SelfTools,
+		agentContext.MCPTools,
+		turn.Instructions,
 	)
 	messages = append([]*interfaces.ChatCompletionMessage{{Role: "system", Content: systemPrompt}}, messages...)
 
-	finalStream, err := d.inferenceLoop.Run(ctx, llmConnection, selfTools, mcpTools, messages)
+	finalStream, err := d.inferenceLoop.Run(
+		ctx,
+		agentContext.LLMConnection,
+		agentContext.SelfTools,
+		agentContext.MCPTools,
+		messages,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("inference loop failed: %w", err)
 	}
@@ -181,9 +213,87 @@ func (d *ResponseDriver) Drive(
 	}
 
 	// Labelling is best-effort and must not extend the turn; ctx dies the moment we return.
-	go d.titleConversation(context.WithoutCancel(ctx), conversationId, llmConnection, d.firstUserContent(combined))
+	go d.titleConversation(
+		context.WithoutCancel(ctx),
+		conversationId,
+		agentContext.LLMConnection,
+		d.firstUserContent(combined),
+	)
 
 	return finalAssistant, nil
+}
+
+func (d *ResponseDriver) turnInputs(turn *interfaces.ResponseTurn) []knowledge_interfaces.ConversationMessage {
+	inputs := make([]knowledge_interfaces.ConversationMessage, 0, len(turn.Inputs))
+	for _, input := range turn.Inputs {
+		inputs = append(inputs, knowledge_interfaces.ConversationMessage{
+			Role:      input.Role,
+			Content:   input.Content,
+			Timestamp: time.Now(),
+		})
+	}
+	return inputs
+}
+
+// preparePaidTurn refuses a payment whose authorization leaves no time for a turn; nil for a free turn.
+func (d *ResponseDriver) preparePaidTurn(turn *interfaces.ResponseTurn) (*paidTurn, error) {
+	if turn.Payment == nil {
+		return nil, nil
+	}
+	paymentReceiveSettlementStrategy, ok := d.paymentReceiveSettlementStrategies.For(turn.Payment.Method)
+	if !ok {
+		return nil, errors.NewInternalError(
+			"create_response_failed",
+			goerrors.New("no settlement strategy for payment method "+turn.Payment.Method.String()),
+		)
+	}
+	settleBy, err := paymentReceiveSettlementStrategy.SettleBy(turn.Payment)
+	if err != nil {
+		return nil, err
+	}
+	if !time.Now().Before(settleBy) {
+		return nil, errors.NewPaymentRequiredError(
+			"payment_authorization_expired",
+			"the payment authorization expires before a turn could finish",
+			nil,
+		)
+	}
+	return &paidTurn{
+		payment:                          turn.Payment,
+		paymentReceiveSettlementStrategy: paymentReceiveSettlementStrategy,
+		settleBy:                         settleBy,
+	}, nil
+}
+
+// turnContext ends a paid turn at its settle-by time, so the payment can still settle.
+func (d *ResponseDriver) turnContext(ctx context.Context, paid *paidTurn) (context.Context, context.CancelFunc) {
+	if paid == nil {
+		return context.WithCancel(ctx)
+	}
+	return context.WithDeadline(ctx, paid.settleBy)
+}
+
+// validate checks what every protocol shares: a conversation key that fits its column.
+func (d *ResponseDriver) validate(turn *interfaces.ResponseTurn) error {
+	if utf8.RuneCountInString(turn.ConversationKey) > interfaces.ConversationKeyMaxLength {
+		return errors.NewValidationError(
+			"conversation",
+			"key must be at most "+strconv.Itoa(interfaces.ConversationKeyMaxLength)+" characters",
+		)
+	}
+	return nil
+}
+
+// resolveError maps caller-caused outcomes to 409; anything else is a 500.
+func (d *ResponseDriver) resolveError(err error) error {
+	switch {
+	case goerrors.Is(err, errors.ErrConversationUnavailable):
+		return errors.NewConflictError("conversation_unavailable", err.Error())
+	case goerrors.Is(err, errors.ErrAgentNotMinted):
+		return errors.NewConflictError("agent_not_minted", err.Error())
+	default:
+		return errors.NewInternalError("create_response_failed", err)
+	}
 }
 
 func (d *ResponseDriver) titleConversation(
@@ -277,138 +387,6 @@ func (d *ResponseDriver) dedupInputsAgainstHistory(
 		// Also dedupe between inputs themselves.
 		historyHashes[hash] = struct{}{}
 		out = append(out, m)
-	}
-	return out, nil
-}
-
-func (d *ResponseDriver) loadAgent(ctx context.Context) (*identity_models.Agent, error) {
-	agent, err := d.agentResolver.Get(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load agent identity: %w", err)
-	}
-	if agent == nil {
-		return nil, apperrors.ErrAgentNotInitialized
-	}
-	return agent, nil
-}
-
-func (d *ResponseDriver) loadLLMConnection(ctx context.Context, agentId uuid.UUID) (*models.LLMConnection, error) {
-	llmConnection, err := d.llmConnectionRepository.GetByAgentId(ctx, agentId)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load llm connection: %w", err)
-	}
-	if llmConnection == nil {
-		return nil, interfaces.ErrLLMConnectionNotConfigured
-	}
-	return llmConnection, nil
-}
-
-func (d *ResponseDriver) loadGuidance(ctx context.Context, agentId uuid.UUID) (string, error) {
-	guidance, err := d.agentGuidanceRepository.GetByAgentId(ctx, agentId)
-	if err != nil {
-		return "", fmt.Errorf("failed to load agent guidance: %w", err)
-	}
-	if guidance == nil {
-		return "", nil
-	}
-	return guidance.Content, nil
-}
-
-func (d *ResponseDriver) mcpConnectionsToTools(
-	ctx context.Context,
-	mcpConnections []*models.MCPConnection,
-) (map[*models.MCPConnection][]*models.Tool, error) {
-	perConnectionTools := make([][]*models.Tool, len(mcpConnections))
-
-	group, groupCtx := errgroup.WithContext(ctx)
-	for i, conn := range mcpConnections {
-		group.Go(func() error {
-			tools, err := d.mcpConnectionToTools(groupCtx, conn)
-			if err != nil {
-				return err
-			}
-			perConnectionTools[i] = tools
-			return nil
-		})
-	}
-	if err := group.Wait(); err != nil {
-		return nil, err
-	}
-
-	mcpTools := make(map[*models.MCPConnection][]*models.Tool, len(mcpConnections))
-	for i, conn := range mcpConnections {
-		mcpTools[conn] = perConnectionTools[i]
-	}
-	return mcpTools, nil
-}
-
-func (d *ResponseDriver) mcpConnectionToTools(ctx context.Context, conn *models.MCPConnection) ([]*models.Tool, error) {
-	ctx, span := d.reasoningTracer.StartListTools(ctx, conn.Name)
-	defer span.End()
-
-	tools, err := d.mcpRequester.ListTools(ctx, conn)
-	if err != nil {
-		span.Fail(err)
-		return nil, fmt.Errorf("failed to list tools for mcp connection %q: %w", conn.Name, err)
-	}
-	allowedTools, invalidPatterns := reasoning_utils.FilterToolsByPatterns(tools, conn.AllowedToolPatterns)
-	if len(invalidPatterns) > 0 {
-		d.logger.Warn("ignoring uncompilable allowed-tool patterns",
-			zap.String("mcpConnection", conn.Name),
-			zap.Strings("patterns", invalidPatterns),
-		)
-	}
-
-	return allowedTools, nil
-}
-
-func (d *ResponseDriver) loadMCPConnections(ctx context.Context, agentId uuid.UUID) ([]*models.MCPConnection, error) {
-	raw, err := d.mcpConnectionRepository.ListByAgentId(ctx, agentId)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list mcp connections: %w", err)
-	}
-
-	out := make([]*models.MCPConnection, 0, len(raw))
-	for i := range raw {
-		c := raw[i]
-		c.HeaderAuth = make(map[string]string, len(c.HeaderAuthKeys))
-		for _, key := range c.HeaderAuthKeys {
-			value, found, err := d.mcpHeaderAuthSecretStorage.GetValue(ctx, c.Id, string(key))
-			if err != nil {
-				return nil, fmt.Errorf("failed to load header auth %q for mcp connection %q: %w", key, c.Name, err)
-			}
-			if found {
-				c.HeaderAuth[string(key)] = value
-			}
-		}
-		out = append(out, &c)
-	}
-	return out, nil
-}
-
-func (d *ResponseDriver) loadSelfTools(ctx context.Context, agentId uuid.UUID) ([]*models.Tool, error) {
-	rows, err := d.selfToolRepository.ListByAgentId(ctx, agentId)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list self tools: %w", err)
-	}
-
-	enabledByName := make(map[string]bool, len(rows))
-	for _, row := range rows {
-		enabledByName[row.Name] = row.Enabled
-	}
-
-	defaultEnabled := d.selfToolRegistry.ListDefaultEnabled()
-
-	definitions := d.selfToolRegistry.ListTools()
-	out := make([]*models.Tool, 0, len(definitions))
-	for _, definition := range definitions {
-		enabled, found := enabledByName[definition.Name]
-		if !found {
-			enabled = defaultEnabled[definition.Name]
-		}
-		if enabled {
-			out = append(out, definition)
-		}
 	}
 	return out, nil
 }

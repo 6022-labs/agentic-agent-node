@@ -53,6 +53,16 @@ func (w *ErrorWriter) WriteBody(ctx fiber.Ctx, status int, code string, body any
 
 // WriteJsonRpc answers a JSON-RPC 2.0 error with HTTP 200, as the JSON-RPC binding requires, and logs it like Write.
 func (w *ErrorWriter) WriteJsonRpc(ctx fiber.Ctx, id json.RawMessage, err error) error {
+	return w.WriteWrappedJsonRpc(ctx, id, err, func(response *JsonRpcErrorResponse) any { return response })
+}
+
+// WriteWrappedJsonRpc is WriteJsonRpc for an envelope that carries the JSON-RPC error inside its own body.
+func (w *ErrorWriter) WriteWrappedJsonRpc(
+	ctx fiber.Ctx,
+	id json.RawMessage,
+	err error,
+	wrap func(response *JsonRpcErrorResponse) any,
+) error {
 	// Payment stays an HTTP 402, as x402 over JSON-RPC requires.
 	var paymentRequiredError *errors.PaymentRequiredError
 	if stderrors.As(err, &paymentRequiredError) {
@@ -73,7 +83,7 @@ func (w *ErrorWriter) WriteJsonRpc(ctx fiber.Ctx, id json.RawMessage, err error)
 			},
 		},
 	}
-	if err := ctx.Status(fiber.StatusOK).JSON(body); err != nil {
+	if err := ctx.Status(fiber.StatusOK).JSON(wrap(&body)); err != nil {
 		return err
 	}
 	w.log(ctx, fiber.StatusOK, rpcErr.Reason, cause, rpcErr.Code == errors.JsonRpcInternalError)
