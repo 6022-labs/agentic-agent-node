@@ -15,7 +15,6 @@ import (
 	time "time"
 
 	models "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
-	models0 "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_mcp/models"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -44,25 +43,25 @@ func (m *MockMcpMetricsInterface) EXPECT() *MockMcpMetricsInterfaceMockRecorder 
 }
 
 // RecordListTools mocks base method.
-func (m *MockMcpMetricsInterface) RecordListTools(ctx context.Context, mcpConnection *models.MCPConnection, duration time.Duration, err error, rpcError *models0.ExternalJsonRPCError) {
+func (m *MockMcpMetricsInterface) RecordListTools(ctx context.Context, mcpConnection *models.MCPConnection, duration time.Duration, err error) {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "RecordListTools", ctx, mcpConnection, duration, err, rpcError)
+	m.ctrl.Call(m, "RecordListTools", ctx, mcpConnection, duration, err)
 }
 
 // RecordListTools indicates an expected call of RecordListTools.
-func (mr *MockMcpMetricsInterfaceMockRecorder) RecordListTools(ctx, mcpConnection, duration, err, rpcError any) *gomock.Call {
+func (mr *MockMcpMetricsInterfaceMockRecorder) RecordListTools(ctx, mcpConnection, duration, err any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordListTools", reflect.TypeOf((*MockMcpMetricsInterface)(nil).RecordListTools), ctx, mcpConnection, duration, err, rpcError)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordListTools", reflect.TypeOf((*MockMcpMetricsInterface)(nil).RecordListTools), ctx, mcpConnection, duration, err)
 }
 
 // RecordToolCall mocks base method.
-func (m *MockMcpMetricsInterface) RecordToolCall(ctx context.Context, mcpConnection *models.MCPConnection, toolName string, duration time.Duration, err error, rpcError *models0.ExternalJsonRPCError, toolReportedError bool) {
+func (m *MockMcpMetricsInterface) RecordToolCall(ctx context.Context, mcpConnection *models.MCPConnection, toolName string, duration time.Duration, err error, toolReportedError bool) {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "RecordToolCall", ctx, mcpConnection, toolName, duration, err, rpcError, toolReportedError)
+	m.ctrl.Call(m, "RecordToolCall", ctx, mcpConnection, toolName, duration, err, toolReportedError)
 }
 
 // RecordToolCall indicates an expected call of RecordToolCall.
-func (mr *MockMcpMetricsInterfaceMockRecorder) RecordToolCall(ctx, mcpConnection, toolName, duration, err, rpcError, toolReportedError any) *gomock.Call {
+func (mr *MockMcpMetricsInterfaceMockRecorder) RecordToolCall(ctx, mcpConnection, toolName, duration, err, toolReportedError any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordToolCall", reflect.TypeOf((*MockMcpMetricsInterface)(nil).RecordToolCall), ctx, mcpConnection, toolName, duration, err, rpcError, toolReportedError)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordToolCall", reflect.TypeOf((*MockMcpMetricsInterface)(nil).RecordToolCall), ctx, mcpConnection, toolName, duration, err, toolReportedError)
 }

@@ -11,10 +11,9 @@ package clients_mocks
 
 import (
 	context "context"
-	json "encoding/json"
 	reflect "reflect"
 
-	models "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_mcp/models"
+	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -43,10 +42,10 @@ func (m *MockMcpClientInterface) EXPECT() *MockMcpClientInterfaceMockRecorder {
 }
 
 // CallTool mocks base method.
-func (m *MockMcpClientInterface) CallTool(ctx context.Context, mcpServerUrl, toolName string, input map[string]any, headers map[string]string) (*models.ExternalJsonRPCResponse[json.RawMessage], error) {
+func (m *MockMcpClientInterface) CallTool(ctx context.Context, mcpServerUrl, toolName string, input map[string]any, headers map[string]string) (*mcp.CallToolResult, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CallTool", ctx, mcpServerUrl, toolName, input, headers)
-	ret0, _ := ret[0].(*models.ExternalJsonRPCResponse[json.RawMessage])
+	ret0, _ := ret[0].(*mcp.CallToolResult)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -58,10 +57,10 @@ func (mr *MockMcpClientInterfaceMockRecorder) CallTool(ctx, mcpServerUrl, toolNa
 }
 
 // ListTools mocks base method.
-func (m *MockMcpClientInterface) ListTools(ctx context.Context, mcpServerUrl string, headers map[string]string) (*models.ExternalJsonRPCResponse[models.ExternalMcpToolsResponse], error) {
+func (m *MockMcpClientInterface) ListTools(ctx context.Context, mcpServerUrl string, headers map[string]string) ([]*mcp.Tool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListTools", ctx, mcpServerUrl, headers)
-	ret0, _ := ret[0].(*models.ExternalJsonRPCResponse[models.ExternalMcpToolsResponse])
+	ret0, _ := ret[0].([]*mcp.Tool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

@@ -1,17 +1,14 @@
 package clients
 
 import (
-	"bufio"
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"strings"
 
-	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_mcp/models"
+	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_mcp/transports"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/dig"
 	"go.uber.org/zap"
 )
@@ -19,6 +16,15 @@ import (
 const (
 	MethodListTools = "tools/list"
 	MethodCallTool  = "tools/call"
+
+	clientName    = "agentic-agent-node"
+	clientVersion = "1.0.0"
+
+	// maxToolsPages bounds tools/list paging, which a server could otherwise keep going forever.
+	maxToolsPages = 50
+
+	// rejectedByTransportCode is go-sdk's internal ErrRejected: the transport failed, the server sent no error.
+	rejectedByTransportCode = -32005
 )
 
 // McpStatusError carries a non-2xx MCP response so the requester can read the status instead of a message.
@@ -31,24 +37,37 @@ func (e *McpStatusError) Error() string {
 	return fmt.Sprintf("unexpected MCP %s status code: %d", e.Method, e.StatusCode)
 }
 
+// McpRpcError is the JSON-RPC error an MCP server answered instead of a result.
+type McpRpcError struct {
+	Method  string
+	Code    int64
+	Message string
+}
+
+func (e *McpRpcError) Error() string {
+	return fmt.Sprintf("MCP %s returned error %d: %s", e.Method, e.Code, e.Message)
+}
+
 type McpClientInterface interface {
-	ListTools(
-		ctx context.Context,
-		mcpServerUrl string,
-		headers map[string]string,
-	) (*models.ExternalJsonRPCResponse[models.ExternalMcpToolsResponse], error)
+	// ListTools lists every tool across pages. A server's JSON-RPC error is an *McpRpcError, a non-2xx
+	// response an *McpStatusError.
+	ListTools(ctx context.Context, mcpServerUrl string, headers map[string]string) ([]*mcp.Tool, error)
+	// CallTool runs one tool, failing the way ListTools does; a tool reporting its own failure is a result
+	// with IsError, not an error.
 	CallTool(
 		ctx context.Context,
 		mcpServerUrl string,
 		toolName string,
 		input map[string]any,
 		headers map[string]string,
-	) (*models.ExternalJsonRPCResponse[json.RawMessage], error)
+	) (*mcp.CallToolResult, error)
 }
 
+// McpClient opens one go-sdk session per call, so the SDK negotiates the protocol version with each server.
 type McpClient struct {
 	logger     *zap.Logger
 	httpClient *http.Client
+	mcpClient  *mcp.Client
 }
 
 type NewMcpClientParams struct {
@@ -64,6 +83,7 @@ func NewMcpClient(
 	return &McpClient{
 		logger:     params.Logger,
 		httpClient: params.HttpClient,
+		mcpClient:  mcp.NewClient(&mcp.Implementation{Name: clientName, Version: clientVersion}, nil),
 	}
 }
 
@@ -71,53 +91,34 @@ func (c *McpClient) ListTools(
 	ctx context.Context,
 	mcpServerUrl string,
 	headers map[string]string,
-) (*models.ExternalJsonRPCResponse[models.ExternalMcpToolsResponse], error) {
-	requestBody, err := json.Marshal(models.ExternalJsonRPCRequest{
-		JSONRPC: "2.0",
-		ID:      1,
-		Method:  MethodListTools,
-		Params:  map[string]any{},
+) ([]*mcp.Tool, error) {
+	var tools []*mcp.Tool
+
+	err := c.run(ctx, MethodListTools, mcpServerUrl, headers, func(
+		ctx context.Context,
+		session *mcp.ClientSession,
+	) error {
+		params := &mcp.ListToolsParams{}
+		for range maxToolsPages {
+			page, err := session.ListTools(ctx, params)
+			if err != nil {
+				return err
+			}
+
+			tools = append(tools, page.Tools...)
+
+			if page.NextCursor == "" {
+				return nil
+			}
+			params = &mcp.ListToolsParams{Cursor: page.NextCursor}
+		}
+		return fmt.Errorf("MCP server sent more than %d pages of tools", maxToolsPages)
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal MCP list tools request: %w", err)
+		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, mcpServerUrl, bytes.NewReader(requestBody))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create MCP list tools request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json, text/event-stream")
-	for key, value := range headers {
-		req.Header.Set(key, value)
-	}
-
-	c.logger.Debug("Sending MCP list tools request", zap.String("url", mcpServerUrl))
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to execute MCP list tools request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode > http.StatusPartialContent {
-		respBody, _ := io.ReadAll(resp.Body)
-		c.logger.Warn("MCP list tools returned unexpected status code",
-			zap.String("url", mcpServerUrl),
-			zap.Int("status_code", resp.StatusCode),
-			zap.ByteString("response_body", respBody),
-		)
-
-		return nil, &McpStatusError{Method: MethodListTools, StatusCode: resp.StatusCode}
-	}
-
-	rpcResponse, err := decodeRPCResponse[models.ExternalMcpToolsResponse](c.logger, resp)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode MCP list tools response: %w", err)
-	}
-
-	return rpcResponse, nil
+	return tools, nil
 }
 
 func (c *McpClient) CallTool(
@@ -126,135 +127,110 @@ func (c *McpClient) CallTool(
 	toolName string,
 	input map[string]any,
 	headers map[string]string,
-) (*models.ExternalJsonRPCResponse[json.RawMessage], error) {
-	requestBody, err := json.Marshal(models.ExternalJsonRPCRequest{
-		JSONRPC: "2.0",
-		ID:      1,
-		Method:  MethodCallTool,
-		Params: map[string]any{
-			"name":      toolName,
-			"arguments": input,
-		},
+) (*mcp.CallToolResult, error) {
+	var result *mcp.CallToolResult
+
+	err := c.run(ctx, MethodCallTool, mcpServerUrl, headers, func(
+		ctx context.Context,
+		session *mcp.ClientSession,
+	) error {
+		var err error
+		result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: toolName, Arguments: input})
+		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal MCP call tool request: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, mcpServerUrl, bytes.NewReader(requestBody))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create MCP call tool request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json, text/event-stream")
-	for key, value := range headers {
-		req.Header.Set(key, value)
-	}
-
-	c.logger.Debug("Sending MCP call tool request", zap.String("url", mcpServerUrl), zap.String("tool", toolName))
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to execute MCP call tool request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode > http.StatusPartialContent {
-		respBody, _ := io.ReadAll(resp.Body)
-		c.logger.Warn("MCP call tool returned unexpected status code",
-			zap.String("url", mcpServerUrl),
-			zap.Int("status_code", resp.StatusCode),
-			zap.ByteString("response_body", respBody),
-		)
-
-		return nil, &McpStatusError{Method: MethodCallTool, StatusCode: resp.StatusCode}
-	}
-
-	rpcResponse, err := decodeRPCResponse[json.RawMessage](c.logger, resp)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode MCP call tool response: %w", err)
-	}
-
-	return rpcResponse, nil
-}
-
-func decodeRPCResponse[T any](logger *zap.Logger, resp *http.Response) (*models.ExternalJsonRPCResponse[T], error) {
-	contentType := resp.Header.Get("Content-Type")
-
-	if strings.HasPrefix(strings.ToLower(contentType), "text/event-stream") {
-		logger.Debug("Decoding MCP response as SSE stream")
-		return decodeEventStream[T](logger, resp.Body)
-	}
-
-	return decodeApplicationJSON[T](resp.Body)
-}
-
-func decodeApplicationJSON[T any](body io.Reader) (*models.ExternalJsonRPCResponse[T], error) {
-	var rpcResponse models.ExternalJsonRPCResponse[T]
-	if err := json.NewDecoder(body).Decode(&rpcResponse); err != nil {
 		return nil, err
 	}
-	return &rpcResponse, nil
+
+	return result, nil
 }
 
-const (
-	sseDataPrefix = "data:"
-)
+// run returns as soon as the call is answered or ctx is done, so no caller waits on a session's DELETE.
+func (c *McpClient) run(
+	ctx context.Context,
+	method string,
+	mcpServerUrl string,
+	headers map[string]string,
+	operation func(ctx context.Context, session *mcp.ClientSession) error,
+) error {
+	outcome := make(chan error, 1)
+	go c.exchange(ctx, method, mcpServerUrl, headers, operation, outcome)
 
-func decodeEventStream[T any](logger *zap.Logger, body io.Reader) (*models.ExternalJsonRPCResponse[T], error) {
-	reader := bufio.NewReader(body)
+	select {
+	case err := <-outcome:
+		return err
+	case <-ctx.Done():
+		return fmt.Errorf("MCP %s failed: %w", method, ctx.Err())
+	}
+}
 
-	var (
-		payloadBuilder strings.Builder
-		lastDecoded    *models.ExternalJsonRPCResponse[T]
-	)
+// exchange opens a session, runs operation on it, answers on outcome, then closes the session.
+func (c *McpClient) exchange(
+	ctx context.Context,
+	method string,
+	mcpServerUrl string,
+	headers map[string]string,
+	operation func(ctx context.Context, session *mcp.ClientSession) error,
+	outcome chan<- error,
+) {
+	// The SDK drains a response stream on the request's context after answering, so ending it frees the connection.
+	callCtx, cancelCall := context.WithCancel(ctx)
 
-	flushPayload := func() {
-		if payloadBuilder.Len() == 0 {
-			return
-		}
-
-		var candidate models.ExternalJsonRPCResponse[T]
-		if err := json.Unmarshal([]byte(payloadBuilder.String()), &candidate); err != nil {
-			logger.Debug("SSE event did not decode to ExternalJsonRPCResponse", zap.Error(err))
-			payloadBuilder.Reset()
-			return
-		}
-
-		payloadBuilder.Reset()
-		if candidate.ID != nil || lastDecoded == nil {
-			lastDecoded = &candidate
-		}
+	roundTripper := transports.NewMcpRoundTripper(c.httpClient.Transport, headers)
+	transport := &mcp.StreamableClientTransport{
+		Endpoint: mcpServerUrl,
+		HTTPClient: &http.Client{
+			Transport:     roundTripper,
+			CheckRedirect: c.httpClient.CheckRedirect,
+			Timeout:       c.httpClient.Timeout,
+		},
+		MaxRetries:           -1,
+		DisableStandaloneSSE: true,
 	}
 
-	for {
-		line, err := reader.ReadString('\n')
-		if err != nil && !errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("failed reading SSE stream: %w", err)
-		}
+	c.logger.Debug("Sending MCP request", zap.String("url", mcpServerUrl), zap.String("method", method))
 
-		line = strings.TrimRight(line, "\r\n")
+	session, err := c.mcpClient.Connect(callCtx, transport, nil)
+	if err == nil {
+		err = operation(callCtx, session)
+	}
+	failedStatus := roundTripper.FailedStatus()
+	cancelCall()
 
-		if strings.TrimSpace(line) == "" {
-			flushPayload()
-		} else if strings.HasPrefix(line, sseDataPrefix) {
-			data := strings.TrimSpace(strings.TrimPrefix(line, sseDataPrefix))
-			if payloadBuilder.Len() > 0 {
-				payloadBuilder.WriteByte('\n')
-			}
-			payloadBuilder.WriteString(data)
-		}
+	outcome <- c.classify(method, mcpServerUrl, err, failedStatus)
 
-		if errors.Is(err, io.EOF) {
-			break
-		}
+	if session != nil {
+		c.closeSession(session, mcpServerUrl)
+	}
+}
+
+func (c *McpClient) classify(method string, mcpServerUrl string, err error, failedStatus int) error {
+	if err == nil {
+		return nil
 	}
 
-	flushPayload()
-
-	if lastDecoded == nil {
-		return nil, fmt.Errorf("no JSON-RPC payload found in SSE stream")
+	// A 2026-07-28 server answers a JSON-RPC error with a 4xx, so its error wins, except a credential refusal.
+	wireError, isWireError := errors.AsType[*jsonrpc.Error](err)
+	isServerError := isWireError && wireError.Code != rejectedByTransportCode
+	if isServerError && failedStatus != http.StatusUnauthorized && failedStatus != http.StatusForbidden {
+		return &McpRpcError{Method: method, Code: wireError.Code, Message: wireError.Message}
 	}
 
-	return lastDecoded, nil
+	if failedStatus != 0 {
+		c.logger.Warn("MCP request returned unexpected status code",
+			zap.String("url", mcpServerUrl),
+			zap.String("method", method),
+			zap.Int("status_code", failedStatus),
+			zap.Error(err),
+		)
+		return &McpStatusError{Method: method, StatusCode: failedStatus}
+	}
+
+	return fmt.Errorf("MCP %s failed: %w", method, err)
+}
+
+func (c *McpClient) closeSession(session *mcp.ClientSession, mcpServerUrl string) {
+	if err := session.Close(); err != nil {
+		c.logger.Debug("Closing MCP session failed", zap.String("url", mcpServerUrl), zap.Error(err))
+	}
 }
