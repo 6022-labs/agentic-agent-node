@@ -150,7 +150,7 @@ func TestWhenRequestingErc20Token(t *testing.T) {
 			assert.Equal(t, enums.AssetTransferMethodPermit2, token.AssetTransferMethod)
 		})
 
-		t.Run("Should return the token's name and symbol", func(t *testing.T) {
+		t.Run("Should return the token's name, symbol and decimals", func(t *testing.T) {
 			t.Parallel()
 			suite := WhenRequestingErc20TokenBeforeEach(t)
 			asset, err := fixtures.DeployErc20(
@@ -168,6 +168,7 @@ func TestWhenRequestingErc20Token(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, "Plain Token", token.Name)
 			assert.Equal(t, "PLAIN", token.Symbol)
+			assert.Equal(t, uint8(18), token.Decimals)
 		})
 
 		t.Run("Should return no EIP-712 domain", func(t *testing.T) {

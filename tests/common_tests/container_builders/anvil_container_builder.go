@@ -129,6 +129,15 @@ func (b *AnvilContainerBuilder) CreateContractlessAddress() common.Address {
 	return address
 }
 
+// Drain empties address's balance, so its next transaction cannot pay for gas.
+func (b *AnvilContainerBuilder) Drain(address common.Address) {
+	rpcClient := b.start()
+
+	if err := rpcClient.CallContext(context.Background(), nil, "anvil_setBalance", address, "0x0"); err != nil {
+		log.Fatalf("failed to drain %s on anvil: %v", address.Hex(), err)
+	}
+}
+
 // Create generates a funded key so parallel tests never share a nonce sequence.
 func (b *AnvilContainerBuilder) Create() AnvilAccountSettings {
 	rpcClient := b.start()

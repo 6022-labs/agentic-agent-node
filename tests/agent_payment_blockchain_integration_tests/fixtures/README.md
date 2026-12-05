@@ -8,7 +8,8 @@ committed on purpose.
 
 `TestERC20` and `TestERC20Permit` — throwaway tokens the validator probes: a
 plain one and an EIP-2612 permit one (ERC-5267 `eip712Domain`, no EIP-3009).
-Both take the permit2 path; the EIP-3009 path is covered by the unit tests.
+Both take the permit2 path; no fixture implements EIP-3009. The Permit2 approval tests
+deploy `TestERC20` too.
 Their bytecode is frozen on purpose — ERC-20 semantics do not move, so there is
 nothing to regenerate and no source is kept.
 

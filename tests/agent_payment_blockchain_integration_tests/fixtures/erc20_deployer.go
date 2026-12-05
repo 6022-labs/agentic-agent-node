@@ -1,4 +1,4 @@
-// Package fixtures deploys the tokens the ERC-20 validation tests probe; see README.md.
+// Package fixtures deploys the tokens the ERC-20 validation and Permit2 approval tests use; see README.md.
 package fixtures
 
 import (
