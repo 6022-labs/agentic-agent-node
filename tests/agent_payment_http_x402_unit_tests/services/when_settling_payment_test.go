@@ -2,51 +2,88 @@ package services_test
 
 import (
 	"context"
-	"encoding/json"
-	"io"
+	"errors"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/clients"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/services"
+	clients_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_payment_http_x402_mocks/clients_mocks"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/stretchr/testify/assert"
+	"go.uber.org/mock/gomock"
 )
 
 type WhenSettlingPaymentTestingSuite struct {
-	sut    *services.X402FacilitatorRequester
-	server *httptest.Server
+	sut *services.X402FacilitatorRequester
+
+	mockFacilitatorClientFactory *clients_mocks.MockFacilitatorClientFactoryInterface
+	mockClient                   *clients_mocks.MockClientInterface
 }
 
-func WhenSettlingPaymentBeforeEach(t *testing.T, handler http.HandlerFunc) *WhenSettlingPaymentTestingSuite {
-	t.Helper()
+func WhenSettlingPaymentBeforeEach(t *testing.T) *WhenSettlingPaymentTestingSuite {
+	mockController := gomock.NewController(t)
 
-	server := httptest.NewServer(handler)
-	sut := services.NewX402FacilitatorRequester(
-		clients.NewFacilitatorClientFactory(clients.NewFacilitatorClientFactoryParams{HTTPClient: http.DefaultClient}),
-	)
+	mockFacilitatorClientFactory := clients_mocks.NewMockFacilitatorClientFactoryInterface(mockController)
+	mockClient := clients_mocks.NewMockClientInterface(mockController)
 
-	return &WhenSettlingPaymentTestingSuite{sut: sut, server: server}
+	return &WhenSettlingPaymentTestingSuite{
+		sut:                          services.NewX402FacilitatorRequester(mockFacilitatorClientFactory),
+		mockFacilitatorClientFactory: mockFacilitatorClientFactory,
+		mockClient:                   mockClient,
+	}
 }
 
-func WhenSettlingPaymentAfterEach(suite *WhenSettlingPaymentTestingSuite) {
-	suite.server.Close()
+// facilitatorAnswers makes the facilitator answer any /settle request with status and body.
+func (suite *WhenSettlingPaymentTestingSuite) facilitatorAnswers(status int, body string) {
+	suite.mockFacilitatorClientFactory.EXPECT().For(gomock.Any()).Return(suite.mockClient, nil)
+	suite.mockClient.EXPECT().PostSettle(gomock.Any(), gomock.Any()).Return(facilitatorResponse(status, body), nil)
 }
 
 func TestWhenSettlingPayment(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the facilitator client cannot be built", func(t *testing.T) {
+		t.Parallel()
+
+		payload, requirements := facilitatorTestPayload()
+
+		initSuite := func(suite *WhenSettlingPaymentTestingSuite) {
+			suite.mockFacilitatorClientFactory.EXPECT().For(gomock.Any()).Return(nil, errors.New("bad url"))
+		}
+
+		t.Run("Should return a client creation error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingPaymentBeforeEach(t)
+			initSuite(suite)
+
+			resp, err := suite.sut.Settle(context.Background(), facilitatorUrl, payload, requirements)
+
+			assert.Nil(t, resp)
+			assert.ErrorContains(t, err, "failed to create facilitator client")
+		})
+	})
+
 	t.Run("Given the facilitator call fails", func(t *testing.T) {
 		t.Parallel()
+
+		payload, requirements := facilitatorTestPayload()
+
+		initSuite := func(suite *WhenSettlingPaymentTestingSuite) {
+			suite.mockFacilitatorClientFactory.EXPECT().For(gomock.Any()).Return(suite.mockClient, nil)
+			suite.mockClient.EXPECT().
+				PostSettle(gomock.Any(), gomock.Any()).
+				Return(nil, errors.New("connection refused"))
+		}
 
 		t.Run("Should return a transport error", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenSettlingPaymentBeforeEach(t, func(http.ResponseWriter, *http.Request) {})
-			WhenSettlingPaymentAfterEach(suite)
+			suite := WhenSettlingPaymentBeforeEach(t)
+			initSuite(suite)
 
-			payload, requirements := facilitatorTestPayload()
-			resp, err := suite.sut.Settle(context.Background(), suite.server.URL, payload, requirements)
+			resp, err := suite.sut.Settle(context.Background(), facilitatorUrl, payload, requirements)
 
 			assert.Nil(t, resp)
 			assert.ErrorContains(t, err, "failed to send HTTP request")
@@ -56,19 +93,19 @@ func TestWhenSettlingPayment(t *testing.T) {
 	t.Run("Given the facilitator returns a non-2xx status", func(t *testing.T) {
 		t.Parallel()
 
-		handler := func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusInternalServerError)
-			_, _ = w.Write([]byte(`boom`))
+		payload, requirements := facilitatorTestPayload()
+
+		initSuite := func(suite *WhenSettlingPaymentTestingSuite) {
+			suite.facilitatorAnswers(http.StatusInternalServerError, `boom`)
 		}
 
 		t.Run("Should return an error carrying the body", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenSettlingPaymentBeforeEach(t, handler)
-			defer WhenSettlingPaymentAfterEach(suite)
+			suite := WhenSettlingPaymentBeforeEach(t)
+			initSuite(suite)
 
-			payload, requirements := facilitatorTestPayload()
-			resp, err := suite.sut.Settle(context.Background(), suite.server.URL, payload, requirements)
+			resp, err := suite.sut.Settle(context.Background(), facilitatorUrl, payload, requirements)
 
 			assert.Nil(t, resp)
 			assert.ErrorContains(t, err, "boom")
@@ -78,119 +115,95 @@ func TestWhenSettlingPayment(t *testing.T) {
 	t.Run("Given the facilitator returns malformed JSON", func(t *testing.T) {
 		t.Parallel()
 
-		handler := func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{not-json`))
+		payload, requirements := facilitatorTestPayload()
+
+		initSuite := func(suite *WhenSettlingPaymentTestingSuite) {
+			suite.facilitatorAnswers(http.StatusOK, `{not-json`)
 		}
 
 		t.Run("Should return a decode error", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenSettlingPaymentBeforeEach(t, handler)
-			defer WhenSettlingPaymentAfterEach(suite)
+			suite := WhenSettlingPaymentBeforeEach(t)
+			initSuite(suite)
 
-			payload, requirements := facilitatorTestPayload()
-			resp, err := suite.sut.Settle(context.Background(), suite.server.URL, payload, requirements)
+			resp, err := suite.sut.Settle(context.Background(), facilitatorUrl, payload, requirements)
 
 			assert.Nil(t, resp)
 			assert.ErrorContains(t, err, "failed to decode facilitator response")
 		})
 	})
 
-	t.Run("Given the facilitator settles the payment", func(t *testing.T) {
-		t.Parallel()
-
-		type seenRequest struct {
-			method string
-			path   string
-			body   []byte
-		}
-
-		// serve returns a handler that records the request for the Should to assert on.
-		serve := func(seen *seenRequest) http.HandlerFunc {
-			return func(w http.ResponseWriter, r *http.Request) {
-				seen.method = r.Method
-				seen.path = r.URL.Path
-				seen.body, _ = io.ReadAll(r.Body)
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write(
-					[]byte(
-						`{"success":true,"transaction":"0xtxhash","network":"eip155:80002",` +
-							`"payer":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8"}`,
-					),
-				)
-			}
-		}
-
-		t.Run("Should POST to /settle", func(t *testing.T) {
-			t.Parallel()
-
-			seen := &seenRequest{}
-			suite := WhenSettlingPaymentBeforeEach(t, serve(seen))
-			defer WhenSettlingPaymentAfterEach(suite)
-
-			payload, requirements := facilitatorTestPayload()
-			_, err := suite.sut.Settle(context.Background(), suite.server.URL, payload, requirements)
-
-			assert.NoError(t, err)
-			assert.Equal(t, http.MethodPost, seen.method)
-			assert.Equal(t, "/settle", seen.path)
-		})
-
-		t.Run("Should send the v2 envelope", func(t *testing.T) {
-			t.Parallel()
-
-			seen := &seenRequest{}
-			suite := WhenSettlingPaymentBeforeEach(t, serve(seen))
-			defer WhenSettlingPaymentAfterEach(suite)
-
-			payload, requirements := facilitatorTestPayload()
-			_, err := suite.sut.Settle(context.Background(), suite.server.URL, payload, requirements)
-
-			assert.NoError(t, err)
-
-			var envelope map[string]json.RawMessage
-			assert.NoError(t, json.Unmarshal(seen.body, &envelope))
-			assert.Equal(t, "2", string(envelope["x402Version"]))
-			assert.Contains(t, string(envelope["paymentPayload"]), "eip155:80002")
-			assert.Contains(t, string(envelope["paymentRequirements"]), "10000")
-		})
-
-		t.Run("Should decode the transaction", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenSettlingPaymentBeforeEach(t, serve(&seenRequest{}))
-			defer WhenSettlingPaymentAfterEach(suite)
-
-			payload, requirements := facilitatorTestPayload()
-			resp, err := suite.sut.Settle(context.Background(), suite.server.URL+"/", payload, requirements)
-
-			assert.NoError(t, err)
-			if assert.NotNil(t, resp) {
-				assert.True(t, resp.Success)
-				assert.Equal(t, "0xtxhash", resp.Transaction)
-			}
-		})
-	})
 	t.Run("Given the settlement fails on-chain", func(t *testing.T) {
 		t.Parallel()
 
-		handler := func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"success":false,"errorReason":"insufficient_funds"}`))
+		payload, requirements := facilitatorTestPayload()
+
+		initSuite := func(suite *WhenSettlingPaymentTestingSuite) {
+			suite.facilitatorAnswers(http.StatusOK, `{"success":false,"errorReason":"insufficient_funds"}`)
 		}
 
 		t.Run("Should return the failure without error", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenSettlingPaymentBeforeEach(t, handler)
-			defer WhenSettlingPaymentAfterEach(suite)
+			suite := WhenSettlingPaymentBeforeEach(t)
+			initSuite(suite)
 
-			payload, requirements := facilitatorTestPayload()
-			resp, err := suite.sut.Settle(context.Background(), suite.server.URL, payload, requirements)
+			resp, err := suite.sut.Settle(context.Background(), facilitatorUrl, payload, requirements)
 
 			assert.NoError(t, err)
-			assert.False(t, resp.Success)
-			assert.Equal(t, "insufficient_funds", resp.ErrorReason)
+			if assert.NotNil(t, resp) {
+				assert.False(t, resp.Success)
+				assert.Equal(t, "insufficient_funds", resp.ErrorReason)
+			}
+		})
+	})
+
+	t.Run("Given the facilitator settles the payment", func(t *testing.T) {
+		t.Parallel()
+
+		payload, requirements := facilitatorTestPayload()
+		payer := common_tests.RandomEthAddress().Hex()
+
+		initSuite := func(suite *WhenSettlingPaymentTestingSuite) {
+			suite.mockFacilitatorClientFactory.EXPECT().For(facilitatorUrl).Return(suite.mockClient, nil)
+			suite.mockClient.EXPECT().
+				PostSettle(gomock.Any(), gomock.Cond(func(request clients.PostSettleJSONRequestBody) bool {
+					return carriesPayment(request, payload, requirements)
+				})).
+				Return(facilitatorResponse(
+					http.StatusOK,
+					`{"success":true,"transaction":"0xtxhash","network":"eip155:80002",`+
+						`"payer":"`+payer+`"}`,
+				), nil)
+		}
+
+		t.Run("Should send the payment and requirements unchanged in a v2 envelope", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingPaymentBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Settle(context.Background(), facilitatorUrl, payload, requirements)
+
+			assert.NoError(t, err)
+		})
+
+		t.Run("Should decode the transaction", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingPaymentBeforeEach(t)
+			initSuite(suite)
+
+			resp, err := suite.sut.Settle(context.Background(), facilitatorUrl, payload, requirements)
+
+			assert.NoError(t, err)
+			if assert.NotNil(t, resp) {
+				assert.True(t, resp.Success)
+				assert.Equal(t, "0xtxhash", resp.Transaction)
+				assert.Equal(t, "eip155:80002", resp.Network)
+				assert.Equal(t, payer, resp.Payer)
+			}
 		})
 	})
 }
