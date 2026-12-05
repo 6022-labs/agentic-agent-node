@@ -470,7 +470,10 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 	t.Run("Given the runtime requires payment", func(t *testing.T) {
 		t.Parallel()
 
-		request := &requests.AuthorizeCallerAccessRequest{RoutePath: callerAccessRoute}
+		// Each case builds its own request: validation trims it in place.
+		newRequest := func() *requests.AuthorizeCallerAccessRequest {
+			return &requests.AuthorizeCallerAccessRequest{RoutePath: callerAccessRoute}
+		}
 		challenge := &x402.SignInWithXChallenge{Info: x402.SignInWithXInfo{Nonce: "0123456789abcdef"}}
 
 		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
@@ -491,7 +494,7 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 			suite := WhenAuthorizingCallerAccessBeforeEach(t)
 			initSuite(suite)
 
-			response, err := suite.sut.Execute(ctx, request)
+			response, err := suite.sut.Execute(ctx, newRequest())
 
 			assert.NoError(t, err)
 			assert.Equal(t, challenge, response.SignInWithX)
@@ -503,7 +506,7 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 			suite := WhenAuthorizingCallerAccessBeforeEach(t)
 			initSuite(suite)
 
-			response, err := suite.sut.Execute(ctx, request)
+			response, err := suite.sut.Execute(ctx, newRequest())
 
 			assert.NoError(t, err)
 			assert.Equal(t, "https://agent.example.com/api/a2a", response.ResourceUrl)
