@@ -1,5 +1,7 @@
 package responses
 
+import "encoding/json"
+
 type OutputContent struct {
 	Type        string `json:"type"`
 	Text        string `json:"text"`
@@ -37,6 +39,8 @@ type Response struct {
 	Conversation       *ConversationRef  `json:"conversation"`
 	Metadata           map[string]string `json:"metadata,omitempty"`
 	Error              *ResponseError    `json:"error"`
+	// PaymentReceipt goes out through the access gate (x402: PAYMENT-RESPONSE), never in the body.
+	PaymentReceipt json.RawMessage `json:"-"`
 }
 
 type ConversationRef struct {

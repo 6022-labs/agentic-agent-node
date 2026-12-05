@@ -379,6 +379,37 @@ func TestWhenAuthorizingCallerAccess(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the runtime cannot reach the payment facilitator", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenAuthorizingCallerAccessTestingSuite) {
+			suite.mockJwtCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockSignInWithXCallerResolver.EXPECT().Resolve(gomock.Any()).Return(nil, nil)
+			suite.mockPaymentReceiveAccessClient.EXPECT().
+				Authorize(ctx, gomock.Any()).
+				Return(nil, apperrors.NewUnavailableError(
+					apperrors.FacilitatorUnavailableCode,
+					"the payment facilitator is unavailable",
+					assert.AnError,
+				))
+		}
+
+		t.Run("Should return the UnavailableError facilitator_unavailable unchanged", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAuthorizingCallerAccessBeforeEach(t)
+			initSuite(suite)
+			request := &requests.AuthorizeCallerAccessRequest{RoutePath: callerAccessRoute}
+
+			response, err := suite.sut.Execute(ctx, request)
+
+			assert.Nil(t, response)
+			var unavailableError *apperrors.UnavailableError
+			assert.ErrorAs(t, err, &unavailableError)
+			assert.Equal(t, apperrors.FacilitatorUnavailableCode, unavailableError.Code)
+		})
+	})
+
 	t.Run("Given the runtime grants access", func(t *testing.T) {
 		t.Parallel()
 

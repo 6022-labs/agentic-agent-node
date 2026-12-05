@@ -68,7 +68,7 @@ func DecodeAndMapRuntimeResponse(httpResponse *http.Response, body []byte, out a
 }
 
 // MapRuntimeError maps the runtime's HTTP-status error to a domain error,
-// preserving 400/401/404/409 and collapsing the rest to 502.
+// preserving 400/401/402/404/409 and a coded 502, and collapsing the rest to 502 runtime_unavailable.
 func MapRuntimeError(err error) error {
 	var statusErr *RuntimeStatusError
 	if errors.As(err, &statusErr) {
@@ -77,6 +77,13 @@ func MapRuntimeError(err error) error {
 			return apperrors.NewValidationError(statusErr.Field, statusErr.Message)
 		case http.StatusUnauthorized:
 			return apperrors.NewUnauthorizedError(statusErr.Code, statusErr.Message)
+		case http.StatusPaymentRequired:
+			return apperrors.NewPaymentRequiredError(statusErr.Code, statusErr.Message, nil)
+		case http.StatusBadGateway:
+			// A runtime 502 names its dependency with fixed text, unlike a 500's raw error.
+			if len(statusErr.Code) != 0 {
+				return apperrors.NewUnavailableError(statusErr.Code, statusErr.Message, err)
+			}
 		case http.StatusNotFound:
 			return apperrors.NewNotFoundError(statusErr.Code, statusErr.Message)
 		case http.StatusConflict:

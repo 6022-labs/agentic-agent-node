@@ -145,6 +145,27 @@ func TestWhenWritingAnError(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a PaymentRequiredError", func(t *testing.T) {
+		t.Parallel()
+
+		sourceErr := apperrors.NewPaymentRequiredError(
+			"settlement_failed",
+			"the payment could not be settled",
+			errors.New("facilitator refused the settlement: insufficient_funds"),
+		)
+
+		t.Run("Should respond 402 with the code and message, never the cause", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenWritingAnErrorBeforeEach(t)
+
+			status, body := suite.write(t, sourceErr)
+
+			assert.Equal(t, http.StatusPaymentRequired, status)
+			assert.JSONEq(t, `{"code":"settlement_failed","message":"the payment could not be settled"}`, body)
+		})
+	})
+
 	t.Run("Given a NotFoundError", func(t *testing.T) {
 		t.Parallel()
 

@@ -1,6 +1,8 @@
 package configurations
 
 import (
+	"github.com/6022-labs/agentic-agent-node/src/agent_payment/metrics"
+	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/metrics/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/services"
 	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/settings"
@@ -9,6 +11,8 @@ import (
 )
 
 const paymentReceiveMethodStrategiesGroup = "payment_receive_method_strategies"
+
+const paymentReceiveSettlementStrategiesGroup = "payment_receive_settlement_strategies"
 
 const paymentSpendMethodStrategiesGroup = "payment_spend_method_strategies"
 
@@ -45,6 +49,13 @@ func AddAgentPaymentConfiguration(container *dig.Container) {
 	}
 
 	if err := container.Provide(
+		metrics.NewPaymentMetrics,
+		dig.As(new(metrics_interfaces.PaymentMetricsInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
 		services.NewTypedDataSpendQuoter,
 		dig.As(new(payment_interfaces.TypedDataSpendQuoterInterface)),
 	); err != nil {
@@ -69,6 +80,21 @@ func AddAgentPaymentConfiguration(container *dig.Container) {
 		services.NewX402PaymentReceiveMethodStrategy,
 		dig.Group(paymentReceiveMethodStrategiesGroup),
 		dig.As(new(payment_interfaces.PaymentReceiveMethodStrategyInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
+		services.NewPaymentReceiveSettlementStrategies,
+		dig.As(new(payment_interfaces.PaymentReceiveSettlementStrategiesInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
+		services.NewX402PaymentReceiveSettlementStrategy,
+		dig.Group(paymentReceiveSettlementStrategiesGroup),
+		dig.As(new(payment_interfaces.PaymentReceiveSettlementStrategyInterface)),
 	); err != nil {
 		panic(err)
 	}

@@ -1,8 +1,11 @@
 package reasoning
 
 import (
+	"errors"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/common/mvc"
+	payment_models "github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mvc/reasoning/middlewares"
@@ -48,7 +51,7 @@ func (c *ResponseController) RegisterAuthenticatedRoutes(_ fiber.Router) {}
 // @Param request body requests.CreateResponseRequest true "Conversation turn"
 // @Success 200 {object} responses.Response
 // @Failure 400 {object} errors.ValidationError
-// @Failure 402 {object} x402.PaymentRequired "extensions carry a sign-in-with-x challenge"
+// @Failure 402 {object} x402.PaymentRequired "settlement_failed if unsettled; extensions offer sign-in-with-x"
 // @Failure 409 {object} errors.ConflictError "conversation_unavailable or agent_not_minted"
 // @Failure 502 {object} errors.UnavailableError "access_decision_unavailable or facilitator_unavailable"
 // @Header 200 {string} PAYMENT-RESPONSE "base64 x402 settle response, paid requests only"
@@ -59,9 +62,15 @@ func (c *ResponseController) CreateResponse(ctx fiber.Ctx) error {
 	if err := ctx.Bind().Body(body); err != nil {
 		return c.errorWriter.Write(ctx, apperrors.NewBadRequestError("invalid_body", err.Error()))
 	}
+	body.Payment, _ = ctx.Locals(middlewares.VerifiedPaymentLocal).(*payment_models.ExternalPaymentReceivePayment)
 	resp, err := c.createResponse.Execute(ctx.Context(), body)
 	if err != nil {
+		var paymentRequiredError *apperrors.PaymentRequiredError
+		if errors.As(err, &paymentRequiredError) {
+			ctx.Locals(middlewares.PaymentRequiredLocal, paymentRequiredError)
+		}
 		return c.errorWriter.Write(ctx, err)
 	}
+	ctx.Locals(middlewares.PaymentReceiptLocal, resp.PaymentReceipt)
 	return ctx.JSON(resp)
 }

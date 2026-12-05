@@ -132,10 +132,16 @@ const docTemplate = `{
                         "description": "result (SendMessageResult, ListTasksResult) or a JSON-RPC error",
                         "schema": {
                             "$ref": "#/definitions/responses.A2AResponse"
+                        },
+                        "headers": {
+                            "PAYMENT-RESPONSE": {
+                                "type": "string",
+                                "description": "base64 x402 settle response, paid SendMessage only"
+                            }
                         }
                     },
                     "402": {
-                        "description": "extensions carry a sign-in-with-x challenge",
+                        "description": "settlement_failed if unsettled; extensions offer sign-in-with-x",
                         "schema": {
                             "$ref": "#/definitions/x402.PaymentRequired"
                         },
@@ -2590,7 +2596,7 @@ const docTemplate = `{
                         }
                     },
                     "402": {
-                        "description": "extensions carry a sign-in-with-x challenge",
+                        "description": "settlement_failed if unsettled; extensions offer sign-in-with-x",
                         "schema": {
                             "$ref": "#/definitions/x402.PaymentRequired"
                         },

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	payment_models "github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases/responses"
@@ -243,6 +244,29 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the runtime could not settle the payment", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenSendingA2AMessageTestingSuite) {
+			suite.mockCreateResponse.EXPECT().
+				Execute(ctx, gomock.Any()).
+				Return(nil, apperrors.NewPaymentRequiredError("settlement_failed", "not settled", nil))
+		}
+
+		t.Run("Should surface the PaymentRequiredError unchanged", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSendingA2AMessageBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(ctx, a2aTextRequest(requests.A2AMethodSendMessage, "hello", ""))
+
+			var paymentRequiredErr *apperrors.PaymentRequiredError
+			assert.ErrorAs(t, err, &paymentRequiredErr)
+			assert.Equal(t, "settlement_failed", paymentRequiredErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime answers 500", func(t *testing.T) {
 		t.Parallel()
 
@@ -444,6 +468,60 @@ func TestWhenSendingA2AMessage(t *testing.T) {
 				}
 			},
 		)
+	})
+
+	t.Run("Given a turn whose payment the runtime settled", func(t *testing.T) {
+		t.Parallel()
+
+		receipt := json.RawMessage(`{"success":true,"transaction":"0xtxhash"}`)
+
+		initSuite := func(suite *WhenSendingA2AMessageTestingSuite) {
+			suite.mockCreateResponse.EXPECT().
+				Execute(ctx, gomock.Any()).
+				Return(&responses.Response{PaymentReceipt: receipt}, nil)
+		}
+
+		t.Run("Should return the payment receipt with the billable answer", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSendingA2AMessageBeforeEach(t)
+			initSuite(suite)
+
+			resp, err := suite.sut.Execute(ctx, a2aTextRequest(requests.A2AMethodSendMessage, "hello", ""))
+
+			assert.NoError(t, err)
+			assert.True(t, resp.Billable)
+			assert.Equal(t, receipt, resp.PaymentReceipt)
+		})
+	})
+
+	t.Run("Given a SendMessage the access gate verified a payment for", func(t *testing.T) {
+		t.Parallel()
+
+		payment := &payment_models.ExternalPaymentReceivePayment{
+			Method:       "x402",
+			Payload:      json.RawMessage(`{"x402Version":2}`),
+			Requirements: json.RawMessage(`{"amount":"10000"}`),
+		}
+
+		// The Execute expectation is the assertion.
+		t.Run("Should forward the payment to the turn", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSendingA2AMessageBeforeEach(t)
+			suite.mockCreateResponse.EXPECT().
+				Execute(ctx, gomock.Cond(func(request *requests.CreateResponseRequest) bool {
+					return request.Payment == payment
+				})).
+				Return(&responses.Response{}, nil).
+				Times(1)
+			request := a2aTextRequest(requests.A2AMethodSendMessage, "hello", "")
+			request.Payment = payment
+
+			_, err := suite.sut.Execute(ctx, request)
+
+			assert.NoError(t, err)
+		})
 	})
 }
 

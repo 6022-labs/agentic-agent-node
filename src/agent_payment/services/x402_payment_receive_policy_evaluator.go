@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math/big"
 	"strconv"
@@ -143,17 +144,35 @@ func (e *X402PaymentReceivePolicyEvaluator) Evaluate(
 		return e.paymentRequired(offers, "invalid_exact_evm_payload_authorization_value_mismatch"), nil
 	}
 
-	baseUrl, _ := e.paymentReceiveSettings.Facilitators.BaseUrlFor(settled.config.Network)
+	payment, err := e.toPayment(payload, settled)
+	if err != nil {
+		return nil, err
+	}
 	return &payment_interfaces.PaymentReceiveAccessDecision{
 		Outcome: enums.PaymentReceiveAccessOutcomePayable,
 		Payer:   payer.Hex(),
 		Accepts: e.advertisedRequirements(offers),
-		Settlement: &payment_interfaces.PaymentReceiveSettlement{
-			Requirements:       *e.toPaymentRequirements(*settled),
-			FacilitatorBaseUrl: baseUrl,
-			Network:            settled.config.Network,
-		},
-		Nonce: nonce,
+		Payment: payment,
+		Nonce:   nonce,
+	}, nil
+}
+
+func (e *X402PaymentReceivePolicyEvaluator) toPayment(
+	payload *x402.PaymentPayload,
+	offer *x402ReceiveOffer,
+) (*payment_interfaces.PaymentReceivePayment, error) {
+	encodedPayload, err := json.Marshal(payload)
+	if err != nil {
+		return nil, apperrors.NewInternalError("access_evaluation_failed", err)
+	}
+	encodedRequirements, err := json.Marshal(e.toPaymentRequirements(*offer))
+	if err != nil {
+		return nil, apperrors.NewInternalError("access_evaluation_failed", err)
+	}
+	return &payment_interfaces.PaymentReceivePayment{
+		Method:       enums.PaymentMethodX402,
+		Payload:      encodedPayload,
+		Requirements: encodedRequirements,
 	}, nil
 }
 

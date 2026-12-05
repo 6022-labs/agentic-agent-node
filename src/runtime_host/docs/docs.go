@@ -2051,7 +2051,7 @@ const docTemplate = `{
                         }
                     },
                     "502": {
-                        "description": "collection_membership_unavailable",
+                        "description": "collection_membership_unavailable or facilitator_unavailable",
                         "schema": {
                             "$ref": "#/definitions/errors.UnavailableError"
                         }
@@ -2145,6 +2145,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/errors.UnauthorizedError"
                         }
                     },
+                    "402": {
+                        "description": "settlement_failed or payment_authorization_expired",
+                        "schema": {
+                            "$ref": "#/definitions/errors.PaymentRequiredError"
+                        }
+                    },
                     "409": {
                         "description": "conversation_unavailable or agent_not_minted",
                         "schema": {
@@ -2155,6 +2161,12 @@ const docTemplate = `{
                         "description": "create_response_failed",
                         "schema": {
                             "$ref": "#/definitions/errors.InternalError"
+                        }
+                    },
+                    "502": {
+                        "description": "facilitator_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
                         }
                     }
                 }
@@ -2205,6 +2217,15 @@ const docTemplate = `{
                 "LLMConnectionSetupStatusEstablished"
             ]
         },
+        "enums.PaymentMethod": {
+            "type": "string",
+            "enum": [
+                "x402"
+            ],
+            "x-enum-varnames": [
+                "PaymentMethodX402"
+            ]
+        },
         "enums.PaymentReceiveAccessOutcome": {
             "type": "string",
             "enum": [
@@ -2241,6 +2262,17 @@ const docTemplate = `{
             }
         },
         "errors.NotFoundError": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "errors.PaymentRequiredError": {
             "type": "object",
             "properties": {
                 "code": {
@@ -2376,6 +2408,20 @@ const docTemplate = `{
                 }
             }
         },
+        "requests.CreateResponsePaymentRequest": {
+            "type": "object",
+            "properties": {
+                "method": {
+                    "$ref": "#/definitions/enums.PaymentMethod"
+                },
+                "payload": {
+                    "type": "object"
+                },
+                "requirements": {
+                    "type": "object"
+                }
+            }
+        },
         "requests.CreateResponseRequest": {
             "type": "object",
             "properties": {
@@ -2402,6 +2448,14 @@ const docTemplate = `{
                 },
                 "model": {
                     "type": "string"
+                },
+                "payment": {
+                    "description": "Payment is settled only after a successful turn.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/requests.CreateResponsePaymentRequest"
+                        }
+                    ]
                 },
                 "previous_response_id": {
                     "type": "string"
@@ -2788,11 +2842,11 @@ const docTemplate = `{
                     "description": "Payer is empty when the outcome refuses.",
                     "type": "string"
                 },
-                "settlement": {
-                    "description": "Settlement is set only when the outcome is payable.",
+                "payment": {
+                    "description": "Payment is set only when the outcome is payable.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/responses.PaymentReceiveSettlementResponse"
+                            "$ref": "#/definitions/responses.PaymentReceivePaymentResponse"
                         }
                     ]
                 }
@@ -2903,6 +2957,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/responses.OutputItem"
                     }
+                },
+                "paymentReceipt": {
+                    "description": "PaymentReceipt is in its method's shape (x402: a SettleResponse); paid calls only.",
+                    "type": "object"
                 },
                 "previous_response_id": {
                     "type": "string"
@@ -3203,6 +3261,20 @@ const docTemplate = `{
                 }
             }
         },
+        "responses.PaymentReceivePaymentResponse": {
+            "type": "object",
+            "properties": {
+                "method": {
+                    "$ref": "#/definitions/enums.PaymentMethod"
+                },
+                "payload": {
+                    "type": "object"
+                },
+                "requirements": {
+                    "type": "object"
+                }
+            }
+        },
         "responses.PaymentReceivePolicyResponse": {
             "type": "object",
             "properties": {
@@ -3280,20 +3352,6 @@ const docTemplate = `{
                 },
                 "updatedAt": {
                     "type": "string"
-                }
-            }
-        },
-        "responses.PaymentReceiveSettlementResponse": {
-            "type": "object",
-            "properties": {
-                "facilitatorBaseUrl": {
-                    "type": "string"
-                },
-                "network": {
-                    "type": "string"
-                },
-                "requirements": {
-                    "$ref": "#/definitions/x402.PaymentRequirements"
                 }
             }
         },

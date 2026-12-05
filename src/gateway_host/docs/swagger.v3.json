@@ -1759,7 +1759,15 @@
                                 }
                             }
                         },
-                        "description": "result (SendMessageResult, ListTasksResult) or a JSON-RPC error"
+                        "description": "result (SendMessageResult, ListTasksResult) or a JSON-RPC error",
+                        "headers": {
+                            "PAYMENT-RESPONSE": {
+                                "description": "base64 x402 settle response, paid SendMessage only",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
                     },
                     "402": {
                         "content": {
@@ -1769,7 +1777,7 @@
                                 }
                             }
                         },
-                        "description": "extensions carry a sign-in-with-x challenge",
+                        "description": "settlement_failed if unsettled; extensions offer sign-in-with-x",
                         "headers": {
                             "PAYMENT-REQUIRED": {
                                 "description": "base64 x402 payment requirements",
@@ -4268,19 +4276,19 @@
                 "parameters": [
                     {
                         "in": "query",
-                        "name": "network",
+                        "name": "asset",
                         "required": true,
                         "schema": {
-                            "form": "network",
+                            "form": "asset",
                             "type": "string"
                         }
                     },
                     {
                         "in": "query",
-                        "name": "asset",
+                        "name": "network",
                         "required": true,
                         "schema": {
-                            "form": "asset",
+                            "form": "network",
                             "type": "string"
                         }
                     }
@@ -5028,7 +5036,7 @@
                                 }
                             }
                         },
-                        "description": "extensions carry a sign-in-with-x challenge",
+                        "description": "settlement_failed if unsettled; extensions offer sign-in-with-x",
                         "headers": {
                             "PAYMENT-REQUIRED": {
                                 "description": "base64 x402 payment requirements",

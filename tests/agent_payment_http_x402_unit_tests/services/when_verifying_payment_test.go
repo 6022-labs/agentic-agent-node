@@ -1,4 +1,4 @@
-package clients_test
+package services_test
 
 import (
 	"context"
@@ -8,14 +8,14 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/clients"
+	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/services"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
-	"github.com/6022-labs/agentic-agent-node/src/gateway_http_x402/clients"
 	"github.com/stretchr/testify/assert"
-	"go.uber.org/zap"
 )
 
 type WhenVerifyingPaymentTestingSuite struct {
-	sut    *clients.FacilitatorClient
+	sut    *services.X402FacilitatorRequester
 	server *httptest.Server
 }
 
@@ -23,10 +23,9 @@ func WhenVerifyingPaymentBeforeEach(t *testing.T, handler http.HandlerFunc) *Whe
 	t.Helper()
 
 	server := httptest.NewServer(handler)
-	sut := clients.NewFacilitatorClient(clients.NewFacilitatorClientParams{
-		Logger:     zap.NewNop(),
-		HTTPClient: http.DefaultClient,
-	})
+	sut := services.NewX402FacilitatorRequester(
+		clients.NewFacilitatorClientFactory(clients.NewFacilitatorClientFactoryParams{HTTPClient: http.DefaultClient}),
+	)
 
 	return &WhenVerifyingPaymentTestingSuite{sut: sut, server: server}
 }
@@ -60,6 +59,18 @@ func facilitatorTestPayload() (*x402.PaymentPayload, *x402.PaymentRequirements) 
 	}
 	payload.Accepted = requirements
 	return payload, requirements
+}
+
+// decodeFacilitatorRequest reads a sent body back into the x402 types the requester was given.
+func decodeFacilitatorRequest(t *testing.T, body []byte) (*x402.PaymentPayload, *x402.PaymentRequirements) {
+	t.Helper()
+
+	var request struct {
+		PaymentPayload      *x402.PaymentPayload      `json:"paymentPayload"`
+		PaymentRequirements *x402.PaymentRequirements `json:"paymentRequirements"`
+	}
+	assert.NoError(t, json.Unmarshal(body, &request))
+	return request.PaymentPayload, request.PaymentRequirements
 }
 
 func TestWhenVerifyingPayment(t *testing.T) {
@@ -179,6 +190,23 @@ func TestWhenVerifyingPayment(t *testing.T) {
 			assert.Contains(t, string(envelope["paymentRequirements"]), "10000")
 		})
 
+		t.Run("Should send the payment and requirements unchanged", func(t *testing.T) {
+			t.Parallel()
+
+			seen := &seenRequest{}
+			suite := WhenVerifyingPaymentBeforeEach(t, serve(seen))
+			defer WhenVerifyingPaymentAfterEach(suite)
+
+			payload, requirements := facilitatorTestPayload()
+			payload.Extensions = map[string]any{"bazaar": map[string]any{"discoverable": true}}
+			_, err := suite.sut.Verify(context.Background(), suite.server.URL, payload, requirements)
+
+			assert.NoError(t, err)
+			sentPayload, sentRequirements := decodeFacilitatorRequest(t, seen.body)
+			assert.Equal(t, payload, sentPayload)
+			assert.Equal(t, requirements, sentRequirements)
+		})
+
 		t.Run("Should decode the result", func(t *testing.T) {
 			t.Parallel()
 
@@ -195,6 +223,74 @@ func TestWhenVerifyingPayment(t *testing.T) {
 			}
 		})
 	})
+
+	t.Run("Given the facilitator answers 202 with no JSON content type", func(t *testing.T) {
+		t.Parallel()
+
+		handler := func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"isValid":true}`))
+		}
+
+		t.Run("Should still decode the result", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenVerifyingPaymentBeforeEach(t, handler)
+			defer WhenVerifyingPaymentAfterEach(suite)
+
+			payload, requirements := facilitatorTestPayload()
+			resp, err := suite.sut.Verify(context.Background(), suite.server.URL, payload, requirements)
+
+			assert.NoError(t, err)
+			if assert.NotNil(t, resp) {
+				assert.True(t, resp.IsValid)
+			}
+		})
+	})
+
+	t.Run("Given a permit2 payment", func(t *testing.T) {
+		t.Parallel()
+
+		var body []byte
+		handler := func(w http.ResponseWriter, r *http.Request) {
+			body, _ = io.ReadAll(r.Body)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"isValid":true}`))
+		}
+
+		t.Run("Should send its permit2 authorization unchanged", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenVerifyingPaymentBeforeEach(t, handler)
+			defer WhenVerifyingPaymentAfterEach(suite)
+
+			payload, requirements := facilitatorTestPayload()
+			payload.Payload = x402.ExactEvmPayload{
+				Signature: "0xsignature",
+				Permit2Authorization: &x402.Permit2Authorization{
+					Permitted: x402.Permit2TokenPermissions{
+						Token:  "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582",
+						Amount: "10000",
+					},
+					From:     "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+					Spender:  "0x402085c248EeA27D92E8b30b2C58ed07f9E20001",
+					Nonce:    "42",
+					Deadline: "9999999999",
+					Witness: x402.Permit2Witness{
+						To:         "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+						ValidAfter: "0",
+					},
+				},
+			}
+			_, err := suite.sut.Verify(context.Background(), suite.server.URL, payload, requirements)
+
+			assert.NoError(t, err)
+			sentPayload, _ := decodeFacilitatorRequest(t, body)
+			assert.Equal(t, payload, sentPayload)
+		})
+	})
+
 	t.Run("Given the facilitator rejects the payment", func(t *testing.T) {
 		t.Parallel()
 

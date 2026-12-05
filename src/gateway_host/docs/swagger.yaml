@@ -1100,10 +1100,14 @@ paths:
       responses:
         "200":
           description: result (SendMessageResult, ListTasksResult) or a JSON-RPC error
+          headers:
+            PAYMENT-RESPONSE:
+              description: base64 x402 settle response, paid SendMessage only
+              type: string
           schema:
             $ref: '#/definitions/responses.A2AResponse'
         "402":
-          description: extensions carry a sign-in-with-x challenge
+          description: settlement_failed if unsettled; extensions offer sign-in-with-x
           headers:
             PAYMENT-REQUIRED:
               description: base64 x402 payment requirements
@@ -2666,7 +2670,7 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "402":
-          description: extensions carry a sign-in-with-x challenge
+          description: settlement_failed if unsettled; extensions offer sign-in-with-x
           headers:
             PAYMENT-REQUIRED:
               description: base64 x402 payment requirements

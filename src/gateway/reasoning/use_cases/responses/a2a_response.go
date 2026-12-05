@@ -9,6 +9,8 @@ type A2AResponse struct {
 	Result  any             `json:"result"`
 	// Billable is true only for a served SendMessage turn, the one call x402 may settle.
 	Billable bool `json:"-"`
+	// PaymentReceipt goes out through the access gate (x402: PAYMENT-RESPONSE), never in the body.
+	PaymentReceipt json.RawMessage `json:"-"`
 }
 
 // ListTasksResult is the ProtoJSON of ListTasksResponse; this agent keeps no tasks, so it is always empty.

@@ -2,6 +2,7 @@ package mvc
 
 import (
 	"encoding/json"
+	stderrors "errors"
 	"net/http"
 	"strings"
 
@@ -27,6 +28,8 @@ func (w *ErrorWriter) Write(ctx fiber.Ctx, err error) error {
 		return w.write(ctx, fiber.StatusBadRequest, e.Code, e, nil)
 	case *errors.UnauthorizedError:
 		return w.write(ctx, fiber.StatusUnauthorized, e.Code, e, nil)
+	case *errors.PaymentRequiredError:
+		return w.write(ctx, fiber.StatusPaymentRequired, e.Code, e, e.Cause)
 	case *errors.NotFoundError:
 		return w.write(ctx, fiber.StatusNotFound, e.Code, e, nil)
 	case *errors.ConflictError:
@@ -50,6 +53,11 @@ func (w *ErrorWriter) WriteBody(ctx fiber.Ctx, status int, code string, body any
 
 // WriteJsonRpc answers a JSON-RPC 2.0 error with HTTP 200, as the JSON-RPC binding requires, and logs it like Write.
 func (w *ErrorWriter) WriteJsonRpc(ctx fiber.Ctx, id json.RawMessage, err error) error {
+	// Payment stays an HTTP 402, as x402 over JSON-RPC requires.
+	var paymentRequiredError *errors.PaymentRequiredError
+	if stderrors.As(err, &paymentRequiredError) {
+		return w.Write(ctx, paymentRequiredError)
+	}
 	rpcErr, metadata, cause := w.toJsonRpc(err)
 	if len(id) == 0 {
 		id = json.RawMessage("null")

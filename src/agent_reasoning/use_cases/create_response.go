@@ -6,6 +6,7 @@ import (
 	"time"
 
 	knowledge_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services/interfaces"
+	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/metrics/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
 	traces_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/traces/interfaces"
@@ -18,28 +19,38 @@ import (
 
 type CreateResponseInterface interface {
 	// Execute runs the turn in the caller's session and echoes the key it sent, never the scoped storage id.
+	// A paid turn ends by its payment's settle-by time and answers only once the payment settled.
 	Execute(ctx context.Context, request *requests.CreateResponseRequest) (*responses.CreateResponseResponse, error)
 }
 
 type CreateResponse struct {
-	responseDriver       interfaces.ResponseDriverInterface
-	conversationResolver knowledge_interfaces.ConversationResolverInterface
-	responseMetrics      metrics_interfaces.ResponseMetricsInterface
-	reasoningTracer      traces_interfaces.ReasoningTracerInterface
+	responseDriver                     interfaces.ResponseDriverInterface
+	conversationResolver               knowledge_interfaces.ConversationResolverInterface
+	paymentReceiveSettlementStrategies payment_interfaces.PaymentReceiveSettlementStrategiesInterface
+	responseMetrics                    metrics_interfaces.ResponseMetricsInterface
+	reasoningTracer                    traces_interfaces.ReasoningTracerInterface
 }
 
 func NewCreateResponse(
 	responseDriver interfaces.ResponseDriverInterface,
 	conversationResolver knowledge_interfaces.ConversationResolverInterface,
+	paymentReceiveSettlementStrategies payment_interfaces.PaymentReceiveSettlementStrategiesInterface,
 	responseMetrics metrics_interfaces.ResponseMetricsInterface,
 	reasoningTracer traces_interfaces.ReasoningTracerInterface,
 ) *CreateResponse {
 	return &CreateResponse{
-		responseDriver:       responseDriver,
-		conversationResolver: conversationResolver,
-		responseMetrics:      responseMetrics,
-		reasoningTracer:      reasoningTracer,
+		responseDriver:                     responseDriver,
+		conversationResolver:               conversationResolver,
+		paymentReceiveSettlementStrategies: paymentReceiveSettlementStrategies,
+		responseMetrics:                    responseMetrics,
+		reasoningTracer:                    reasoningTracer,
 	}
+}
+
+type paidTurn struct {
+	payment                          *payment_interfaces.PaymentReceivePayment
+	paymentReceiveSettlementStrategy payment_interfaces.PaymentReceiveSettlementStrategyInterface
+	settleBy                         time.Time
 }
 
 func (u *CreateResponse) Execute(
@@ -51,6 +62,11 @@ func (u *CreateResponse) Execute(
 	}
 
 	callerId, err := helpers.RequireCallerId(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	paid, err := u.preparePaidTurn(request)
 	if err != nil {
 		return nil, err
 	}
@@ -77,15 +93,75 @@ func (u *CreateResponse) Execute(
 		})
 	}
 
-	persisted, err := u.responseDriver.Drive(ctx, conversationId, request.Instructions, inputs)
+	turnCtx, cancel := u.turnContext(ctx, paid)
+	defer cancel()
+	persisted, err := u.responseDriver.Drive(turnCtx, conversationId, request.Instructions, inputs)
 	if err != nil {
 		span.Fail(err)
 		u.responseMetrics.RecordResponseFailed(ctx)
+		if paid != nil && goerrors.Is(turnCtx.Err(), context.DeadlineExceeded) {
+			return nil, errors.NewPaymentRequiredError(
+				"payment_authorization_expired",
+				"the turn ran past what its payment authorization allows",
+				err,
+			)
+		}
 		return nil, errors.NewInternalError("create_response_failed", err)
 	}
 
+	response := u.buildResponse(request, echoedId, persisted)
+	if paid != nil {
+		// The work is done: a caller hanging up must not skip collecting its payment.
+		receipt, err := paid.paymentReceiveSettlementStrategy.Settle(context.WithoutCancel(ctx), paid.payment)
+		if err != nil {
+			span.Fail(err)
+			u.responseMetrics.RecordResponseFailed(ctx)
+			return nil, err
+		}
+		response.PaymentReceipt = receipt
+	}
+
 	u.responseMetrics.RecordResponseSucceeded(ctx)
-	return u.buildResponse(request, echoedId, persisted), nil
+	return response, nil
+}
+
+// preparePaidTurn refuses a payment whose authorization leaves no time for a turn; nil for a free turn.
+func (u *CreateResponse) preparePaidTurn(request *requests.CreateResponseRequest) (*paidTurn, error) {
+	if request.Payment == nil {
+		return nil, nil
+	}
+	payment := request.Payment.ToPayment()
+	paymentReceiveSettlementStrategy, ok := u.paymentReceiveSettlementStrategies.For(payment.Method)
+	if !ok {
+		return nil, errors.NewInternalError(
+			"create_response_failed",
+			goerrors.New("no settlement strategy for payment method "+payment.Method.String()),
+		)
+	}
+	settleBy, err := paymentReceiveSettlementStrategy.SettleBy(payment)
+	if err != nil {
+		return nil, err
+	}
+	if !time.Now().Before(settleBy) {
+		return nil, errors.NewPaymentRequiredError(
+			"payment_authorization_expired",
+			"the payment authorization expires before a turn could finish",
+			nil,
+		)
+	}
+	return &paidTurn{
+		payment:                          payment,
+		paymentReceiveSettlementStrategy: paymentReceiveSettlementStrategy,
+		settleBy:                         settleBy,
+	}, nil
+}
+
+// turnContext ends a paid turn at its settle-by time, so the payment can still settle.
+func (u *CreateResponse) turnContext(ctx context.Context, paid *paidTurn) (context.Context, context.CancelFunc) {
+	if paid == nil {
+		return context.WithCancel(ctx)
+	}
+	return context.WithDeadline(ctx, paid.settleBy)
 }
 
 // resolveError maps caller-caused outcomes to 409; anything else is a 500.

@@ -2,17 +2,22 @@ package use_cases_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	knowledge_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
+	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	traces_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/traces/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/requests"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
 	knowledge_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_knowledge_mocks/services_mocks/interfaces_mocks"
+	payment_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_payment_mocks/services_mocks/interfaces_mocks"
 	metrics_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_reasoning_mocks/metrics_mocks/interfaces_mocks"
 	"github.com/6022-labs/agentic-agent-node/tests/agent_reasoning_mocks/services_mocks/interfaces_mocks"
 	traces_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_reasoning_mocks/traces_mocks/interfaces_mocks"
@@ -29,9 +34,10 @@ var (
 type WhenCreatingResponseTestingSuite struct {
 	sut *use_cases.CreateResponse
 
-	mockResponseDriver       *interfaces_mocks.MockResponseDriverInterface
-	mockConversationResolver *knowledge_interfaces_mocks.MockConversationResolverInterface
-	mockResponseMetrics      *metrics_interfaces_mocks.MockResponseMetricsInterface
+	mockResponseDriver                   *interfaces_mocks.MockResponseDriverInterface
+	mockConversationResolver             *knowledge_interfaces_mocks.MockConversationResolverInterface
+	mockPaymentReceiveSettlementStrategy *payment_interfaces_mocks.MockPaymentReceiveSettlementStrategyInterface
+	mockResponseMetrics                  *metrics_interfaces_mocks.MockResponseMetricsInterface
 }
 
 func WhenCreatingResponseBeforeEach(t *testing.T) *WhenCreatingResponseTestingSuite {
@@ -39,6 +45,16 @@ func WhenCreatingResponseBeforeEach(t *testing.T) *WhenCreatingResponseTestingSu
 
 	mockResponseDriver := interfaces_mocks.NewMockResponseDriverInterface(mockController)
 	mockConversationResolver := knowledge_interfaces_mocks.NewMockConversationResolverInterface(mockController)
+
+	mockPaymentReceiveSettlementStrategy := payment_interfaces_mocks.NewMockPaymentReceiveSettlementStrategyInterface(
+		mockController,
+	)
+	mockPaymentReceiveSettlementStrategies :=
+		payment_interfaces_mocks.NewMockPaymentReceiveSettlementStrategiesInterface(mockController)
+	mockPaymentReceiveSettlementStrategies.EXPECT().
+		For(enums.PaymentMethodX402).
+		Return(mockPaymentReceiveSettlementStrategy, true).
+		AnyTimes()
 
 	mockResponseMetrics := metrics_interfaces_mocks.NewMockResponseMetricsInterface(mockController)
 	mockResponseMetrics.EXPECT().RecordResponseSucceeded(gomock.Any()).AnyTimes()
@@ -56,15 +72,17 @@ func WhenCreatingResponseBeforeEach(t *testing.T) *WhenCreatingResponseTestingSu
 	sut := use_cases.NewCreateResponse(
 		mockResponseDriver,
 		mockConversationResolver,
+		mockPaymentReceiveSettlementStrategies,
 		mockResponseMetrics,
 		mockReasoningTracer,
 	)
 
 	return &WhenCreatingResponseTestingSuite{
-		sut:                      sut,
-		mockResponseDriver:       mockResponseDriver,
-		mockConversationResolver: mockConversationResolver,
-		mockResponseMetrics:      mockResponseMetrics,
+		sut:                                  sut,
+		mockResponseDriver:                   mockResponseDriver,
+		mockConversationResolver:             mockConversationResolver,
+		mockPaymentReceiveSettlementStrategy: mockPaymentReceiveSettlementStrategy,
+		mockResponseMetrics:                  mockResponseMetrics,
 	}
 }
 
@@ -89,6 +107,16 @@ func (s *WhenCreatingResponseTestingSuite) expectDriverContextCallerId(t *testin
 			assert.Equal(t, responseCallerId, callerId)
 			return nil, nil
 		})
+}
+
+func paidRequest(conversationId string) *requests.CreateResponseRequest {
+	request := userInputRequest(conversationId, "hello")
+	request.Payment = &requests.CreateResponsePaymentRequest{
+		Method:       enums.PaymentMethodX402,
+		Payload:      json.RawMessage(`{"x402Version":2}`),
+		Requirements: json.RawMessage(`{"network":"eip155:80002"}`),
+	}
+	return request
 }
 
 func userInputRequest(conversationId, content string) *requests.CreateResponseRequest {
@@ -368,6 +396,244 @@ func TestWhenCreatingResponse(t *testing.T) {
 					assert.Equal(t, expectedFinal, resp.Output[0].Content[0].Text)
 				}
 			}
+		})
+	})
+
+	t.Run("Given a payment whose settle-by time cannot be read", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCreatingResponseTestingSuite) {
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				SettleBy(gomock.Any()).
+				Return(time.Time{}, apperrors.NewValidationError("payment.payload", "authorization expiry is not a unix time"))
+		}
+
+		// No resolver or driver expectation: running the turn would fail the mock.
+		t.Run("Should return the strategy's ValidationError without running the turn", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(responseCallerCtx, paidRequest(conversationId))
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationErr)
+			assert.Equal(t, "payment.payload", validationErr.Field)
+		})
+	})
+
+	t.Run("Given a payment whose authorization leaves no time for a turn", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCreatingResponseTestingSuite) {
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				SettleBy(gomock.Any()).
+				Return(time.Now().Add(-time.Second), nil)
+		}
+
+		// No resolver or driver expectation: running the turn would fail the mock.
+		t.Run(
+			"Should return a PaymentRequiredError payment_authorization_expired without running the turn",
+			func(t *testing.T) {
+				t.Parallel()
+
+				suite := WhenCreatingResponseBeforeEach(t)
+				initSuite(suite)
+
+				_, err := suite.sut.Execute(responseCallerCtx, paidRequest(conversationId))
+
+				var paymentRequiredErr *apperrors.PaymentRequiredError
+				assert.ErrorAs(t, err, &paymentRequiredErr)
+				assert.Equal(t, "payment_authorization_expired", paymentRequiredErr.Code)
+			},
+		)
+	})
+
+	t.Run("Given a paid turn whose response driver fails", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCreatingResponseTestingSuite) {
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				SettleBy(gomock.Any()).
+				Return(time.Now().Add(time.Minute), nil)
+			suite.expectOwnedKey(conversationId)
+			suite.mockResponseDriver.EXPECT().
+				Drive(gomock.Any(), conversationId, gomock.Any(), gomock.Any()).
+				Return(nil, errors.New("driver broke"))
+			suite.mockResponseMetrics.EXPECT().RecordResponseFailed(gomock.Any())
+		}
+
+		// No Settle expectation: settling would fail the mock.
+		t.Run("Should return an InternalError without settling", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(responseCallerCtx, paidRequest(conversationId))
+
+			var internalErr *apperrors.InternalError
+			assert.ErrorAs(t, err, &internalErr)
+			assert.Equal(t, "create_response_failed", internalErr.Code)
+		})
+	})
+
+	t.Run("Given a paid turn that runs past its settle-by time", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCreatingResponseTestingSuite) {
+			// Computed on call, so the settle-by time is still ahead when the use case checks it.
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				SettleBy(gomock.Any()).
+				DoAndReturn(func(_ *payment_interfaces.PaymentReceivePayment) (time.Time, error) {
+					return time.Now().Add(250 * time.Millisecond), nil
+				})
+			suite.expectOwnedKey(conversationId)
+			suite.mockResponseDriver.EXPECT().
+				Drive(gomock.Any(), conversationId, gomock.Any(), gomock.Any()).
+				DoAndReturn(func(driveCtx context.Context, _ string, _ string, _ []knowledge_interfaces.ConversationMessage) (*knowledge_interfaces.ConversationMessage, error) {
+					<-driveCtx.Done()
+					return nil, driveCtx.Err()
+				})
+			suite.mockResponseMetrics.EXPECT().RecordResponseFailed(gomock.Any())
+		}
+
+		// No Settle expectation: settling would fail the mock.
+		t.Run(
+			"Should return a PaymentRequiredError payment_authorization_expired without settling",
+			func(t *testing.T) {
+				t.Parallel()
+
+				suite := WhenCreatingResponseBeforeEach(t)
+				initSuite(suite)
+
+				_, err := suite.sut.Execute(responseCallerCtx, paidRequest(conversationId))
+
+				var paymentRequiredErr *apperrors.PaymentRequiredError
+				assert.ErrorAs(t, err, &paymentRequiredErr)
+				assert.Equal(t, "payment_authorization_expired", paymentRequiredErr.Code)
+			},
+		)
+	})
+
+	t.Run("Given a paid turn whose payment does not settle", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCreatingResponseTestingSuite) {
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				SettleBy(gomock.Any()).
+				Return(time.Now().Add(time.Minute), nil)
+			suite.expectOwnedKey(conversationId)
+			suite.mockResponseDriver.EXPECT().
+				Drive(gomock.Any(), conversationId, gomock.Any(), gomock.Any()).
+				Return(&knowledge_interfaces.ConversationMessage{Role: "assistant", Content: "hi"}, nil)
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				Settle(gomock.Any(), gomock.Any()).
+				Return(nil, apperrors.NewPaymentRequiredError("settlement_failed", "not settled", nil))
+		}
+
+		t.Run("Should return the PaymentRequiredError settlement_failed and no response", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+			suite.mockResponseMetrics.EXPECT().RecordResponseFailed(gomock.Any())
+
+			resp, err := suite.sut.Execute(responseCallerCtx, paidRequest(conversationId))
+
+			assert.Nil(t, resp)
+			var paymentRequiredErr *apperrors.PaymentRequiredError
+			assert.ErrorAs(t, err, &paymentRequiredErr)
+			assert.Equal(t, "settlement_failed", paymentRequiredErr.Code)
+		})
+
+		t.Run("Should record a failed response", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+			suite.mockResponseMetrics.EXPECT().RecordResponseFailed(gomock.Any()).Times(1)
+
+			_, _ = suite.sut.Execute(responseCallerCtx, paidRequest(conversationId))
+		})
+	})
+
+	t.Run("Given a paid turn whose payment settles", func(t *testing.T) {
+		t.Parallel()
+
+		settleBy := time.Now().Add(time.Minute)
+		receipt := json.RawMessage(`{"success":true,"transaction":"0xtxhash"}`)
+
+		initSuite := func(suite *WhenCreatingResponseTestingSuite) {
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().SettleBy(gomock.Any()).Return(settleBy, nil)
+			suite.expectOwnedKey(conversationId)
+		}
+
+		// The Drive expectation is the assertion.
+		t.Run("Should end the turn at the payment's settle-by time", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+			suite.mockResponseDriver.EXPECT().
+				Drive(gomock.Cond(func(driveCtx context.Context) bool {
+					deadline, ok := driveCtx.Deadline()
+					return ok && deadline.Equal(settleBy)
+				}), conversationId, gomock.Any(), gomock.Any()).
+				Return(&knowledge_interfaces.ConversationMessage{Role: "assistant", Content: "hi"}, nil).
+				Times(1)
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().Settle(gomock.Any(), gomock.Any()).Return(receipt, nil)
+
+			_, err := suite.sut.Execute(responseCallerCtx, paidRequest(conversationId))
+
+			assert.NoError(t, err)
+		})
+
+		// The Settle expectation is the assertion.
+		t.Run("Should settle the request's payment even if the caller hangs up", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+			callerCtx, cancel := context.WithCancel(responseCallerCtx)
+			suite.mockResponseDriver.EXPECT().
+				Drive(gomock.Any(), conversationId, gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, _ []knowledge_interfaces.ConversationMessage) (*knowledge_interfaces.ConversationMessage, error) {
+					cancel()
+					return &knowledge_interfaces.ConversationMessage{Role: "assistant", Content: "hi"}, nil
+				})
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().
+				Settle(
+					gomock.Cond(func(settleCtx context.Context) bool { return settleCtx.Err() == nil }),
+					gomock.Cond(func(payment *payment_interfaces.PaymentReceivePayment) bool {
+						return payment.Method == enums.PaymentMethodX402 &&
+							string(payment.Requirements) == `{"network":"eip155:80002"}`
+					}),
+				).
+				Return(receipt, nil).
+				Times(1)
+
+			_, err := suite.sut.Execute(callerCtx, paidRequest(conversationId))
+
+			assert.NoError(t, err)
+		})
+
+		t.Run("Should carry the payment receipt with the response", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingResponseBeforeEach(t)
+			initSuite(suite)
+			suite.mockResponseDriver.EXPECT().
+				Drive(gomock.Any(), conversationId, gomock.Any(), gomock.Any()).
+				Return(&knowledge_interfaces.ConversationMessage{Role: "assistant", Content: "hi"}, nil)
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().Settle(gomock.Any(), gomock.Any()).Return(receipt, nil)
+
+			resp, err := suite.sut.Execute(responseCallerCtx, paidRequest(conversationId))
+
+			assert.NoError(t, err)
+			assert.Equal(t, "completed", resp.Status)
+			assert.JSONEq(t, string(receipt), string(resp.PaymentReceipt))
 		})
 	})
 }

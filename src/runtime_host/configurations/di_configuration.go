@@ -10,6 +10,7 @@ import (
 	agent_knowledge_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_knowledge_mvc/configurations"
 	agent_payment_configurations "github.com/6022-labs/agentic-agent-node/src/agent_payment/configurations"
 	agent_payment_blockchain_configurations "github.com/6022-labs/agentic-agent-node/src/agent_payment_blockchain/configurations"
+	agent_payment_http_x402_configurations "github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/configurations"
 	agent_payment_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_payment_mvc/configurations"
 	agent_reasoning_configurations "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/configurations"
 	agent_reasoning_http_a2a_configurations "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_a2a/configurations"
@@ -55,6 +56,7 @@ func ConfigureDI(config *koanf.Koanf) *dig.Container {
 	runtime_db_configurations.AddRuntimeDbConfiguration(container)
 	agent_knowledge_configurations.AddAgentKnowledgeConfiguration(container)
 	agent_payment_blockchain_configurations.AddAgentPaymentBlockchainConfiguration(container)
+	agent_payment_http_x402_configurations.AddAgentPaymentHttpX402Configuration(container)
 	agent_payment_configurations.AddAgentPaymentConfiguration(container)
 	agent_payment_mvc_configurations.AddAgentPaymentMvcConfiguration(container)
 	agent_identity_mvc_configurations.AddAgentIdentityMvcConfiguration(container)

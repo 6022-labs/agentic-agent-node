@@ -2,9 +2,11 @@ package reasoning
 
 import (
 	"encoding/json"
+	"errors"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/common/mvc"
+	payment_models "github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mvc/reasoning/middlewares"
@@ -52,8 +54,9 @@ func (c *A2AMessageController) RegisterAuthenticatedRoutes(_ fiber.Router) {}
 // @Param A2A-Version header string false "A2A protocol version; only 1.0 is served"
 // @Param request body requests.A2ARequest true "JSON-RPC request"
 // @Success 200 {object} responses.A2AResponse "result (SendMessageResult, ListTasksResult) or a JSON-RPC error"
-// @Failure 402 {object} x402.PaymentRequired "extensions carry a sign-in-with-x challenge"
+// @Failure 402 {object} x402.PaymentRequired "settlement_failed if unsettled; extensions offer sign-in-with-x"
 // @Failure 502 {object} errors.UnavailableError "access_decision_unavailable or facilitator_unavailable"
+// @Header 200 {string} PAYMENT-RESPONSE "base64 x402 settle response, paid SendMessage only"
 // @Header 402 {string} PAYMENT-REQUIRED "base64 x402 payment requirements"
 // @Router /a2a [post]
 func (c *A2AMessageController) Handle(ctx fiber.Ctx) error {
@@ -72,6 +75,7 @@ func (c *A2AMessageController) Handle(ctx fiber.Ctx) error {
 	if err := ctx.Bind().Header(body); err != nil {
 		return c.fail(ctx, body.Id, apperrors.NewBadRequestError("invalid_request", "the A2A-Version is unreadable"))
 	}
+	body.Payment, _ = ctx.Locals(middlewares.VerifiedPaymentLocal).(*payment_models.ExternalPaymentReceivePayment)
 	resp, err := c.sendA2AMessage.Execute(ctx.Context(), body)
 	if err != nil {
 		return c.fail(ctx, body.Id, err)
@@ -79,11 +83,16 @@ func (c *A2AMessageController) Handle(ctx fiber.Ctx) error {
 	if !resp.Billable {
 		ctx.Locals(middlewares.NotBillableLocal, true)
 	}
+	ctx.Locals(middlewares.PaymentReceiptLocal, resp.PaymentReceipt)
 	return ctx.JSON(resp)
 }
 
 // fail flags the call not billable for the x402 gate, then writes the JSON-RPC error.
 func (c *A2AMessageController) fail(ctx fiber.Ctx, id json.RawMessage, err error) error {
 	ctx.Locals(middlewares.NotBillableLocal, true)
+	var paymentRequiredError *apperrors.PaymentRequiredError
+	if errors.As(err, &paymentRequiredError) {
+		ctx.Locals(middlewares.PaymentRequiredLocal, paymentRequiredError)
+	}
 	return c.errorWriter.WriteJsonRpc(ctx, id, err)
 }

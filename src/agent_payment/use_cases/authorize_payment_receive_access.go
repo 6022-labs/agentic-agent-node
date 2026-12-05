@@ -2,6 +2,7 @@ package use_cases
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -12,21 +13,28 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/use_cases/responses"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"go.uber.org/zap"
 )
 
 // AuthorizePaymentReceiveAccess is method-neutral; x402 is the only method with an evaluator today.
 type AuthorizePaymentReceiveAccess struct {
-	x402PaymentReceivePolicyEvaluator payment_interfaces.X402PaymentReceivePolicyEvaluatorInterface
-	paymentReceiveNonceRepository     repositories.PaymentReceiveNonceRepositoryInterface
+	logger                             *zap.Logger
+	x402PaymentReceivePolicyEvaluator  payment_interfaces.X402PaymentReceivePolicyEvaluatorInterface
+	paymentReceiveSettlementStrategies payment_interfaces.PaymentReceiveSettlementStrategiesInterface
+	paymentReceiveNonceRepository      repositories.PaymentReceiveNonceRepositoryInterface
 }
 
 func NewAuthorizePaymentReceiveAccess(
+	logger *zap.Logger,
 	x402PaymentReceivePolicyEvaluator payment_interfaces.X402PaymentReceivePolicyEvaluatorInterface,
+	paymentReceiveSettlementStrategies payment_interfaces.PaymentReceiveSettlementStrategiesInterface,
 	paymentReceiveNonceRepository repositories.PaymentReceiveNonceRepositoryInterface,
 ) *AuthorizePaymentReceiveAccess {
 	return &AuthorizePaymentReceiveAccess{
-		x402PaymentReceivePolicyEvaluator: x402PaymentReceivePolicyEvaluator,
-		paymentReceiveNonceRepository:     paymentReceiveNonceRepository,
+		logger:                             logger,
+		x402PaymentReceivePolicyEvaluator:  x402PaymentReceivePolicyEvaluator,
+		paymentReceiveSettlementStrategies: paymentReceiveSettlementStrategies,
+		paymentReceiveNonceRepository:      paymentReceiveNonceRepository,
 	}
 }
 
@@ -49,22 +57,74 @@ func (u *AuthorizePaymentReceiveAccess) Execute(
 	if err != nil {
 		return nil, err
 	}
-	if decision.Nonce == nil {
+	if decision.Nonce != nil {
+		claimed, err := u.claimNonce(ctx, decision)
+		if err != nil {
+			return nil, err
+		}
+		if !claimed {
+			return u.paymentRequired(decision, "payment_signature_already_used"), nil
+		}
+	}
+	if decision.Payment == nil {
 		return responses.ToAuthorizePaymentReceiveAccessResponse(decision), nil
 	}
 
-	claimed, err := u.claimNonce(ctx, decision)
+	// Verified after the claim, so a replay never reaches the facilitator.
+	err = u.verify(ctx, decision.Payment)
+	var paymentRequiredError *apperrors.PaymentRequiredError
+	if errors.As(err, &paymentRequiredError) {
+		u.releaseNonce(ctx, decision)
+		return u.paymentRequired(decision, paymentRequiredError.Code), nil
+	}
 	if err != nil {
+		u.releaseNonce(ctx, decision)
 		return nil, err
 	}
-	if !claimed {
-		return responses.ToAuthorizePaymentReceiveAccessResponse(&payment_interfaces.PaymentReceiveAccessDecision{
-			Outcome:   enums.PaymentReceiveAccessOutcomePaymentRequired,
-			ErrorCode: "payment_signature_already_used",
-			Accepts:   decision.Accepts,
-		}), nil
-	}
 	return responses.ToAuthorizePaymentReceiveAccessResponse(decision), nil
+}
+
+func (u *AuthorizePaymentReceiveAccess) verify(
+	ctx context.Context,
+	payment *payment_interfaces.PaymentReceivePayment,
+) error {
+	paymentReceiveSettlementStrategy, ok := u.paymentReceiveSettlementStrategies.For(payment.Method)
+	if !ok {
+		return apperrors.NewInternalError(
+			"access_evaluation_failed",
+			errors.New("no settlement strategy for payment method "+payment.Method.String()),
+		)
+	}
+	return paymentReceiveSettlementStrategy.Verify(ctx, payment)
+}
+
+// releaseNonce lets a caller refused before any work retry with the same signature.
+func (u *AuthorizePaymentReceiveAccess) releaseNonce(
+	ctx context.Context,
+	decision *payment_interfaces.PaymentReceiveAccessDecision,
+) {
+	if decision.Nonce == nil {
+		return
+	}
+	err := u.paymentReceiveNonceRepository.DeleteByPayerAndNonce(
+		context.WithoutCancel(ctx),
+		strings.ToLower(decision.Payer),
+		decision.Nonce.Value,
+	)
+	if err != nil {
+		u.logger.Error("failed to release payment nonce", zap.Error(err))
+	}
+}
+
+func (u *AuthorizePaymentReceiveAccess) paymentRequired(
+	decision *payment_interfaces.PaymentReceiveAccessDecision,
+	errorCode string,
+) *responses.AuthorizePaymentReceiveAccessResponse {
+	return responses.ToAuthorizePaymentReceiveAccessResponse(&payment_interfaces.PaymentReceiveAccessDecision{
+		Outcome:   enums.PaymentReceiveAccessOutcomePaymentRequired,
+		ErrorCode: errorCode,
+		Accepts:   decision.Accepts,
+	})
 }
 
 func (u *AuthorizePaymentReceiveAccess) addressProof(

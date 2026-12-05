@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
+	payment_models "github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/samber/lo"
 )
 
@@ -19,6 +20,8 @@ type A2ARequest struct {
 	Method  A2AMethod            `json:"method"  header:"-"           query:"-"`
 	Params  A2AMessageSendParams `json:"params"  header:"-"           query:"-"`
 	Version string               `json:"-"       header:"A2A-Version" query:"A2A-Version"`
+	// Payment comes from the access gate, never from the request.
+	Payment *payment_models.ExternalPaymentReceivePayment `json:"-" header:"-" query:"-"`
 }
 
 // A2AMessageSendParams holds the params this agent reads: message for SendMessage, pageSize for ListTasks.

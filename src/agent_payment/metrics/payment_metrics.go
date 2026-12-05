@@ -9,25 +9,25 @@ import (
 	"go.opentelemetry.io/otel/metric/noop"
 )
 
-const paymentMeterName = "agentic_gateway_payment"
+const meterName = "agentic_runtime_payment"
 
 type PaymentMetrics struct {
 	settlementCounter metric.Int64Counter
 }
 
 func NewPaymentMetrics() *PaymentMetrics {
-	noopMeter := noop.NewMeterProvider().Meter(paymentMeterName)
-	meter := otel.GetMeterProvider().Meter(paymentMeterName)
-
-	settlementCounter, err := meter.Int64Counter(
+	settlementCounter, err := otel.GetMeterProvider().Meter(meterName).Int64Counter(
 		"payment.settlement",
-		metric.WithDescription("Number of x402 payment settlements"),
+		metric.WithDescription("Number of received payments verified, settled or rejected"),
 	)
 	if err != nil {
-		settlementCounter, _ = noopMeter.Int64Counter("payment.settlement")
+		settlementCounter, _ = noop.NewMeterProvider().Meter(meterName).Int64Counter("payment.settlement")
 	}
-
 	return &PaymentMetrics{settlementCounter: settlementCounter}
+}
+
+func (m *PaymentMetrics) RecordVerified(ctx context.Context, network string) {
+	m.record(ctx, "verified", network)
 }
 
 func (m *PaymentMetrics) RecordSettled(ctx context.Context, network string) {
