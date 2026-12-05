@@ -2,9 +2,10 @@ package services_test
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
@@ -12,39 +13,27 @@ import (
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_http_runtime/clients"
 	services "github.com/6022-labs/agentic-agent-node/src/gateway_http_runtime/services/reasoning"
+	clients_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_http_runtime_mocks/clients_mocks"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 type WhenUpdatingSelfToolTestingSuite struct {
-	sut    *services.HttpSelfToolConfigClient
-	server *httptest.Server
+	sut *services.HttpSelfToolConfigClient
 
-	handler http.HandlerFunc
+	mockClient *clients_mocks.MockClientWithResponsesInterface
 }
 
 func WhenUpdatingSelfToolBeforeEach(t *testing.T) *WhenUpdatingSelfToolTestingSuite {
-	suite := &WhenUpdatingSelfToolTestingSuite{}
+	mockController := gomock.NewController(t)
 
-	suite.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if suite.handler == nil {
-			http.NotFound(w, r)
-			return
-		}
-		suite.handler(w, r)
-	}))
+	mockClient := clients_mocks.NewMockClientWithResponsesInterface(mockController)
 
-	client, err := clients.NewClientWithResponses(suite.server.URL)
-	require.NoError(t, err)
-
-	suite.sut = services.NewHttpSelfToolConfigClient(client)
-
-	return suite
-}
-
-func WhenUpdatingSelfToolAfterEach(suite *WhenUpdatingSelfToolTestingSuite) {
-	suite.server.Close()
+	return &WhenUpdatingSelfToolTestingSuite{
+		sut:        services.NewHttpSelfToolConfigClient(mockClient),
+		mockClient: mockClient,
+	}
 }
 
 func TestWhenUpdatingSelfTool(t *testing.T) {
@@ -54,14 +43,15 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenUpdatingSelfToolTestingSuite) {
-			suite.server.Close()
+			suite.mockClient.EXPECT().
+				PutInternalConfigSelfToolsIdWithBodyWithResponse(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(nil, errors.New("runtime down"))
 		}
 
 		t.Run("Should map the transport error onto an UnavailableError", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenUpdatingSelfToolBeforeEach(t)
-			defer WhenUpdatingSelfToolAfterEach(suite)
 			initSuite(suite)
 
 			_, err := suite.sut.Update(
@@ -81,18 +71,18 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenUpdatingSelfToolTestingSuite) {
-			suite.handler = func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusNotFound)
-				_, _ = w.Write([]byte(`{"code":"not_found"}`))
-			}
+			suite.mockClient.EXPECT().
+				PutInternalConfigSelfToolsIdWithBodyWithResponse(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(&clients.PutInternalConfigSelfToolsIdResponse{
+					HTTPResponse: &http.Response{StatusCode: http.StatusNotFound},
+					Body:         []byte(`{"code":"not_found"}`),
+				}, nil)
 		}
 
 		t.Run("Should return ErrSelfToolNotFound", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenUpdatingSelfToolBeforeEach(t)
-			defer WhenUpdatingSelfToolAfterEach(suite)
 			initSuite(suite)
 
 			_, err := suite.sut.Update(
@@ -109,18 +99,18 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenUpdatingSelfToolTestingSuite) {
-			suite.handler = func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusBadRequest)
-				_, _ = w.Write([]byte(`{"field":"enabled","message":"enabled is required"}`))
-			}
+			suite.mockClient.EXPECT().
+				PutInternalConfigSelfToolsIdWithBodyWithResponse(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(&clients.PutInternalConfigSelfToolsIdResponse{
+					HTTPResponse: &http.Response{StatusCode: http.StatusBadRequest},
+					Body:         []byte(`{"field":"enabled","message":"enabled is required"}`),
+				}, nil)
 		}
 
 		t.Run("Should map the 400 onto a ValidationError", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenUpdatingSelfToolBeforeEach(t)
-			defer WhenUpdatingSelfToolAfterEach(suite)
 			initSuite(suite)
 
 			_, err := suite.sut.Update(
@@ -130,8 +120,9 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 			)
 
 			var validationErr *apperrors.ValidationError
-			assert.ErrorAs(t, err, &validationErr)
-			assert.Equal(t, "enabled", validationErr.Field)
+			if assert.ErrorAs(t, err, &validationErr) {
+				assert.Equal(t, "enabled", validationErr.Field)
+			}
 		})
 	})
 
@@ -139,16 +130,17 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenUpdatingSelfToolTestingSuite) {
-			suite.handler = func(w http.ResponseWriter, _ *http.Request) {
-				w.WriteHeader(http.StatusInternalServerError)
-			}
+			suite.mockClient.EXPECT().
+				PutInternalConfigSelfToolsIdWithBodyWithResponse(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(&clients.PutInternalConfigSelfToolsIdResponse{
+					HTTPResponse: &http.Response{StatusCode: http.StatusInternalServerError},
+				}, nil)
 		}
 
 		t.Run("Should map the 500 onto an UnavailableError", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenUpdatingSelfToolBeforeEach(t)
-			defer WhenUpdatingSelfToolAfterEach(suite)
 			initSuite(suite)
 
 			_, err := suite.sut.Update(
@@ -169,27 +161,40 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 
 		id := uuid.New()
 
-		var capturedMethod string
-		var capturedPath string
-		var capturedContentType string
-		var capturedBody []byte
-
 		initSuite := func(suite *WhenUpdatingSelfToolTestingSuite) {
-			suite.handler = func(w http.ResponseWriter, r *http.Request) {
-				capturedMethod = r.Method
-				capturedPath = r.URL.Path
-				capturedContentType = r.Header.Get("Content-Type")
-				capturedBody, _ = io.ReadAll(r.Body)
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(`{"id":"` + id.String() + `","name":"run_command","enabled":false}`))
-			}
+			suite.mockClient.EXPECT().
+				PutInternalConfigSelfToolsIdWithBodyWithResponse(
+					gomock.Any(),
+					id.String(),
+					"application/json",
+					gomock.Cond(func(body io.Reader) bool {
+						var sent map[string]any
+						return json.NewDecoder(body).Decode(&sent) == nil &&
+							len(sent) == 1 && sent["enabled"] == false
+					}),
+				).
+				Return(&clients.PutInternalConfigSelfToolsIdResponse{
+					HTTPResponse: &http.Response{StatusCode: http.StatusOK},
+					Body:         []byte(`{"id":"` + id.String() + `","name":"run_command","enabled":false}`),
+				}, nil).
+				Times(1)
 		}
 
-		t.Run("Should PUT the flag and decode the updated tool", func(t *testing.T) {
+		t.Run("Should send the flag as the json body", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenUpdatingSelfToolBeforeEach(t)
-			defer WhenUpdatingSelfToolAfterEach(suite)
+			initSuite(suite)
+
+			_, err := suite.sut.Update(context.Background(), id, &models.ExternalUpdateSelfToolPayload{Enabled: false})
+
+			assert.NoError(t, err)
+		})
+
+		t.Run("Should decode the updated tool", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingSelfToolBeforeEach(t)
 			initSuite(suite)
 
 			payload, err := suite.sut.Update(
@@ -199,10 +204,6 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 			)
 
 			assert.NoError(t, err)
-			assert.Equal(t, http.MethodPut, capturedMethod)
-			assert.Equal(t, "/internal/config/self-tools/"+id.String(), capturedPath)
-			assert.Equal(t, "application/json", capturedContentType)
-			assert.JSONEq(t, `{"enabled":false}`, string(capturedBody))
 			if assert.NotNil(t, payload) {
 				assert.Equal(t, id.String(), payload.Id)
 				assert.False(t, payload.Enabled)
