@@ -23,11 +23,11 @@ const (
 )
 
 func newX402SettlementStrategy(
-	mockX402FacilitatorClient *payment_interfaces_mocks.MockX402FacilitatorClientInterface,
+	mockX402FacilitatorRequester *payment_interfaces_mocks.MockX402FacilitatorRequesterInterface,
 	mockPaymentMetrics *metrics_interfaces_mocks.MockPaymentMetricsInterface,
 ) *services.X402PaymentReceiveSettlementStrategy {
 	return services.NewX402PaymentReceiveSettlementStrategy(
-		mockX402FacilitatorClient,
+		mockX402FacilitatorRequester,
 		mockPaymentMetrics,
 		&runtime_common_settings.PaymentReceiveSettings{
 			Facilitators: runtime_common_settings.PaymentFacilitatorsSettings{

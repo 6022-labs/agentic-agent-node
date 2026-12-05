@@ -24,7 +24,7 @@ func WhenComputingAReceivedX402PaymentSettleByBeforeEach(
 
 	return &WhenComputingAReceivedX402PaymentSettleByTestingSuite{
 		sut: newX402SettlementStrategy(
-			payment_interfaces_mocks.NewMockX402FacilitatorClientInterface(mockController),
+			payment_interfaces_mocks.NewMockX402FacilitatorRequesterInterface(mockController),
 			metrics_interfaces_mocks.NewMockPaymentMetricsInterface(mockController),
 		),
 	}

@@ -6,8 +6,8 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 )
 
-// X402FacilitatorClientInterface calls an x402 v2 facilitator; baseUrl is the one configured for the payment's network.
-type X402FacilitatorClientInterface interface {
+// X402FacilitatorRequesterInterface calls an x402 v2 facilitator at the baseUrl configured for the payment's network.
+type X402FacilitatorRequesterInterface interface {
 	// Verify asks the facilitator whether the payment is valid and fundable.
 	Verify(
 		ctx context.Context,

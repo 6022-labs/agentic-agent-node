@@ -6,6 +6,7 @@ import (
 
 	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/clients"
+	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/services"
 	common_metrics "github.com/6022-labs/agentic-agent-node/src/common/metrics"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	metricnoop "go.opentelemetry.io/otel/metric/noop"
@@ -33,8 +34,14 @@ func AddAgentPaymentHttpX402Configuration(container *dig.Container) {
 		panic(err)
 	}
 	if err := container.Provide(
-		clients.NewFacilitatorClient,
-		dig.As(new(payment_interfaces.X402FacilitatorClientInterface)),
+		clients.NewFacilitatorClientFactory,
+		dig.As(new(clients.FacilitatorClientFactoryInterface)),
+	); err != nil {
+		panic(err)
+	}
+	if err := container.Provide(
+		services.NewX402FacilitatorRequester,
+		dig.As(new(payment_interfaces.X402FacilitatorRequesterInterface)),
 	); err != nil {
 		panic(err)
 	}

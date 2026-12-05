@@ -18,20 +18,20 @@ import (
 type WhenVerifyingAReceivedX402PaymentTestingSuite struct {
 	sut *services.X402PaymentReceiveSettlementStrategy
 
-	mockX402FacilitatorClient *payment_interfaces_mocks.MockX402FacilitatorClientInterface
-	mockPaymentMetrics        *metrics_interfaces_mocks.MockPaymentMetricsInterface
+	mockX402FacilitatorRequester *payment_interfaces_mocks.MockX402FacilitatorRequesterInterface
+	mockPaymentMetrics           *metrics_interfaces_mocks.MockPaymentMetricsInterface
 }
 
 func WhenVerifyingAReceivedX402PaymentBeforeEach(t *testing.T) *WhenVerifyingAReceivedX402PaymentTestingSuite {
 	mockController := gomock.NewController(t)
 
-	mockX402FacilitatorClient := payment_interfaces_mocks.NewMockX402FacilitatorClientInterface(mockController)
+	mockX402FacilitatorRequester := payment_interfaces_mocks.NewMockX402FacilitatorRequesterInterface(mockController)
 	mockPaymentMetrics := metrics_interfaces_mocks.NewMockPaymentMetricsInterface(mockController)
 
 	return &WhenVerifyingAReceivedX402PaymentTestingSuite{
-		sut:                       newX402SettlementStrategy(mockX402FacilitatorClient, mockPaymentMetrics),
-		mockX402FacilitatorClient: mockX402FacilitatorClient,
-		mockPaymentMetrics:        mockPaymentMetrics,
+		sut:                          newX402SettlementStrategy(mockX402FacilitatorRequester, mockPaymentMetrics),
+		mockX402FacilitatorRequester: mockX402FacilitatorRequester,
+		mockPaymentMetrics:           mockPaymentMetrics,
 	}
 }
 
@@ -78,7 +78,7 @@ func TestWhenVerifyingAReceivedX402Payment(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenVerifyingAReceivedX402PaymentTestingSuite) {
-			suite.mockX402FacilitatorClient.EXPECT().
+			suite.mockX402FacilitatorRequester.EXPECT().
 				Verify(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(nil, assert.AnError)
 		}
@@ -104,7 +104,7 @@ func TestWhenVerifyingAReceivedX402Payment(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenVerifyingAReceivedX402PaymentTestingSuite) {
-			suite.mockX402FacilitatorClient.EXPECT().
+			suite.mockX402FacilitatorRequester.EXPECT().
 				Verify(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(&x402.VerifyResponse{IsValid: false, InvalidReason: "insufficient_funds"}, nil)
 			suite.mockPaymentMetrics.EXPECT().RecordRejected(gomock.Any(), settlementTestNetwork).Times(1)
@@ -141,7 +141,7 @@ func TestWhenVerifyingAReceivedX402Payment(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenVerifyingAReceivedX402PaymentTestingSuite) {
-			suite.mockX402FacilitatorClient.EXPECT().
+			suite.mockX402FacilitatorRequester.EXPECT().
 				Verify(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(&x402.VerifyResponse{IsValid: false}, nil)
 			suite.mockPaymentMetrics.EXPECT().RecordRejected(gomock.Any(), gomock.Any())
@@ -178,7 +178,7 @@ func TestWhenVerifyingAReceivedX402Payment(t *testing.T) {
 			suite := WhenVerifyingAReceivedX402PaymentBeforeEach(t)
 			initSuite(suite)
 			payment := x402SettlementTestPayment(t, settlementTestNetwork, validBefore)
-			suite.mockX402FacilitatorClient.EXPECT().
+			suite.mockX402FacilitatorRequester.EXPECT().
 				Verify(
 					gomock.Any(),
 					settlementTestFacilitator,
@@ -203,7 +203,7 @@ func TestWhenVerifyingAReceivedX402Payment(t *testing.T) {
 
 			suite := WhenVerifyingAReceivedX402PaymentBeforeEach(t)
 			initSuite(suite)
-			suite.mockX402FacilitatorClient.EXPECT().
+			suite.mockX402FacilitatorRequester.EXPECT().
 				Verify(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(&x402.VerifyResponse{IsValid: true}, nil)
 

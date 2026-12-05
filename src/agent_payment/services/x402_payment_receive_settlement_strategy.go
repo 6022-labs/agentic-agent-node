@@ -21,20 +21,20 @@ import (
 const x402DefaultInvalidReason = "invalid_payment"
 
 type X402PaymentReceiveSettlementStrategy struct {
-	x402FacilitatorClient  payment_interfaces.X402FacilitatorClientInterface
-	paymentMetrics         metrics_interfaces.PaymentMetricsInterface
-	paymentReceiveSettings *runtime_common_settings.PaymentReceiveSettings
+	x402FacilitatorRequester payment_interfaces.X402FacilitatorRequesterInterface
+	paymentMetrics           metrics_interfaces.PaymentMetricsInterface
+	paymentReceiveSettings   *runtime_common_settings.PaymentReceiveSettings
 }
 
 func NewX402PaymentReceiveSettlementStrategy(
-	x402FacilitatorClient payment_interfaces.X402FacilitatorClientInterface,
+	x402FacilitatorRequester payment_interfaces.X402FacilitatorRequesterInterface,
 	paymentMetrics metrics_interfaces.PaymentMetricsInterface,
 	paymentReceiveSettings *runtime_common_settings.PaymentReceiveSettings,
 ) *X402PaymentReceiveSettlementStrategy {
 	return &X402PaymentReceiveSettlementStrategy{
-		x402FacilitatorClient:  x402FacilitatorClient,
-		paymentMetrics:         paymentMetrics,
-		paymentReceiveSettings: paymentReceiveSettings,
+		x402FacilitatorRequester: x402FacilitatorRequester,
+		paymentMetrics:           paymentMetrics,
+		paymentReceiveSettings:   paymentReceiveSettings,
 	}
 }
 
@@ -50,7 +50,7 @@ func (s *X402PaymentReceiveSettlementStrategy) Verify(
 	if err != nil {
 		return err
 	}
-	verifyResponse, err := s.x402FacilitatorClient.Verify(ctx, baseUrl, payload, requirements)
+	verifyResponse, err := s.x402FacilitatorRequester.Verify(ctx, baseUrl, payload, requirements)
 	if err != nil {
 		return apperrors.NewUnavailableError(
 			apperrors.FacilitatorUnavailableCode,
@@ -93,7 +93,7 @@ func (s *X402PaymentReceiveSettlementStrategy) Settle(
 	if err != nil {
 		return nil, err
 	}
-	settleResponse, err := s.x402FacilitatorClient.Settle(ctx, baseUrl, payload, requirements)
+	settleResponse, err := s.x402FacilitatorRequester.Settle(ctx, baseUrl, payload, requirements)
 	if err == nil && !settleResponse.Success {
 		err = fmt.Errorf("facilitator refused the settlement: %s", settleResponse.ErrorReason)
 	}

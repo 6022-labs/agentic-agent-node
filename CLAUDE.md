@@ -56,7 +56,7 @@ A **tier-service** is any dependency that crosses a boundary: it reaches an exte
 | Local machine (`os`, `os/exec`, `syscall`) | `agent_reasoning_os`                                                                               | `CommandRunnerInterface` / `CommandHandleInterface`               |
 | LLM / MCP SDKs                   | `agent_reasoning_http_inference`, `agent_reasoning_http_mcp`                                                 | reasoning ports                                                   |
 | Outbound A2A (peer agents)       | `agent_reasoning_http_a2a`                                                                                   | `A2ARequesterInterface`                                           |
-| x402 facilitator (HTTP)          | `agent_payment_http_x402`                                                                                    | `X402FacilitatorClientInterface`                                  |
+| x402 facilitator (HTTP)          | `agent_payment_http_x402`                                                                                    | `X402FacilitatorRequesterInterface`                               |
 
 A tier-service import found outside its owner is a boundary leak — fix it, don't spread it.
 

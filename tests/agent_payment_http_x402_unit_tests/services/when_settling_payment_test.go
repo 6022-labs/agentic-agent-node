@@ -1,4 +1,4 @@
-package clients_test
+package services_test
 
 import (
 	"context"
@@ -9,12 +9,12 @@ import (
 	"testing"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/clients"
+	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/services"
 	"github.com/stretchr/testify/assert"
-	"go.uber.org/zap"
 )
 
 type WhenSettlingPaymentTestingSuite struct {
-	sut    *clients.FacilitatorClient
+	sut    *services.X402FacilitatorRequester
 	server *httptest.Server
 }
 
@@ -22,10 +22,9 @@ func WhenSettlingPaymentBeforeEach(t *testing.T, handler http.HandlerFunc) *When
 	t.Helper()
 
 	server := httptest.NewServer(handler)
-	sut := clients.NewFacilitatorClient(clients.NewFacilitatorClientParams{
-		Logger:     zap.NewNop(),
-		HTTPClient: http.DefaultClient,
-	})
+	sut := services.NewX402FacilitatorRequester(
+		clients.NewFacilitatorClientFactory(clients.NewFacilitatorClientFactoryParams{HTTPClient: http.DefaultClient}),
+	)
 
 	return &WhenSettlingPaymentTestingSuite{sut: sut, server: server}
 }
