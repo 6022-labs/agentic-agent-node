@@ -133,7 +133,7 @@ The runtime owns every protocol a caller speaks to the agent; the gateway only a
 - **Assert the outcome the title names** (error type and code, or the field), never a bare `assert.Error`.
 - **One wording per situation, repo-wide.** Before writing a title, reuse the wording existing tests already use for the same situation; similar flows (a use case and the client it forwards to, sibling operations) use the same Givens in the same order.
 - **HTTP adapters**: only a client or transport test runs against an `httptest` server, and it lives in `tests/<adapter>_integration_tests`; every other test, a service included, mocks the client and stays a unit test.
-- **Blockchain adapters**: a test that reaches a chain, anvil or a fake JSON-RPC `httptest` server, is an integration test in the same suite as the anvil cases; a fake RPC covers only what anvil cannot produce (node faults, a provider's own errors) and never repeats an anvil case.
+- **Blockchain adapters**: a test that reaches a chain is an integration test on anvil through `container_builders`, its contracts deployed from Solidity fixtures; never a fake JSON-RPC server. A case anvil cannot produce stays untested.
 - **No duplicate Givens.** Integration tests follow the `tests/runtime_db_integration_tests` style; no data-migration tests for now.
 - **One `t.Run` per case**: no table-driven cases, loops or concatenated titles — except database integration tests, which loop over every supported database.
 - **`BeforeEach` only builds the suite** (sut and mocks): it never captures values (no `Do`/`DoAndReturn` writing into suite fields); a case that checks a call asserts it with its own gomock expectation.
@@ -150,7 +150,7 @@ make fmt                                                      # golines, 120-cha
 
 **Always run `make fmt` before handing work back** — it wraps code lines to the 120-char cap and **errors on comments over the cap**: shorten those comments, never wrap them.
 
-- **Integration tests** (`tests/*_integration_tests`) run against a real server: Postgres/Vault/anvil via `tests/common_tests/container_builders` (needs Docker), or an `httptest` server for an HTTP adapter's clients and transports and a blockchain adapter's fake RPC. They are **not** in the unit-test CI sweep.
+- **Integration tests** (`tests/*_integration_tests`) run against a real server: Postgres/Vault/anvil via `tests/common_tests/container_builders` (needs Docker), or an `httptest` server for an HTTP adapter's clients and transports. They are **not** in the unit-test CI sweep.
 - **Mocks** are generated, never hand-written. Regenerate after changing any interface: `deepsearch-mockgen -S ./src -O ./tests -A -P` (CLI: https://github.com/FournyP/deepsearch-mockgen-cli).
 - **Migrations**: `src/runtime_db/migrations/generate_migrations.sh` (atlas+gorm; per-driver SQL under `postgres/`, `mysql/`, `mariadb/`).
 - **Swagger docs**: `sh src/runtime_host/docs/generate_docs.sh` and `sh src/gateway_host/docs/generate_docs.sh` (or `make swagger` for both) — regenerates `*_host/docs/{docs.go,swagger.json,swagger.yaml}` from `// @` annotations. The runtime docs feed the generated gateway client, so regenerate them **before** `sh src/gateway_http_runtime/clients/generate_client.sh`.

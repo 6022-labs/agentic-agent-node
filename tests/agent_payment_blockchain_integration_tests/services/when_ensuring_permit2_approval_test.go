@@ -5,88 +5,158 @@ import (
 	"math/big"
 	"testing"
 
-	"go.uber.org/zap"
-
+	"github.com/6022-labs/agentic-agent-node/src/agent_payment_blockchain/abi"
+	payment_factory "github.com/6022-labs/agentic-agent-node/src/agent_payment_blockchain/factory"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_blockchain/services"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
+	"github.com/6022-labs/agentic-agent-node/src/runtime_common/helper"
+	"github.com/6022-labs/agentic-agent-node/tests/agent_payment_blockchain_integration_tests/fixtures"
 	"github.com/6022-labs/agentic-agent-node/tests/agent_payment_blockchain_mocks/factory_mocks/interfaces_mocks"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests/container_builders"
+	runtime_metrics_mocks "github.com/6022-labs/agentic-agent-node/tests/runtime_common_mocks/metrics_mocks/interfaces_mocks"
 	"github.com/ethereum/go-ethereum/accounts/abi/bind"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/math"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
+	"go.uber.org/zap"
 )
-
-const (
-	permit2Network    = "eip155:80002"
-	permit2ChainId    = "80002"
-	permit2EvmChainId = 80002
-)
-
-var testErc20Asset = common_tests.RandomEthAddress().Hex()
 
 type WhenEnsuringPermit2ApprovalTestingSuite struct {
-	sut *services.Permit2ApprovalEnsurer
+	anvilAccountSettings container_builders.AnvilAccountSettings
+	client               *ethclient.Client
+	tokenAddress         common.Address
+	token                *abi.Erc20
+	sut                  *services.Permit2ApprovalEnsurer
 
-	mockEthClientFactory  *interfaces_mocks.MockEthClientFactoryInterface
 	mockTransactorFactory *interfaces_mocks.MockTransactorFactoryInterface
 }
 
 func WhenEnsuringPermit2ApprovalBeforeEach(t *testing.T) *WhenEnsuringPermit2ApprovalTestingSuite {
+	anvilAccountSettings := container_builders.GetAnvilContainerBuilder().Create()
+
+	client, err := ethclient.Dial(anvilAccountSettings.HttpUrl)
+	if err != nil {
+		t.Fatalf("failed to dial anvil: %v", err)
+	}
+	t.Cleanup(client.Close)
+
+	tokenAddress, err := fixtures.DeployErc20(
+		context.Background(),
+		client,
+		anvilAccountSettings,
+		fixtures.Erc20WithoutDomain,
+		"Plain Token",
+		"PLAIN",
+	)
+	if err != nil {
+		t.Fatalf("failed to deploy the token: %v", err)
+	}
+	token, err := abi.NewErc20(tokenAddress, client)
+	if err != nil {
+		t.Fatalf("failed to bind the token: %v", err)
+	}
+
 	mockController := gomock.NewController(t)
 
-	mockEthClientFactory := interfaces_mocks.NewMockEthClientFactoryInterface(mockController)
+	mockBlockchainRpcMetrics := runtime_metrics_mocks.NewMockBlockchainRpcMetricsInterface(mockController)
+	mockBlockchainRpcMetrics.EXPECT().
+		RecordRequest(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		AnyTimes()
 	mockTransactorFactory := interfaces_mocks.NewMockTransactorFactoryInterface(mockController)
 
 	return &WhenEnsuringPermit2ApprovalTestingSuite{
+		anvilAccountSettings: anvilAccountSettings,
+		client:               client,
+		tokenAddress:         tokenAddress,
+		token:                token,
 		sut: services.NewPermit2ApprovalEnsurer(
-			mockEthClientFactory,
+			payment_factory.NewEthClientFactory(evmChainsSettings(anvilAccountSettings), mockBlockchainRpcMetrics),
 			mockTransactorFactory,
 			zap.NewNop(),
 		),
-		mockEthClientFactory:  mockEthClientFactory,
 		mockTransactorFactory: mockTransactorFactory,
 	}
 }
 
-// serveAllowances points the client at a chain answering these allowances in turn and returns its approve log.
-func (s *WhenEnsuringPermit2ApprovalTestingSuite) serveAllowances(t *testing.T, allowances ...*big.Int) *[]approveCall {
-	t.Helper()
-	return s.serveFaultyChain(t, rpcFaults{}, allowances...)
+func (s *WhenEnsuringPermit2ApprovalTestingSuite) network() string {
+	return "eip155:" + s.anvilAccountSettings.ChainId
 }
 
-// serveFaultyChain is serveAllowances on a chain that fails as faults says.
-func (s *WhenEnsuringPermit2ApprovalTestingSuite) serveFaultyChain(
-	t *testing.T,
-	faults rpcFaults,
-	allowances ...*big.Int,
-) *[]approveCall {
-	t.Helper()
-
-	server, submitted := approvalRpcServer(t, allowances, faults)
-	client, err := ethclient.Dial(server.URL)
-	assert.NoError(t, err)
-	t.Cleanup(client.Close)
-
-	s.mockEthClientFactory.EXPECT().For(permit2ChainId).Return(client, nil).AnyTimes()
-	return submitted
+// transactor signs as the suite's anvil account, the wallet whose Permit2 allowance is ensured.
+func (s *WhenEnsuringPermit2ApprovalTestingSuite) transactor(t *testing.T) *bind.TransactOpts {
+	key, err := crypto.HexToECDSA(s.anvilAccountSettings.PrivateKeyHex)
+	if err != nil {
+		t.Fatalf("failed to read the anvil key: %v", err)
+	}
+	transactor, err := bind.NewKeyedTransactorWithChainID(
+		key,
+		new(big.Int).SetUint64(s.anvilAccountSettings.ChainIdUint),
+	)
+	if err != nil {
+		t.Fatalf("failed to build the transactor: %v", err)
+	}
+	return transactor
 }
 
-// expectTransactor hands back a real signer, so the approve path actually submits a transaction.
 func (s *WhenEnsuringPermit2ApprovalTestingSuite) expectTransactor(t *testing.T) {
-	t.Helper()
-
-	key, err := crypto.GenerateKey()
-	assert.NoError(t, err)
-	transactor, err := bind.NewKeyedTransactorWithChainID(key, big.NewInt(permit2EvmChainId))
-	assert.NoError(t, err)
-
 	s.mockTransactorFactory.EXPECT().
-		Create(gomock.Any(), uint64(permit2EvmChainId)).
-		Return(transactor, nil).
+		Create(gomock.Any(), s.anvilAccountSettings.ChainIdUint).
+		Return(s.transactor(t), nil).
 		AnyTimes()
+}
+
+// allowPermit2 gives the wallet an existing Permit2 allowance before the ensurer runs.
+func (s *WhenEnsuringPermit2ApprovalTestingSuite) allowPermit2(t *testing.T, amount *big.Int) {
+	tx, err := s.token.Approve(s.transactor(t), common.HexToAddress(x402.Permit2ContractAddress), amount)
+	if err != nil {
+		t.Fatalf("failed to approve permit2: %v", err)
+	}
+	if err := helper.WaitForSuccess(context.Background(), s.client, tx); err != nil {
+		t.Fatalf("failed to mine the permit2 approval: %v", err)
+	}
+}
+
+func (s *WhenEnsuringPermit2ApprovalTestingSuite) permit2Allowance(t *testing.T) string {
+	allowance, err := s.token.Allowance(
+		&bind.CallOpts{},
+		s.anvilAccountSettings.Address,
+		common.HexToAddress(x402.Permit2ContractAddress),
+	)
+	if err != nil {
+		t.Fatalf("failed to read the permit2 allowance: %v", err)
+	}
+	return allowance.String()
+}
+
+// permit2Approvals lists the amounts the wallet approved to Permit2, oldest first.
+func (s *WhenEnsuringPermit2ApprovalTestingSuite) permit2Approvals(t *testing.T) []string {
+	iterator, err := s.token.FilterApproval(
+		&bind.FilterOpts{},
+		[]common.Address{s.anvilAccountSettings.Address},
+		[]common.Address{common.HexToAddress(x402.Permit2ContractAddress)},
+	)
+	if err != nil {
+		t.Fatalf("failed to read the permit2 approvals: %v", err)
+	}
+	defer func() { _ = iterator.Close() }()
+
+	var amounts []string
+	for iterator.Next() {
+		amounts = append(amounts, iterator.Event.Value.String())
+	}
+	return amounts
+}
+
+func (s *WhenEnsuringPermit2ApprovalTestingSuite) nonce(t *testing.T) uint64 {
+	nonce, err := s.client.NonceAt(context.Background(), s.anvilAccountSettings.Address, nil)
+	if err != nil {
+		t.Fatalf("failed to read the wallet nonce: %v", err)
+	}
+	return nonce
 }
 
 func TestWhenEnsuringPermit2Approval(t *testing.T) {
@@ -101,26 +171,28 @@ func TestWhenEnsuringPermit2Approval(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveAllowances(t, big.NewInt(50000))
+			suite.allowPermit2(t, big.NewInt(50000))
 			suite.expectTransactor(t)
+			nonce := suite.nonce(t)
 
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(ctx, suite.network(), suite.tokenAddress.Hex(), big.NewInt(10000))
 
 			assert.NoError(t, err)
-			assert.Empty(t, *submitted)
+			assert.Equal(t, nonce, suite.nonce(t))
 		})
 
 		t.Run("Should treat an exactly-equal allowance as sufficient", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveAllowances(t, big.NewInt(10000))
+			suite.allowPermit2(t, big.NewInt(10000))
 			suite.expectTransactor(t)
+			nonce := suite.nonce(t)
 
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(ctx, suite.network(), suite.tokenAddress.Hex(), big.NewInt(10000))
 
 			assert.NoError(t, err)
-			assert.Empty(t, *submitted)
+			assert.Equal(t, nonce, suite.nonce(t))
 		})
 	})
 
@@ -131,26 +203,29 @@ func TestWhenEnsuringPermit2Approval(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			suite.expectTransactor(t)
 
-			err := suite.sut.EnsureApproval(ctx, "80002", testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(
+				ctx,
+				suite.anvilAccountSettings.ChainId,
+				suite.tokenAddress.Hex(),
+				big.NewInt(10000),
+			)
 
 			assert.ErrorContains(t, err, "CAIP-2")
 		})
 	})
 
-	t.Run("Given the chain client cannot be built", func(t *testing.T) {
+	t.Run("Given a network with no RPC configured", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should propagate the failure", func(t *testing.T) {
+		t.Run("Should fail before signing anything", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			suite.mockEthClientFactory.EXPECT().For(permit2ChainId).Return(nil, assert.AnError).Times(1)
 
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(ctx, "eip155:1", suite.tokenAddress.Hex(), big.NewInt(10000))
 
-			assert.ErrorIs(t, err, assert.AnError)
+			assert.ErrorContains(t, err, "no RPC configured for chain 1")
 		})
 	})
 
@@ -161,32 +236,35 @@ func TestWhenEnsuringPermit2Approval(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveAllowances(t, big.NewInt(0))
 			suite.mockTransactorFactory.EXPECT().
-				Create(gomock.Any(), uint64(80002)).
+				Create(gomock.Any(), suite.anvilAccountSettings.ChainIdUint).
 				Return(nil, assert.AnError)
 
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(ctx, suite.network(), suite.tokenAddress.Hex(), big.NewInt(10000))
 
 			assert.ErrorIs(t, err, assert.AnError)
-			assert.Empty(t, *submitted)
 		})
 	})
 
-	t.Run("Given reading the allowance fails", func(t *testing.T) {
+	t.Run("Given an asset with no contract code", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should fail without sending a transaction", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveFaultyChain(t, rpcFaults{failAllowanceRead: true}, big.NewInt(0))
 			suite.expectTransactor(t)
+			nonce := suite.nonce(t)
 
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(
+				ctx,
+				suite.network(),
+				common_tests.RandomEthAddress().Hex(),
+				big.NewInt(10000),
+			)
 
 			assert.ErrorContains(t, err, "failed to read permit2 allowance")
-			assert.Empty(t, *submitted)
+			assert.Equal(t, nonce, suite.nonce(t))
 		})
 	})
 
@@ -197,15 +275,12 @@ func TestWhenEnsuringPermit2Approval(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveAllowances(t, big.NewInt(0))
 			suite.expectTransactor(t)
 
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(ctx, suite.network(), suite.tokenAddress.Hex(), big.NewInt(10000))
 
 			assert.NoError(t, err)
-			assert.Len(t, (*submitted), 1)
-			assert.Equal(t, common.HexToAddress(x402.Permit2ContractAddress), (*submitted)[0].spender)
-			assert.Equal(t, maxUint256.String(), (*submitted)[0].amount.String())
+			assert.Equal(t, math.MaxBig256.String(), suite.permit2Allowance(t))
 		})
 	})
 
@@ -217,100 +292,48 @@ func TestWhenEnsuringPermit2Approval(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveAllowances(t, big.NewInt(500))
+			suite.allowPermit2(t, big.NewInt(500))
 			suite.expectTransactor(t)
 
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(ctx, suite.network(), suite.tokenAddress.Hex(), big.NewInt(10000))
 
 			assert.NoError(t, err)
-			assert.Len(t, (*submitted), 2)
-			assert.Equal(t, "0", (*submitted)[0].amount.String())
-			assert.Equal(t, maxUint256.String(), (*submitted)[1].amount.String())
+			assert.Equal(t, []string{"500", "0", math.MaxBig256.String()}, suite.permit2Approvals(t))
 		})
 	})
 
-	t.Run("Given clearing the existing allowance fails", func(t *testing.T) {
+	t.Run("Given the wallet cannot pay to clear the existing allowance", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should fail without granting the maximum", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveFaultyChain(t, rpcFaults{failSend: 1}, big.NewInt(500))
+			suite.allowPermit2(t, big.NewInt(500))
+			container_builders.GetAnvilContainerBuilder().Drain(suite.anvilAccountSettings.Address)
 			suite.expectTransactor(t)
 
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(ctx, suite.network(), suite.tokenAddress.Hex(), big.NewInt(10000))
 
 			assert.ErrorContains(t, err, "failed to clear the existing permit2 allowance")
-			assert.Empty(t, *submitted)
+			assert.Equal(t, "500", suite.permit2Allowance(t))
 		})
 	})
 
-	t.Run("Given the clearing transaction reverts", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("Should fail without granting the maximum", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveFaultyChain(t, rpcFaults{revertTx: 1}, big.NewInt(500))
-			suite.expectTransactor(t)
-
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
-
-			assert.ErrorContains(t, err, "reverted")
-			assert.Len(t, *submitted, 1)
-		})
-	})
-
-	t.Run("Given approving Permit2 fails", func(t *testing.T) {
+	t.Run("Given the wallet cannot pay for the approval", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should return the failure", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveFaultyChain(t, rpcFaults{failSend: 1}, big.NewInt(0))
+			container_builders.GetAnvilContainerBuilder().Drain(suite.anvilAccountSettings.Address)
 			suite.expectTransactor(t)
 
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
+			err := suite.sut.EnsureApproval(ctx, suite.network(), suite.tokenAddress.Hex(), big.NewInt(10000))
 
 			assert.ErrorContains(t, err, "failed to approve permit2")
-			assert.Empty(t, *submitted)
-		})
-	})
-
-	t.Run("Given the approval transaction reverts", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("Should return the failure", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveFaultyChain(t, rpcFaults{revertTx: 1}, big.NewInt(0))
-			suite.expectTransactor(t)
-
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
-
-			assert.ErrorContains(t, err, "reverted")
-			assert.Len(t, *submitted, 1)
-		})
-	})
-
-	t.Run("Given an allowance already at or above the amount", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("Should send nothing", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenEnsuringPermit2ApprovalBeforeEach(t)
-			submitted := suite.serveAllowances(t, big.NewInt(10000))
-			suite.expectTransactor(t)
-
-			err := suite.sut.EnsureApproval(ctx, permit2Network, testErc20Asset, big.NewInt(10000))
-
-			assert.NoError(t, err)
-			assert.Empty(t, (*submitted))
+			assert.Equal(t, "0", suite.permit2Allowance(t))
 		})
 	})
 
