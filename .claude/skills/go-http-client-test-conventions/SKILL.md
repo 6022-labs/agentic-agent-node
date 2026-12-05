@@ -1,11 +1,11 @@
 ---
 name: go-http-client-test-conventions
-description: Enforce consistent Go HTTP client unit test conventions for this repository using net/http/httptest fake servers, when_*_test.go naming, Given/Should nested subtests, and BeforeEach/AfterEach suite setup that captures request method, path, headers, and body. Use when creating or refactoring unit tests for HTTP client wrappers under tests/*_unit_tests/clients and whenever a client test needs a stub upstream server instead of a gomock transport.
+description: Enforce consistent Go HTTP client and transport integration test conventions for this repository using net/http/httptest fake servers, when_*_test.go naming, Given/Should nested subtests, and BeforeEach/AfterEach suite setup that captures request method, path, headers, and body. Use when creating or refactoring tests for HTTP client wrappers or round trippers under tests/*_integration_tests/{clients,transports}. Services that call a client mock it in unit tests instead.
 ---
 
 # Go HTTP Client Test Conventions
 
-Apply this workflow to keep HTTP client unit tests structurally consistent across the repository. These tests exercise a thin client wrapper against a real `httptest.Server` so serialization, URL building, method, headers, and status-code handling are verified end-to-end at the transport boundary — without mocking `http.RoundTripper`.
+Apply this workflow to keep HTTP client and transport integration tests structurally consistent across the repository. These tests exercise a thin client wrapper against a real `httptest.Server` so serialization, URL building, method, headers, and status-code handling are verified end-to-end at the transport boundary — without mocking `http.RoundTripper`. They start a real server, so they live in `tests/<adapter>_integration_tests`. Only clients and transports are tested this way: a service that calls a client mocks it and stays a unit test (`go-unit-test-conventions`).
 
 ## Workflow
 
@@ -24,7 +24,7 @@ Apply this workflow to keep HTTP client unit tests structurally consistent acros
    - `BeforeEach` builds SUT, server, and wiring.
    - scenario-specific behavior (status, body, latency) lives in an `initSuite` closure that assigns `suite.handler`.
    - capture request facts (`method`, `path`, `body`, headers) into scenario-scoped variables declared inside the `Given` block, not on the suite.
-8. Run targeted unit tests for touched packages before finishing:
+8. Run targeted integration tests for touched packages before finishing:
    - `go test ./tests/<package>...`
 
 ## Required Structure Rules

@@ -13,6 +13,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/services"
 	"github.com/6022-labs/agentic-agent-node/src/common/x402"
 	clients_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_payment_http_x402_mocks/clients_mocks"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 )
@@ -46,13 +47,14 @@ func (suite *WhenVerifyingPaymentTestingSuite) facilitatorAnswers(status int, bo
 }
 
 func facilitatorTestPayload() (*x402.PaymentPayload, *x402.PaymentRequirements) {
+	payTo := common_tests.RandomEthAddress().Hex()
 	payload := &x402.PaymentPayload{
 		X402Version: x402.Version,
 		Payload: x402.ExactEvmPayload{
 			Signature: "0xsignature",
 			Eip3009Authorization: &x402.Eip3009Authorization{
-				From:        "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
-				To:          "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+				From:        common_tests.RandomEthAddress().Hex(),
+				To:          payTo,
 				Value:       "10000",
 				ValidAfter:  "0",
 				ValidBefore: "9999999999",
@@ -64,8 +66,8 @@ func facilitatorTestPayload() (*x402.PaymentPayload, *x402.PaymentRequirements) 
 		Scheme:            x402.SchemeExact,
 		Network:           "eip155:80002",
 		Amount:            "10000",
-		Asset:             "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582",
-		PayTo:             "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+		Asset:             common_tests.RandomEthAddress().Hex(),
+		PayTo:             payTo,
 		MaxTimeoutSeconds: 60,
 	}
 	payload.Accepted = requirements
@@ -248,15 +250,15 @@ func TestWhenVerifyingPayment(t *testing.T) {
 			Signature: "0xsignature",
 			Permit2Authorization: &x402.Permit2Authorization{
 				Permitted: x402.Permit2TokenPermissions{
-					Token:  "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582",
+					Token:  requirements.Asset,
 					Amount: "10000",
 				},
-				From:     "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
-				Spender:  "0x402085c248EeA27D92E8b30b2C58ed07f9E20001",
+				From:     common_tests.RandomEthAddress().Hex(),
+				Spender:  common_tests.RandomEthAddress().Hex(),
 				Nonce:    "42",
 				Deadline: "9999999999",
 				Witness: x402.Permit2Witness{
-					To:         "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+					To:         requirements.PayTo,
 					ValidAfter: "0",
 				},
 			},
@@ -288,6 +290,7 @@ func TestWhenVerifyingPayment(t *testing.T) {
 
 		payload, requirements := facilitatorTestPayload()
 		payload.Extensions = map[string]any{"bazaar": map[string]any{"discoverable": true}}
+		payer := common_tests.RandomEthAddress().Hex()
 
 		initSuite := func(suite *WhenVerifyingPaymentTestingSuite) {
 			suite.mockFacilitatorClientFactory.EXPECT().For(facilitatorUrl).Return(suite.mockClient, nil)
@@ -297,7 +300,7 @@ func TestWhenVerifyingPayment(t *testing.T) {
 				})).
 				Return(facilitatorResponse(
 					http.StatusOK,
-					`{"isValid":true,"payer":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8"}`,
+					`{"isValid":true,"payer":"`+payer+`"}`,
 				), nil)
 		}
 
@@ -323,7 +326,7 @@ func TestWhenVerifyingPayment(t *testing.T) {
 			assert.NoError(t, err)
 			if assert.NotNil(t, resp) {
 				assert.True(t, resp.IsValid)
-				assert.Equal(t, "0x70997970C51812dc3A010C7d01b50e0d17dc79C8", resp.Payer)
+				assert.Equal(t, payer, resp.Payer)
 			}
 		})
 	})

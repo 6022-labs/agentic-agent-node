@@ -1,6 +1,6 @@
-# HTTP Client Unit Test Templates
+# HTTP Client Integration Test Templates
 
-Use these templates to keep HTTP client unit tests structurally consistent. They exercise a thin client wrapper against a real `httptest.Server` so serialization, method, path, headers, status handling, and response decoding are all verified at the transport boundary.
+Use these templates to keep HTTP client and transport integration tests structurally consistent. They exercise a thin client wrapper against a real `httptest.Server` so serialization, method, path, headers, status handling, and response decoding are all verified at the transport boundary.
 
 Placeholders to replace:
 - `<pkg>` — package of the client under test

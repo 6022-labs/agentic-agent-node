@@ -9,6 +9,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/clients"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment_http_x402/services"
 	clients_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_payment_http_x402_mocks/clients_mocks"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 )
@@ -162,6 +163,7 @@ func TestWhenSettlingPayment(t *testing.T) {
 		t.Parallel()
 
 		payload, requirements := facilitatorTestPayload()
+		payer := common_tests.RandomEthAddress().Hex()
 
 		initSuite := func(suite *WhenSettlingPaymentTestingSuite) {
 			suite.mockFacilitatorClientFactory.EXPECT().For(facilitatorUrl).Return(suite.mockClient, nil)
@@ -172,7 +174,7 @@ func TestWhenSettlingPayment(t *testing.T) {
 				Return(facilitatorResponse(
 					http.StatusOK,
 					`{"success":true,"transaction":"0xtxhash","network":"eip155:80002",`+
-						`"payer":"0x70997970C51812dc3A010C7d01b50e0d17dc79C8"}`,
+						`"payer":"`+payer+`"}`,
 				), nil)
 		}
 
@@ -200,7 +202,7 @@ func TestWhenSettlingPayment(t *testing.T) {
 				assert.True(t, resp.Success)
 				assert.Equal(t, "0xtxhash", resp.Transaction)
 				assert.Equal(t, "eip155:80002", resp.Network)
-				assert.Equal(t, "0x70997970C51812dc3A010C7d01b50e0d17dc79C8", resp.Payer)
+				assert.Equal(t, payer, resp.Payer)
 			}
 		})
 	})
