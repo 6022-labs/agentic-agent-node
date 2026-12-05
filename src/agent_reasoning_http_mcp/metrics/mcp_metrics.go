@@ -8,7 +8,6 @@ import (
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_mcp/clients"
-	external_models "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_mcp/models"
 	common_metrics "github.com/6022-labs/agentic-agent-node/src/common/metrics"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -48,7 +47,6 @@ func (m *McpMetrics) RecordToolCall(
 	toolName string,
 	duration time.Duration,
 	err error,
-	rpcError *external_models.ExternalJsonRPCError,
 	toolReportedError bool,
 ) {
 	attrs := m.baseAttributes(clients.MethodCallTool, mcpConnection)
@@ -58,13 +56,13 @@ func (m *McpMetrics) RecordToolCall(
 	)
 
 	// A tool that reports its own failure completes the json-rpc call.
-	if err == nil && rpcError == nil && toolReportedError {
+	if err == nil && toolReportedError {
 		attrs = append(attrs, attribute.String("error.type", "tool_error"))
 		m.operationDuration.Record(ctx, duration.Seconds(), metric.WithAttributes(attrs...))
 		return
 	}
 
-	m.record(ctx, attrs, duration, err, rpcError)
+	m.record(ctx, attrs, duration, err)
 }
 
 func (m *McpMetrics) RecordListTools(
@@ -72,9 +70,8 @@ func (m *McpMetrics) RecordListTools(
 	mcpConnection *models.MCPConnection,
 	duration time.Duration,
 	err error,
-	rpcError *external_models.ExternalJsonRPCError,
 ) {
-	m.record(ctx, m.baseAttributes(clients.MethodListTools, mcpConnection), duration, err, rpcError)
+	m.record(ctx, m.baseAttributes(clients.MethodListTools, mcpConnection), duration, err)
 }
 
 func (m *McpMetrics) record(
@@ -82,9 +79,8 @@ func (m *McpMetrics) record(
 	attrs []attribute.KeyValue,
 	duration time.Duration,
 	err error,
-	rpcError *external_models.ExternalJsonRPCError,
 ) {
-	attrs = append(attrs, m.failureAttributes(err, rpcError)...)
+	attrs = append(attrs, m.failureAttributes(err)...)
 	m.operationDuration.Record(ctx, duration.Seconds(), metric.WithAttributes(attrs...))
 }
 
@@ -102,16 +98,13 @@ func (m *McpMetrics) baseAttributes(method string, mcpConnection *models.MCPConn
 }
 
 // failureAttributes stays empty on success: semconv forbids error.type on a completed operation.
-func (m *McpMetrics) failureAttributes(
-	err error,
-	rpcError *external_models.ExternalJsonRPCError,
-) []attribute.KeyValue {
-	if err == nil && rpcError == nil {
+func (m *McpMetrics) failureAttributes(err error) []attribute.KeyValue {
+	if err == nil {
 		return nil
 	}
 
-	if rpcError != nil {
-		code := strconv.Itoa(rpcError.Code)
+	if rpcError, ok := errors.AsType[*clients.McpRpcError](err); ok {
+		code := strconv.FormatInt(rpcError.Code, 10)
 
 		return []attribute.KeyValue{
 			attribute.String("error.type", code),
@@ -119,8 +112,7 @@ func (m *McpMetrics) failureAttributes(
 		}
 	}
 
-	var statusErr *clients.McpStatusError
-	if errors.As(err, &statusErr) {
+	if statusErr, ok := errors.AsType[*clients.McpStatusError](err); ok {
 		return []attribute.KeyValue{attribute.String("error.type", strconv.Itoa(statusErr.StatusCode))}
 	}
 	return []attribute.KeyValue{attribute.String("error.type", "_OTHER")}
