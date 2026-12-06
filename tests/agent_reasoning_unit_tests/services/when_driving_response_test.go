@@ -10,12 +10,12 @@ import (
 
 	identity_enums "github.com/6022-labs/agentic-agent-node/src/agent_identity/models/enums"
 	knowledge_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services/interfaces"
+	knowledge_settings "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/settings"
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
 	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
-	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	traces_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/traces/interfaces"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
@@ -60,6 +60,7 @@ type WhenDrivingResponseTestingSuite struct {
 	agentContext *interfaces.AgentContext
 
 	mockConversationResolver             *knowledge_interfaces_mocks.MockConversationResolverInterface
+	mockConversationTurnGuard            *knowledge_interfaces_mocks.MockConversationTurnGuardInterface
 	mockConversationHistory              *knowledge_interfaces_mocks.MockConversationHistoryInterface
 	mockAgentContextLoader               *interfaces_mocks.MockAgentContextLoaderInterface
 	mockSystemPromptBuilder              *interfaces_mocks.MockSystemPromptBuilderInterface
@@ -111,17 +112,20 @@ func WhenDrivingResponseBeforeEach(t *testing.T) *WhenDrivingResponseTestingSuit
 
 	mcpConnection := model_builders.NewMCPConnectionBuilder().WithName("inventory").Build()
 
+	mockConversationTurnGuard := knowledge_interfaces_mocks.NewMockConversationTurnGuardInterface(mockController)
+
 	return &WhenDrivingResponseTestingSuite{
 		sut: services.NewResponseDriver(
 			zap.NewNop(),
 			mockConversationResolver,
+			mockConversationTurnGuard,
 			mockConversationHistory,
 			mockAgentContextLoader,
 			mockSystemPromptBuilder,
 			mockInferenceLoop,
 			mockEmojiDecoder,
 			mockConversationTitler,
-			&settings.ConversationTitlerSettings{TimeoutSeconds: 30},
+			&knowledge_settings.ConversationSettings{TitleTimeout: 30 * time.Second},
 			mockPaymentReceiveSettlementStrategies,
 			mockResponseMetrics,
 			mockReasoningTracer,
@@ -135,6 +139,7 @@ func WhenDrivingResponseBeforeEach(t *testing.T) *WhenDrivingResponseTestingSuit
 			MCPTools:      map[*models.MCPConnection][]*models.Tool{mcpConnection: {{Name: "fetch_items"}}},
 		},
 		mockConversationResolver:             mockConversationResolver,
+		mockConversationTurnGuard:            mockConversationTurnGuard,
 		mockConversationHistory:              mockConversationHistory,
 		mockAgentContextLoader:               mockAgentContextLoader,
 		mockSystemPromptBuilder:              mockSystemPromptBuilder,
@@ -145,8 +150,18 @@ func WhenDrivingResponseBeforeEach(t *testing.T) *WhenDrivingResponseTestingSuit
 	}
 }
 
-// expectOwnedKey resolves the requested key to itself, as for the caller's own session.
+// expectOwnedKey resolves the key to itself and leases it.
 func (s *WhenDrivingResponseTestingSuite) expectOwnedKey(conversationKey string) {
+	s.expectResolvedKey(conversationKey)
+	s.expectLease(conversationKey)
+}
+
+func (s *WhenDrivingResponseTestingSuite) expectLease(conversationId string) {
+	s.mockConversationTurnGuard.EXPECT().Acquire(gomock.Any(), conversationId).Return(func() {}, nil)
+}
+
+// expectResolvedKey resolves the key to itself; the case sets the lease.
+func (s *WhenDrivingResponseTestingSuite) expectResolvedKey(conversationKey string) {
 	s.mockConversationResolver.EXPECT().
 		Resolve(gomock.Any(), conversationKey, turnCallerId).
 		Return(conversationKey, nil)
@@ -332,6 +347,85 @@ func TestWhenDrivingResponse(t *testing.T) {
 		})
 	})
 
+	t.Run("Given another turn still answers in the conversation", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenDrivingResponseTestingSuite) {
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().SettleBy(gomock.Any()).
+				Return(time.Now().Add(time.Minute), nil).
+				AnyTimes()
+			suite.expectResolvedKey(conversationKey)
+			suite.mockConversationTurnGuard.EXPECT().
+				Acquire(gomock.Any(), conversationKey).
+				Return(nil, apperrors.ErrConversationBusy)
+		}
+
+		t.Run("Should return the conversation_busy conflict", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDrivingResponseBeforeEach(t)
+			initSuite(suite)
+			suite.mockResponseMetrics.EXPECT().RecordResponseFailed(gomock.Any()).AnyTimes()
+
+			_, err := suite.sut.Drive(turnCallerCtx, userTurn(conversationKey, "hello"))
+
+			var conflictErr *apperrors.ConflictError
+			if assert.ErrorAs(t, err, &conflictErr) {
+				assert.Equal(t, "conversation_busy", conflictErr.Code)
+			}
+		})
+
+		// No history, loop or Settle expectation: reaching one fails.
+		t.Run("Should neither answer nor settle a paid turn", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDrivingResponseBeforeEach(t)
+			initSuite(suite)
+			suite.mockResponseMetrics.EXPECT().RecordResponseFailed(gomock.Any()).AnyTimes()
+
+			_, err := suite.sut.Drive(turnCallerCtx, paidTurn(conversationKey))
+
+			var conflictErr *apperrors.ConflictError
+			assert.ErrorAs(t, err, &conflictErr)
+		})
+
+		t.Run("Should record a failed response", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDrivingResponseBeforeEach(t)
+			initSuite(suite)
+			suite.mockResponseMetrics.EXPECT().RecordResponseFailed(gomock.Any()).Times(1)
+
+			_, _ = suite.sut.Drive(turnCallerCtx, userTurn(conversationKey, "hello"))
+		})
+	})
+
+	t.Run("Given leasing the conversation fails", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenDrivingResponseTestingSuite) {
+			suite.expectResolvedKey(conversationKey)
+			suite.mockConversationTurnGuard.EXPECT().
+				Acquire(gomock.Any(), conversationKey).
+				Return(nil, errors.New("db blew"))
+			suite.mockResponseMetrics.EXPECT().RecordResponseFailed(gomock.Any()).AnyTimes()
+		}
+
+		t.Run("Should return an InternalError with create_response_failed", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDrivingResponseBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Drive(turnCallerCtx, userTurn(conversationKey, "hello"))
+
+			var internalErr *apperrors.InternalError
+			if assert.ErrorAs(t, err, &internalErr) {
+				assert.Equal(t, "create_response_failed", internalErr.Code)
+			}
+		})
+	})
+
 	t.Run("Given the conversation resolver fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -431,7 +525,7 @@ func TestWhenDrivingResponse(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenDrivingResponseTestingSuite) {
-			suite.expectOwnedKey(conversationKey)
+			suite.expectResolvedKey(conversationKey)
 			suite.expectDemojizePassthrough()
 			suite.expectHistory(conversationKey, nil)
 			suite.expectPrompt("")
@@ -449,6 +543,7 @@ func TestWhenDrivingResponse(t *testing.T) {
 
 				suite := WhenDrivingResponseBeforeEach(t)
 				initSuite(suite)
+				suite.expectLease(conversationKey)
 
 				result, err := suite.sut.Drive(turnCallerCtx, userTurn(conversationKey, "hello"))
 
@@ -460,6 +555,21 @@ func TestWhenDrivingResponse(t *testing.T) {
 				}
 			},
 		)
+
+		t.Run("Should release the conversation's lease", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDrivingResponseBeforeEach(t)
+			initSuite(suite)
+			var releases int
+			suite.mockConversationTurnGuard.EXPECT().
+				Acquire(gomock.Any(), conversationKey).
+				Return(func() { releases++ }, nil)
+
+			_, _ = suite.sut.Drive(turnCallerCtx, userTurn(conversationKey, "hello"))
+
+			assert.Equal(t, 1, releases)
+		})
 	})
 
 	t.Run("Given persisting the conversation fails", func(t *testing.T) {
@@ -501,6 +611,7 @@ func TestWhenDrivingResponse(t *testing.T) {
 			suite.mockConversationResolver.EXPECT().
 				Resolve(gomock.Any(), "", turnCallerId).
 				Return("fresh-id", nil)
+			suite.expectLease("fresh-id")
 			suite.expectAnsweredTurn("fresh-id", "hi")
 		}
 
@@ -515,6 +626,7 @@ func TestWhenDrivingResponse(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, "fresh-id", result.ConversationKey)
 		})
+
 	})
 
 	t.Run("Given a multibyte conversation key of exactly the maximum length", func(t *testing.T) {
@@ -1259,7 +1371,7 @@ func TestWhenDrivingResponse(t *testing.T) {
 
 		initSuite := func(suite *WhenDrivingResponseTestingSuite) {
 			suite.mockPaymentReceiveSettlementStrategy.EXPECT().SettleBy(gomock.Any()).Return(settleBy, nil)
-			suite.expectOwnedKey(conversationKey)
+			suite.expectResolvedKey(conversationKey)
 			suite.expectDemojizePassthrough()
 			suite.expectHistory(conversationKey, nil)
 			suite.expectPrompt("")
@@ -1272,6 +1384,7 @@ func TestWhenDrivingResponse(t *testing.T) {
 
 			suite := WhenDrivingResponseBeforeEach(t)
 			initSuite(suite)
+			suite.expectLease(conversationKey)
 			suite.mockInferenceLoop.EXPECT().
 				Run(
 					gomock.Cond(func(loopCtx context.Context) bool {
@@ -1298,6 +1411,7 @@ func TestWhenDrivingResponse(t *testing.T) {
 
 			suite := WhenDrivingResponseBeforeEach(t)
 			initSuite(suite)
+			suite.expectLease(conversationKey)
 			callerCtx, cancel := context.WithCancel(turnCallerCtx)
 			answer := suite.answer("hi")
 			suite.expectLoop(func(
@@ -1331,6 +1445,7 @@ func TestWhenDrivingResponse(t *testing.T) {
 
 			suite := WhenDrivingResponseBeforeEach(t)
 			initSuite(suite)
+			suite.expectLease(conversationKey)
 			suite.expectLoop(suite.answer("hi"))
 			suite.mockPaymentReceiveSettlementStrategy.EXPECT().Settle(gomock.Any(), gomock.Any()).Return(receipt, nil)
 
@@ -1339,6 +1454,30 @@ func TestWhenDrivingResponse(t *testing.T) {
 			assert.NoError(t, err)
 			assert.True(t, result.Completed)
 			assert.JSONEq(t, string(receipt), string(result.PaymentReceipt))
+		})
+
+		t.Run("Should lease the conversation until settled, then release it", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDrivingResponseBeforeEach(t)
+			initSuite(suite)
+			var releases int
+			suite.mockConversationTurnGuard.EXPECT().
+				Acquire(gomock.Any(), conversationKey).
+				Return(func() { releases++ }, nil)
+			suite.expectLoop(suite.answer("hi"))
+			releasesAtSettle := -1
+			suite.mockPaymentReceiveSettlementStrategy.EXPECT().Settle(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(context.Context, *payment_interfaces.PaymentReceivePayment) (json.RawMessage, error) {
+					releasesAtSettle = releases
+					return receipt, nil
+				})
+
+			_, err := suite.sut.Drive(turnCallerCtx, paidTurn(conversationKey))
+
+			assert.NoError(t, err)
+			assert.Equal(t, 0, releasesAtSettle)
+			assert.Equal(t, 1, releases)
 		})
 	})
 }

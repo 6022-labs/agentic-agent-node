@@ -37,7 +37,7 @@ func (c *ResponseController) RegisterRoutes(app fiber.Router) {
 // @Failure 400 {object} errors.ValidationError
 // @Failure 401 {object} errors.UnauthorizedError
 // @Failure 402 {object} errors.PaymentRequiredError "settlement_failed or payment_authorization_expired"
-// @Failure 409 {object} errors.ConflictError "conversation_unavailable or agent_not_minted"
+// @Failure 409 {object} errors.ConflictError "conversation_unavailable, conversation_busy or agent_not_minted"
 // @Failure 500 {object} errors.InternalError "create_response_failed"
 // @Failure 502 {object} errors.UnavailableError "facilitator_unavailable"
 // @Security CallerId

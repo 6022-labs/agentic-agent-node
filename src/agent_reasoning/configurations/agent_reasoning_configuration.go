@@ -5,7 +5,6 @@ import (
 	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/metrics/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
-	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/traces"
 	traces_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/traces/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases"
@@ -13,10 +12,6 @@ import (
 )
 
 func AddAgentReasoningConfiguration(container *dig.Container) {
-	if err := container.Provide(settings.NewConversationTitlerSettings); err != nil {
-		panic(err)
-	}
-
 	if err := container.Provide(
 		metrics.NewReasoningMetrics,
 		dig.As(new(metrics_interfaces.ReasoningMetricsInterface)),

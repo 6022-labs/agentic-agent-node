@@ -12,6 +12,7 @@ package repositories_mocks
 import (
 	context "context"
 	reflect "reflect"
+	time "time"
 
 	models "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models"
 	uuid "github.com/google/uuid"
@@ -40,6 +41,21 @@ func NewMockConversationRepositoryInterface(ctrl *gomock.Controller) *MockConver
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockConversationRepositoryInterface) EXPECT() *MockConversationRepositoryInterfaceMockRecorder {
 	return m.recorder
+}
+
+// ClaimLease mocks base method.
+func (m *MockConversationRepositoryInterface) ClaimLease(ctx context.Context, id, leaseId string, leaseDuration time.Duration) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClaimLease", ctx, id, leaseId, leaseDuration)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ClaimLease indicates an expected call of ClaimLease.
+func (mr *MockConversationRepositoryInterfaceMockRecorder) ClaimLease(ctx, id, leaseId, leaseDuration any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimLease", reflect.TypeOf((*MockConversationRepositoryInterface)(nil).ClaimLease), ctx, id, leaseId, leaseDuration)
 }
 
 // CountByAgentId mocks base method.
@@ -145,6 +161,35 @@ func (m *MockConversationRepositoryInterface) ListByAgentId(ctx context.Context,
 func (mr *MockConversationRepositoryInterfaceMockRecorder) ListByAgentId(ctx, agentId, callerId, offset, limit any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByAgentId", reflect.TypeOf((*MockConversationRepositoryInterface)(nil).ListByAgentId), ctx, agentId, callerId, offset, limit)
+}
+
+// ReleaseLease mocks base method.
+func (m *MockConversationRepositoryInterface) ReleaseLease(ctx context.Context, id, leaseId string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReleaseLease", ctx, id, leaseId)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ReleaseLease indicates an expected call of ReleaseLease.
+func (mr *MockConversationRepositoryInterfaceMockRecorder) ReleaseLease(ctx, id, leaseId any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleaseLease", reflect.TypeOf((*MockConversationRepositoryInterface)(nil).ReleaseLease), ctx, id, leaseId)
+}
+
+// RenewLease mocks base method.
+func (m *MockConversationRepositoryInterface) RenewLease(ctx context.Context, id, leaseId string, leaseDuration time.Duration) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RenewLease", ctx, id, leaseId, leaseDuration)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RenewLease indicates an expected call of RenewLease.
+func (mr *MockConversationRepositoryInterfaceMockRecorder) RenewLease(ctx, id, leaseId, leaseDuration any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenewLease", reflect.TypeOf((*MockConversationRepositoryInterface)(nil).RenewLease), ctx, id, leaseId, leaseDuration)
 }
 
 // Update mocks base method.

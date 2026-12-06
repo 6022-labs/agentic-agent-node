@@ -52,7 +52,7 @@ func (c *ResponseController) RegisterAuthenticatedRoutes(_ fiber.Router) {}
 // @Success 200 {object} responses.Response
 // @Failure 400 {object} errors.ValidationError
 // @Failure 402 {object} x402.PaymentRequired "settlement_failed if unsettled; extensions offer sign-in-with-x"
-// @Failure 409 {object} errors.ConflictError "conversation_unavailable or agent_not_minted"
+// @Failure 409 {object} errors.ConflictError "conversation_unavailable, conversation_busy or agent_not_minted"
 // @Failure 502 {object} errors.UnavailableError "access_decision_unavailable or facilitator_unavailable"
 // @Header 200 {string} PAYMENT-RESPONSE "base64 x402 settle response, paid requests only"
 // @Header 402 {string} PAYMENT-REQUIRED "base64 x402 payment requirements"
