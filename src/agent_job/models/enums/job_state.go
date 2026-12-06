@@ -10,7 +10,3 @@ const (
 	JobStateFailed    JobState = "failed"
 	JobStateCanceled  JobState = "canceled"
 )
-
-func GetAllJobStates() []JobState {
-	return []JobState{JobStateSubmitted, JobStateWorking, JobStateCompleted, JobStateFailed, JobStateCanceled}
-}

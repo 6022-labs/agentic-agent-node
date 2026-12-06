@@ -72,9 +72,6 @@ func (p *JobProcessor) Kinds() []enums.JobKind {
 
 func (p *JobProcessor) ProcessJob(ctx context.Context, job *models.Job) error {
 	switch {
-	case job.Result != nil:
-		// An earlier attempt saved its result before losing the job: rerunning could repeat a side effect.
-		return p.finish(ctx, job, enums.JobStateCompleted, job.Result, nil, metrics_interfaces.JobOutcomeCompleted)
 	case ctx.Err() != nil:
 		// Claimed as the replica stopped: hand it back rather than start it.
 		return p.requeue(ctx, job)

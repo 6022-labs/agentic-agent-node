@@ -7,14 +7,15 @@ type Response struct {
 	Result  any    `json:"result"`
 }
 
-// SendMessageResult is the ProtoJSON of SendMessageResponse's oneof; 6022 agents answer with the message variant.
+// SendMessageResult is the ProtoJSON of SendMessageResponse's oneof: a message, or a task for returnImmediately.
 type SendMessageResult struct {
 	Message *Message `json:"message,omitempty"`
+	Task    *Task    `json:"task,omitempty"`
 }
 
 // ListTasksResult is the ProtoJSON of ListTasksResponse.
 type ListTasksResult struct {
-	Tasks         []any  `json:"tasks"`
+	Tasks         []Task `json:"tasks"`
 	NextPageToken string `json:"nextPageToken"`
 	PageSize      int    `json:"pageSize"`
 	TotalSize     int    `json:"totalSize"`

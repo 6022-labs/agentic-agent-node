@@ -4,7 +4,7 @@ ALTER TABLE `jobs` ADD COLUMN `owner_id` text NULL;
 -- add column "conversation_id" to table: "jobs"
 ALTER TABLE `jobs` ADD COLUMN `conversation_id` text NULL;
 -- create index "idx_jobs_owner" to table: "jobs"
-CREATE INDEX `idx_jobs_owner` ON `jobs` (`owner_id`, `conversation_id`, `created_at`);
+CREATE INDEX `idx_jobs_owner` ON `jobs` (`owner_id`, `kind`, `updated_at`);
 
 -- +goose Down
 -- reverse: create index "idx_jobs_owner" to table: "jobs"

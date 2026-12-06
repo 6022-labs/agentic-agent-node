@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	job_repositories "github.com/6022-labs/agentic-agent-node/src/agent_job/repositories"
 
@@ -151,6 +152,40 @@ func TestWhenCountingJobsByOwner(t *testing.T) {
 						Kind:    enums.JobKindA2ATask,
 						OwnerId: alice,
 						State:   lo.ToPtr(enums.JobStateWorking),
+					})
+
+					assert.NoError(t, err)
+					assert.Equal(t, int64(1), total)
+				})
+			})
+
+			t.Run("Given jobs updated before and after an UpdatedAfter time", func(t *testing.T) {
+				t.Parallel()
+
+				t.Run("Should count only the jobs updated at or after it", func(t *testing.T) {
+					t.Parallel()
+					suite := WhenCountingJobsByOwnerBeforeEach(tc)
+					defer WhenCountingJobsByOwnerAfterEach(suite)
+					ctx := context.Background()
+					alice := strings.ToLower(common_tests.RandomEthAddress().Hex())
+					cutoff := time.Now().UTC().Truncate(time.Second)
+					before := model_builders.NewJobBuilder().
+						WithKind(enums.JobKindA2ATask).
+						WithOwnerId(alice).
+						Build()
+					after := model_builders.NewJobBuilder().
+						WithKind(enums.JobKindA2ATask).
+						WithOwnerId(alice).
+						Build()
+					assert.NoError(t, suite.sut.Create(ctx, before))
+					assert.NoError(t, suite.sut.Create(ctx, after))
+					setJobColumns(t, suite.dbClient, before.Id, map[string]any{"updated_at": cutoff.Add(-time.Second)})
+					setJobColumns(t, suite.dbClient, after.Id, map[string]any{"updated_at": cutoff.Add(time.Second)})
+
+					total, err := suite.sut.CountByOwner(ctx, &job_repositories.JobOwnerFilter{
+						Kind:         enums.JobKindA2ATask,
+						OwnerId:      alice,
+						UpdatedAfter: &cutoff,
 					})
 
 					assert.NoError(t, err)

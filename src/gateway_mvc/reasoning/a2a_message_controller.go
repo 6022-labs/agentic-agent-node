@@ -41,8 +41,9 @@ func (c *A2AMessageController) RegisterAuthenticatedRoutes(_ fiber.Router) {}
 
 // Handle relays the call to the runtime and flags anything but a served turn as not billable for the x402 gate.
 // @Summary A2A JSON-RPC endpoint
-// @Description JSON-RPC 2.0, A2A v1.0: SendMessage runs one inference turn; ListTasks, GetTask and CancelTask answer
-// @Description an agent that keeps no tasks; streaming, push notifications and the extended card are unsupported.
+// @Description JSON-RPC 2.0, A2A v1.0: SendMessage runs one inference turn, or queues it as a task with
+// @Description returnImmediately; GetTask, ListTasks and CancelTask serve the caller's own tasks; streaming,
+// @Description push notifications and the extended card are unsupported.
 // @Description x402-gated like /responses. Failures are JSON-RPC errors with HTTP 200; payment stays HTTP 402.
 // @Tags A2A
 // @Accept json

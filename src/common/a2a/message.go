@@ -13,6 +13,8 @@ type Message struct {
 	Parts     []Part `json:"parts"`
 	ContextId string `json:"contextId,omitempty"`
 	TaskId    string `json:"taskId,omitempty"`
+	// Metadata carries extension data, such as a2a-x402's payment status and receipts.
+	Metadata map[string]any `json:"metadata,omitempty"`
 }
 
 // Part is the ProtoJSON Part oneof; 6022 agents only exchange text, the other variants are read to refuse them.

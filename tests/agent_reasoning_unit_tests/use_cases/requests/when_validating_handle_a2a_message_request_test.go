@@ -2,8 +2,10 @@ package requests_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/common/a2a"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
@@ -216,16 +218,44 @@ func TestWhenValidatingHandleA2AMessageRequest(t *testing.T) {
 		})
 	})
 
-	t.Run("Given a taskId", func(t *testing.T) {
+	t.Run("Given a padded taskId", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should refuse the taskId as a task that does not exist", func(t *testing.T) {
+		t.Run("Should accept it trimmed, leaving the task lookup to the use case", func(t *testing.T) {
 			t.Parallel()
 
 			req := validA2ARequest()
-			req.Params.Message.TaskId = "t-1"
+			req.Params.Message.TaskId = "  t-1  "
 
-			assertJsonRpcCode(t, req.ValidateAndSanitize(), a2a.TaskNotFound)
+			assert.NoError(t, req.ValidateAndSanitize())
+			assert.Equal(t, "t-1", req.Params.Message.TaskId)
+		})
+	})
+
+	t.Run("Given a contextId longer than the conversation key column", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should reject on the params.message.contextId field", func(t *testing.T) {
+			t.Parallel()
+
+			req := validA2ARequest()
+			req.Params.Message.ContextId = strings.Repeat("k", interfaces.ConversationKeyMaxLength+1)
+
+			assertValidationField(t, req.ValidateAndSanitize(), "params.message.contextId")
+		})
+	})
+
+	t.Run("Given a padded messageId", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should trim the messageId", func(t *testing.T) {
+			t.Parallel()
+
+			req := validA2ARequest()
+			req.Params.Message.MessageId = " m-1 "
+
+			assert.NoError(t, req.ValidateAndSanitize())
+			assert.Equal(t, "m-1", req.Params.Message.MessageId)
 		})
 	})
 

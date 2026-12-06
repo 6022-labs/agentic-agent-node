@@ -76,6 +76,13 @@ func AddAgentReasoningConfiguration(container *dig.Container) {
 	}
 
 	if err := container.Provide(
+		use_cases.NewHandleA2ATask,
+		dig.As(new(use_cases.HandleA2ATaskInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
 		use_cases.NewCreateResponse,
 		dig.As(new(use_cases.CreateResponseInterface)),
 	); err != nil {

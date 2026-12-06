@@ -6,6 +6,11 @@ definitions:
         type: string
       messageId:
         type: string
+      metadata:
+        additionalProperties: {}
+        description: Metadata carries extension data, such as a2a-x402's payment status
+          and receipts.
+        type: object
       parts:
         items:
           $ref: '#/definitions/a2a.Part'
@@ -43,10 +48,26 @@ definitions:
     - MethodGetExtendedAgentCard
   a2a.Params:
     properties:
+      configuration:
+        $ref: '#/definitions/a2a.SendMessageConfiguration'
+      contextId:
+        type: string
+      id:
+        description: Id names the task of GetTask and CancelTask.
+        type: string
+      includeArtifacts:
+        type: boolean
       message:
         $ref: '#/definitions/a2a.Message'
       pageSize:
         type: integer
+      pageToken:
+        type: string
+      status:
+        type: string
+      statusTimestampAfter:
+        description: StatusTimestampAfter and IncludeArtifacts are ListTasks params.
+        type: string
     type: object
   a2a.Part:
     properties:
@@ -76,6 +97,11 @@ definitions:
       jsonrpc:
         type: string
       result: {}
+    type: object
+  a2a.SendMessageConfiguration:
+    properties:
+      returnImmediately:
+        type: boolean
     type: object
   enums.MessageRole:
     enum:
@@ -1063,8 +1089,9 @@ paths:
       consumes:
       - application/json
       description: |-
-        JSON-RPC 2.0, A2A v1.0: SendMessage runs one inference turn; ListTasks, GetTask and CancelTask answer
-        an agent that keeps no tasks; streaming, push notifications and the extended card are unsupported.
+        JSON-RPC 2.0, A2A v1.0: SendMessage runs one inference turn, or queues it as a task with
+        returnImmediately; GetTask, ListTasks and CancelTask serve the caller's own tasks; streaming,
+        push notifications and the extended card are unsupported.
         x402-gated like /responses. Failures are JSON-RPC errors with HTTP 200; payment stays HTTP 402.
       parameters:
       - description: Bearer JWT; a caller the policy lets in free needs no payment

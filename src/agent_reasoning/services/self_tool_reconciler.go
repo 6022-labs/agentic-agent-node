@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 
 	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"

@@ -5,11 +5,10 @@ import (
 	"errors"
 	"time"
 
-	job_repositories "github.com/6022-labs/agentic-agent-node/src/agent_job/repositories"
-
 	"github.com/6022-labs/agentic-agent-node/src/agent_job/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_job/models/enums"
-	db_enums "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models/enums"
+	job_repositories "github.com/6022-labs/agentic-agent-node/src/agent_job/repositories"
+	knowledge_enums "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_db"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -41,24 +40,27 @@ func (r *JobRepository) Create(ctx context.Context, job *models.Job) error {
 	return r.client.GetDB(ctx).Create(job).Error
 }
 
-func (r *JobRepository) CreateOnce(ctx context.Context, job *models.Job) (*models.Job, error) {
+func (r *JobRepository) CreateOnce(ctx context.Context, job *models.Job) (*models.Job, bool, error) {
 	if job.RunAfter.IsZero() {
 		job.RunAfter = time.Now()
 	}
 	job.RunAfter = r.normalize(job.RunAfter)
+	// Owner queries sort on updated_at: it must match later updates' zone and precision.
+	job.CreatedAt = r.now()
+	job.UpdatedAt = job.CreatedAt
 	result := r.client.GetDB(ctx).Clauses(r.skipDuplicate()).Create(job)
 	if result.Error != nil {
-		return nil, result.Error
+		return nil, false, result.Error
 	}
 	if result.RowsAffected == 1 {
-		return job, nil
+		return job, true, nil
 	}
 
 	var existing models.Job
 	if err := r.client.GetDB(ctx).First(&existing, "id = ?", job.Id).Error; err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return &existing, nil
+	return &existing, false, nil
 }
 
 func (r *JobRepository) GetById(ctx context.Context, id string) (*models.Job, error) {
@@ -93,7 +95,7 @@ func (r *JobRepository) ListByOwner(
 ) ([]models.Job, error) {
 	var jobs []models.Job
 	err := r.byOwner(ctx, filter).
-		Order("created_at DESC").
+		Order("updated_at DESC").
 		Order("id DESC").
 		Offset(offset).
 		Limit(limit).
@@ -155,17 +157,13 @@ func (r *JobRepository) RenewLease(
 	leaseDuration time.Duration,
 ) (*models.Job, error) {
 	now := r.now()
-	err := r.leased(ctx, job).Updates(map[string]any{"lease_until": now.Add(leaseDuration), "updated_at": now}).Error
+	// UpdateColumns keeps updated_at, A2A's status time: a renewal is no status change.
+	err := r.leased(ctx, job).UpdateColumns(map[string]any{"lease_until": now.Add(leaseDuration)}).Error
 	if err != nil {
 		return nil, err
 	}
 	// Read back: mysql reports an unchanged row as unaffected.
 	return r.held(ctx, job.Id, *job.LeaseId)
-}
-
-func (r *JobRepository) SaveResult(ctx context.Context, job *models.Job) (bool, error) {
-	result := r.leased(ctx, job).Updates(map[string]any{"result": job.Result, "updated_at": r.now()})
-	return result.RowsAffected == 1, result.Error
 }
 
 func (r *JobRepository) Finish(ctx context.Context, job *models.Job) (bool, error) {
@@ -207,7 +205,8 @@ func (r *JobRepository) RequestCancel(ctx context.Context, id string) (bool, err
 	err = r.client.GetDB(ctx).
 		Model(&models.Job{}).
 		Where("id = ? AND state IN ?", id, []enums.JobState{enums.JobStateSubmitted, enums.JobStateWorking}).
-		Updates(map[string]any{"cancel_requested": true, "updated_at": now}).
+		// A flag is no status change: updated_at stays.
+		UpdateColumns(map[string]any{"cancel_requested": true}).
 		Error
 	if err != nil {
 		return false, err
@@ -240,13 +239,16 @@ func (r *JobRepository) byOwner(ctx context.Context, filter *job_repositories.Jo
 	if filter.State != nil {
 		query = query.Where("state = ?", *filter.State)
 	}
+	if filter.UpdatedAfter != nil {
+		query = query.Where("updated_at >= ?", r.normalize(*filter.UpdatedAfter))
+	}
 	return query
 }
 
 // skipDuplicate makes a duplicate insert affect no row: MySQL's ON DUPLICATE KEY would count one under clientFoundRows.
 func (r *JobRepository) skipDuplicate() clause.Expression {
 	switch r.client.GetDriver() {
-	case db_enums.DatabaseDriverMySQL, db_enums.DatabaseDriverMariaDB:
+	case knowledge_enums.DatabaseDriverMySQL, knowledge_enums.DatabaseDriverMariaDB:
 		return clause.Insert{Modifier: "IGNORE"}
 	default:
 		return clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoNothing: true}

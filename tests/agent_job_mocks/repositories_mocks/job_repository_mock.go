@@ -89,12 +89,13 @@ func (mr *MockJobRepositoryInterfaceMockRecorder) Create(ctx, job any) *gomock.C
 }
 
 // CreateOnce mocks base method.
-func (m *MockJobRepositoryInterface) CreateOnce(ctx context.Context, job *models.Job) (*models.Job, error) {
+func (m *MockJobRepositoryInterface) CreateOnce(ctx context.Context, job *models.Job) (*models.Job, bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateOnce", ctx, job)
 	ret0, _ := ret[0].(*models.Job)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // CreateOnce indicates an expected call of CreateOnce.
@@ -220,19 +221,4 @@ func (m *MockJobRepositoryInterface) Requeue(ctx context.Context, job *models.Jo
 func (mr *MockJobRepositoryInterfaceMockRecorder) Requeue(ctx, job any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Requeue", reflect.TypeOf((*MockJobRepositoryInterface)(nil).Requeue), ctx, job)
-}
-
-// SaveResult mocks base method.
-func (m *MockJobRepositoryInterface) SaveResult(ctx context.Context, job *models.Job) (bool, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SaveResult", ctx, job)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SaveResult indicates an expected call of SaveResult.
-func (mr *MockJobRepositoryInterfaceMockRecorder) SaveResult(ctx, job any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveResult", reflect.TypeOf((*MockJobRepositoryInterface)(nil).SaveResult), ctx, job)
 }

@@ -6,6 +6,7 @@ import (
 	agent_identity_http_ipfs_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity_http_ipfs/configurations"
 	agent_identity_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity_mvc/configurations"
 	agent_job_configurations "github.com/6022-labs/agentic-agent-node/src/agent_job/configurations"
+	agent_job_reasoning_configurations "github.com/6022-labs/agentic-agent-node/src/agent_job_reasoning/configurations"
 	agent_knowledge_configurations "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/configurations"
 	agent_knowledge_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_knowledge_mvc/configurations"
 	agent_payment_configurations "github.com/6022-labs/agentic-agent-node/src/agent_payment/configurations"
@@ -16,6 +17,7 @@ import (
 	agent_reasoning_http_a2a_configurations "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_a2a/configurations"
 	agent_reasoning_http_inference_configurations "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/configurations"
 	agent_reasoning_http_mcp_configurations "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_mcp/configurations"
+	agent_reasoning_job_configurations "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_job/configurations"
 	agent_reasoning_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_mvc/configurations"
 	agent_reasoning_os_configurations "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_os/configurations"
 	agent_reasoning_self_tools_configurations "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_self_tools/configurations"
@@ -53,6 +55,7 @@ func ConfigureDI(config *koanf.Koanf) *dig.Container {
 	agent_reasoning_http_a2a_configurations.AddAgentReasoningHttpA2AConfiguration(container)
 	agent_reasoning_os_configurations.AddAgentReasoningOsConfiguration(container)
 	agent_reasoning_configurations.AddAgentReasoningConfiguration(container)
+	agent_reasoning_job_configurations.AddAgentReasoningJobConfiguration(container)
 	runtime_db_configurations.AddRuntimeDbConfiguration(container)
 	agent_knowledge_configurations.AddAgentKnowledgeConfiguration(container)
 	agent_payment_blockchain_configurations.AddAgentPaymentBlockchainConfiguration(container)
@@ -66,6 +69,7 @@ func ConfigureDI(config *koanf.Koanf) *dig.Container {
 	agent_reasoning_mvc_configurations.AddAgentReasoningMvcConfiguration(container)
 	agent_reasoning_self_tools_configurations.AddAgentReasoningSelfToolsConfiguration(container)
 	agent_job_configurations.AddAgentJobConfiguration(container)
+	agent_job_reasoning_configurations.AddAgentJobReasoningConfiguration(container)
 
 	return container
 }

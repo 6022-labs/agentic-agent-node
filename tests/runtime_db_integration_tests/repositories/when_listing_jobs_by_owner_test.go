@@ -42,10 +42,21 @@ func WhenListingJobsByOwnerAfterEach(suite *WhenListingJobsByOwnerTestingSuite) 
 	suite.databaseContainerBuilder.DropDatabase(suite.dbName)
 }
 
-func (s *WhenListingJobsByOwnerTestingSuite) seed(t *testing.T, job *models.Job, createdAt time.Time) {
+// seed stamps both timestamps alike; seedUpdated sets them apart.
+func (s *WhenListingJobsByOwnerTestingSuite) seed(t *testing.T, job *models.Job, at time.Time) {
+	t.Helper()
+	s.seedUpdated(t, job, at, at)
+}
+
+func (s *WhenListingJobsByOwnerTestingSuite) seedUpdated(
+	t *testing.T,
+	job *models.Job,
+	createdAt time.Time,
+	updatedAt time.Time,
+) {
 	t.Helper()
 	assert.NoError(t, s.sut.Create(context.Background(), job))
-	setJobColumns(t, s.dbClient, job.Id, map[string]any{"created_at": createdAt})
+	setJobColumns(t, s.dbClient, job.Id, map[string]any{"created_at": createdAt, "updated_at": updatedAt})
 }
 
 func (s *WhenListingJobsByOwnerTestingSuite) ids(jobs []models.Job) []string {
@@ -181,10 +192,10 @@ func TestWhenListingJobsByOwner(t *testing.T) {
 				})
 			})
 
-			t.Run("Given jobs with distinct creation times", func(t *testing.T) {
+			t.Run("Given jobs with distinct update times", func(t *testing.T) {
 				t.Parallel()
 
-				t.Run("Should return the newest first", func(t *testing.T) {
+				t.Run("Should return the most recently updated first", func(t *testing.T) {
 					t.Parallel()
 					suite := WhenListingJobsByOwnerBeforeEach(tc)
 					defer WhenListingJobsByOwnerAfterEach(suite)
@@ -216,7 +227,7 @@ func TestWhenListingJobsByOwner(t *testing.T) {
 				})
 			})
 
-			t.Run("Given jobs created in the same second", func(t *testing.T) {
+			t.Run("Given jobs updated in the same second", func(t *testing.T) {
 				t.Parallel()
 
 				t.Run("Should order them by id DESC", func(t *testing.T) {
@@ -248,6 +259,72 @@ func TestWhenListingJobsByOwner(t *testing.T) {
 
 					assert.NoError(t, err)
 					assert.Equal(t, []string{"job-c", "job-b", "job-a"}, suite.ids(jobs))
+				})
+			})
+
+			t.Run("Given a job created first but updated last", func(t *testing.T) {
+				t.Parallel()
+
+				t.Run("Should list it before the jobs created after it", func(t *testing.T) {
+					t.Parallel()
+					suite := WhenListingJobsByOwnerBeforeEach(tc)
+					defer WhenListingJobsByOwnerAfterEach(suite)
+					alice := strings.ToLower(common_tests.RandomEthAddress().Hex())
+					now := time.Now().UTC().Truncate(time.Second)
+					suite.seedUpdated(t, model_builders.NewJobBuilder().
+						WithId("created-first").
+						WithKind(enums.JobKindA2ATask).
+						WithOwnerId(alice).
+						Build(), now.Add(-2*time.Second), now)
+					suite.seedUpdated(t, model_builders.NewJobBuilder().
+						WithId("created-last").
+						WithKind(enums.JobKindA2ATask).
+						WithOwnerId(alice).
+						Build(), now.Add(-time.Second), now.Add(-time.Second))
+
+					jobs, err := suite.sut.ListByOwner(context.Background(), &job_repositories.JobOwnerFilter{
+						Kind:    enums.JobKindA2ATask,
+						OwnerId: alice,
+					}, 0, 10)
+
+					assert.NoError(t, err)
+					assert.Equal(t, []string{"created-first", "created-last"}, suite.ids(jobs))
+				})
+			})
+
+			t.Run("Given jobs updated before, at and after an UpdatedAfter time", func(t *testing.T) {
+				t.Parallel()
+
+				t.Run("Should return only the jobs updated at or after it", func(t *testing.T) {
+					t.Parallel()
+					suite := WhenListingJobsByOwnerBeforeEach(tc)
+					defer WhenListingJobsByOwnerAfterEach(suite)
+					alice := strings.ToLower(common_tests.RandomEthAddress().Hex())
+					cutoff := time.Now().UTC().Truncate(time.Second)
+					suite.seed(t, model_builders.NewJobBuilder().
+						WithId("before").
+						WithKind(enums.JobKindA2ATask).
+						WithOwnerId(alice).
+						Build(), cutoff.Add(-time.Second))
+					suite.seed(t, model_builders.NewJobBuilder().
+						WithId("at").
+						WithKind(enums.JobKindA2ATask).
+						WithOwnerId(alice).
+						Build(), cutoff)
+					suite.seed(t, model_builders.NewJobBuilder().
+						WithId("after").
+						WithKind(enums.JobKindA2ATask).
+						WithOwnerId(alice).
+						Build(), cutoff.Add(time.Second))
+
+					jobs, err := suite.sut.ListByOwner(context.Background(), &job_repositories.JobOwnerFilter{
+						Kind:         enums.JobKindA2ATask,
+						OwnerId:      alice,
+						UpdatedAfter: &cutoff,
+					}, 0, 10)
+
+					assert.NoError(t, err)
+					assert.Equal(t, []string{"after", "at"}, suite.ids(jobs))
 				})
 			})
 

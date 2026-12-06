@@ -16,7 +16,6 @@ import (
 	metrics_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_job_mocks/metrics_mocks/interfaces_mocks"
 	repositories_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_job_mocks/repositories_mocks"
 	interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_job_mocks/services_mocks/interfaces_mocks"
-	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 	"go.uber.org/zap"
@@ -79,66 +78,6 @@ func (s *WhenProcessingJobTestingSuite) endsWith(cancel context.CancelCauseFunc,
 
 func TestWhenProcessingJob(t *testing.T) {
 	t.Parallel()
-
-	t.Run("Given a job an earlier attempt saved a result for", func(t *testing.T) {
-		t.Parallel()
-
-		newSavedJob := func() *models.Job {
-			job := newClaimedJob("a")
-			job.Result = lo.ToPtr("saved")
-			return job
-		}
-		expectCompleted := func(suite *WhenProcessingJobTestingSuite) {
-			suite.mockJobHandler.EXPECT().Handle(gomock.Any(), gomock.Any()).Times(0)
-			suite.expectFinish(enums.JobStateCompleted, func(job *models.Job) bool {
-				return job.Result != nil && *job.Result == "saved" && job.Error == nil
-			}, true, nil)
-			suite.expectOutcome(metrics_interfaces.JobOutcomeCompleted)
-		}
-
-		t.Run("Should store it completed with that result without running it", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenProcessingJobBeforeEach(t)
-			expectCompleted(suite)
-
-			assert.NoError(t, suite.sut.ProcessJob(context.Background(), newSavedJob()))
-		})
-
-		t.Run("Should store it completed instead of requeuing it when the ctx is already stopped", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenProcessingJobBeforeEach(t)
-			ctx, cancel := context.WithCancel(context.Background())
-			cancel()
-			expectCompleted(suite)
-			suite.mockJobRepository.EXPECT().Requeue(gomock.Any(), gomock.Any()).Times(0)
-
-			assert.NoError(t, suite.sut.ProcessJob(ctx, newSavedJob()))
-		})
-
-		t.Run("Should store it completed instead of canceled when a cancel was requested", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenProcessingJobBeforeEach(t)
-			job := newSavedJob()
-			job.CancelRequested = true
-			expectCompleted(suite)
-
-			assert.NoError(t, suite.sut.ProcessJob(context.Background(), job))
-		})
-
-		t.Run("Should store it completed instead of failed when attempts exceed the max", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenProcessingJobBeforeEach(t)
-			job := newSavedJob()
-			job.Attempts = 4
-			expectCompleted(suite)
-
-			assert.NoError(t, suite.sut.ProcessJob(context.Background(), job))
-		})
-	})
 
 	t.Run("Given a job claimed as the replica stopped", func(t *testing.T) {
 		t.Parallel()

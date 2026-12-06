@@ -121,6 +121,29 @@ func TestWhenRequestingJobCancel(t *testing.T) {
 				})
 			})
 
+			t.Run("Given a running job whose status last changed an hour ago", func(t *testing.T) {
+				t.Parallel()
+
+				t.Run("Should flag it without moving updated_at", func(t *testing.T) {
+					t.Parallel()
+					suite := WhenRequestingJobCancelBeforeEach(tc)
+					defer WhenRequestingJobCancelAfterEach(suite)
+					job := suite.claim(t)
+					statusChangedAt := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+					setJobColumns(t, suite.dbClient, job.Id, map[string]any{"updated_at": statusChangedAt})
+
+					_, err := suite.sut.RequestCancel(context.Background(), job.Id)
+
+					assert.NoError(t, err)
+					stored, err := suite.sut.GetById(context.Background(), job.Id)
+					assert.NoError(t, err)
+					if assert.NotNil(t, stored) {
+						assert.True(t, stored.CancelRequested)
+						assert.True(t, statusChangedAt.Equal(stored.UpdatedAt.UTC()))
+					}
+				})
+			})
+
 			t.Run("Given a running job asked to cancel twice", func(t *testing.T) {
 				t.Parallel()
 

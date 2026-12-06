@@ -75,6 +75,26 @@ func TestWhenRenewingJobLease(t *testing.T) {
 				})
 			})
 
+			t.Run("Given a job whose status last changed an hour ago", func(t *testing.T) {
+				t.Parallel()
+
+				t.Run("Should extend the lease without moving updated_at", func(t *testing.T) {
+					t.Parallel()
+					suite := WhenRenewingJobLeaseBeforeEach(tc)
+					defer WhenRenewingJobLeaseAfterEach(suite)
+					job := suite.claim(t)
+					statusChangedAt := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+					setJobColumns(t, suite.dbClient, job.Id, map[string]any{"updated_at": statusChangedAt})
+
+					current, err := suite.sut.RenewLease(context.Background(), job, time.Hour)
+
+					assert.NoError(t, err)
+					if assert.NotNil(t, current) {
+						assert.True(t, statusChangedAt.Equal(current.UpdatedAt.UTC()))
+					}
+				})
+			})
+
 			t.Run("Given a lease renewed twice in a row", func(t *testing.T) {
 				t.Parallel()
 

@@ -74,7 +74,7 @@
         },
         "/a2a": {
             "post": {
-                "description": "JSON-RPC 2.0, A2A v1.0: SendMessage runs one inference turn; ListTasks, GetTask and CancelTask answer\nan agent that keeps no tasks; streaming, push notifications and the extended card are unsupported.\nx402-gated like /responses. Failures are JSON-RPC errors with HTTP 200; payment stays HTTP 402.",
+                "description": "JSON-RPC 2.0, A2A v1.0: SendMessage runs one inference turn, or queues it as a task with\nreturnImmediately; GetTask, ListTasks and CancelTask serve the caller's own tasks; streaming,\npush notifications and the extended card are unsupported.\nx402-gated like /responses. Failures are JSON-RPC errors with HTTP 200; payment stays HTTP 402.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2626,6 +2626,11 @@
                 "messageId": {
                     "type": "string"
                 },
+                "metadata": {
+                    "description": "Metadata carries extension data, such as a2a-x402's payment status and receipts.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
                 "parts": {
                     "type": "array",
                     "items": {
@@ -2672,11 +2677,34 @@
         "a2a.Params": {
             "type": "object",
             "properties": {
+                "configuration": {
+                    "$ref": "#/definitions/a2a.SendMessageConfiguration"
+                },
+                "contextId": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Id names the task of GetTask and CancelTask.",
+                    "type": "string"
+                },
+                "includeArtifacts": {
+                    "type": "boolean"
+                },
                 "message": {
                     "$ref": "#/definitions/a2a.Message"
                 },
                 "pageSize": {
                     "type": "integer"
+                },
+                "pageToken": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "statusTimestampAfter": {
+                    "description": "StatusTimestampAfter and IncludeArtifacts are ListTasks params.",
+                    "type": "string"
                 }
             }
         },
@@ -2722,6 +2750,14 @@
                     "type": "string"
                 },
                 "result": {}
+            }
+        },
+        "a2a.SendMessageConfiguration": {
+            "type": "object",
+            "properties": {
+                "returnImmediately": {
+                    "type": "boolean"
+                }
             }
         },
         "enums.MessageRole": {
