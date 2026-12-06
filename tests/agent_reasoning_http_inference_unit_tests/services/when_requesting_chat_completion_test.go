@@ -140,8 +140,17 @@ func TestWhenRequestingChatCompletion(t *testing.T) {
 
 			suite.mockOpenAICompletionsStandardChatCompletionRequester.
 				EXPECT().
-				ChatCompletion(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-				DoAndReturn(func(_, _ string, _ *models.LLMConnection, _ []*models.Tool, _ map[*models.MCPConnection][]*models.Tool, msgs []*interfaces.ChatCompletionMessage, _ *int) (*interfaces.LLMCompletion, error) {
+				ChatCompletion(
+					gomock.Any(),
+					gomock.Any(),
+					gomock.Any(),
+					gomock.Any(),
+					gomock.Any(),
+					gomock.Any(),
+					gomock.Any(),
+					gomock.Any(),
+				).
+				DoAndReturn(func(_ context.Context, _, _ string, _ *models.LLMConnection, _ []*models.Tool, _ map[*models.MCPConnection][]*models.Tool, msgs []*interfaces.ChatCompletionMessage, _ *int) (*interfaces.LLMCompletion, error) {
 					*captured = msgs
 					return completion, nil
 				})
@@ -204,7 +213,7 @@ func TestWhenRequestingChatCompletion(t *testing.T) {
 
 			suite.mockOpenAICompletionsStandardChatCompletionRequester.
 				EXPECT().
-				ChatCompletion(
+				ChatCompletion(gomock.Any(),
 					suite.libertAiSettings.GetBaseUrl(),
 					apiKey,
 					llmConnection,
@@ -242,7 +251,7 @@ func TestWhenRequestingChatCompletion(t *testing.T) {
 
 			suite.mockOpenAIResponsesStandardChatCompletionRequester.
 				EXPECT().
-				ChatCompletion(
+				ChatCompletion(gomock.Any(),
 					suite.openAiSettings.GetBaseUrl(),
 					apiKey,
 					suite.openAiSettings.HasDirectAccessToMcp(),
@@ -280,7 +289,7 @@ func TestWhenRequestingChatCompletion(t *testing.T) {
 
 			suite.mockOllamaChatMessageStandardChatCompletionRequester.
 				EXPECT().
-				ChatCompletion(
+				ChatCompletion(gomock.Any(),
 					*llmConnection.BaseUrl,
 					llmConnection,
 					gomock.Any(),
@@ -318,7 +327,7 @@ func TestWhenRequestingChatCompletion(t *testing.T) {
 
 			suite.mockOpenAICompletionsStandardChatCompletionRequester.
 				EXPECT().
-				ChatCompletion(
+				ChatCompletion(gomock.Any(),
 					suite.mistralSettings.GetBaseUrl(),
 					apiKey,
 					llmConnection,
@@ -356,7 +365,7 @@ func TestWhenRequestingChatCompletion(t *testing.T) {
 
 			suite.mockOpenAICompletionsStandardChatCompletionRequester.
 				EXPECT().
-				ChatCompletion(
+				ChatCompletion(gomock.Any(),
 					suite.deepSeekSettings.GetBaseUrl(),
 					apiKey,
 					llmConnection,
@@ -394,7 +403,7 @@ func TestWhenRequestingChatCompletion(t *testing.T) {
 
 			suite.mockOpenAICompletionsStandardChatCompletionRequester.
 				EXPECT().
-				ChatCompletion(
+				ChatCompletion(gomock.Any(),
 					suite.xSettings.GetBaseUrl(),
 					apiKey,
 					llmConnection,
@@ -432,7 +441,7 @@ func TestWhenRequestingChatCompletion(t *testing.T) {
 
 			suite.mockAnthropicMessagesStandardChatCompletionRequester.
 				EXPECT().
-				ChatCompletion(
+				ChatCompletion(gomock.Any(),
 					suite.anthropicSettings.GetBaseUrl(),
 					apiKey,
 					suite.anthropicSettings.HasDirectAccessToMcp(),
@@ -470,7 +479,7 @@ func TestWhenRequestingChatCompletion(t *testing.T) {
 
 			suite.mockAmazonBedrockConverseStandardChatCompletionRequester.
 				EXPECT().
-				ChatCompletion(
+				ChatCompletion(gomock.Any(),
 					*llmConnection.BaseUrl,
 					apiKey,
 					llmConnection,

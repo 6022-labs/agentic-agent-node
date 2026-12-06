@@ -2,6 +2,7 @@ package clients
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,6 +19,7 @@ const (
 
 type OpenAIResponsesStandardClientInterface interface {
 	Responses(
+		ctx context.Context,
 		baseUrl, apiKey string,
 		request *models.ExternalOpenAIResponsesStandardRequest,
 	) (*models.ExternalOpenAIResponsesStandardResponse, error)
@@ -43,6 +45,7 @@ func NewOpenAIResponsesStandardClient(params NewOpenAIResponsesStandardClientPar
 }
 
 func (c *OpenAIResponsesStandardClient) Responses(
+	ctx context.Context,
 	baseUrl, apiKey string,
 	request *models.ExternalOpenAIResponsesStandardRequest,
 ) (*models.ExternalOpenAIResponsesStandardResponse, error) {
@@ -54,7 +57,7 @@ func (c *OpenAIResponsesStandardClient) Responses(
 		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewReader(requestBody))
+	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(requestBody))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}

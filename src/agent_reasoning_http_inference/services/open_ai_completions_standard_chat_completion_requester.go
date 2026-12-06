@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 
@@ -15,6 +16,7 @@ import (
 
 type OpenAICompletionsStandardChatCompletionRequesterInterface interface {
 	ChatCompletion(
+		ctx context.Context,
 		baseUrl, apiKey string,
 		llmConnection *models.LLMConnection,
 		selfTools []*models.Tool,
@@ -23,7 +25,7 @@ type OpenAICompletionsStandardChatCompletionRequesterInterface interface {
 		maxOutputTokens *int,
 	) (*interfaces.LLMCompletion, error)
 
-	Probe(baseUrl, apiKey string, llmConnection *models.LLMConnection) error
+	Probe(ctx context.Context, baseUrl, apiKey string, llmConnection *models.LLMConnection) error
 }
 
 type OpenAICompletionsStandardChatCompletionRequester struct {
@@ -42,6 +44,7 @@ func NewOpenAICompletionsStandardChatCompletionRequester(
 }
 
 func (r *OpenAICompletionsStandardChatCompletionRequester) ChatCompletion(
+	ctx context.Context,
 	baseUrl, apiKey string,
 	llmConnection *models.LLMConnection,
 	selfTools []*models.Tool,
@@ -69,7 +72,7 @@ func (r *OpenAICompletionsStandardChatCompletionRequester) ChatCompletion(
 
 	r.logger.Debug("Request to Completions endpoint")
 
-	response, err := r.openAICompletionsClient.ChatCompletion(baseUrl, apiKey, externalRequest)
+	response, err := r.openAICompletionsClient.ChatCompletion(ctx, baseUrl, apiKey, externalRequest)
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +120,7 @@ func (r *OpenAICompletionsStandardChatCompletionRequester) ChatCompletion(
 }
 
 func (r *OpenAICompletionsStandardChatCompletionRequester) Probe(
+	ctx context.Context,
 	baseUrl, apiKey string,
 	llmConnection *models.LLMConnection,
 ) error {
@@ -127,7 +131,7 @@ func (r *OpenAICompletionsStandardChatCompletionRequester) Probe(
 		MaxTokens: lo.ToPtr(probeMaxTokens),
 	}
 
-	_, err := r.openAICompletionsClient.ChatCompletion(baseUrl, apiKey, request)
+	_, err := r.openAICompletionsClient.ChatCompletion(ctx, baseUrl, apiKey, request)
 	return err
 }
 

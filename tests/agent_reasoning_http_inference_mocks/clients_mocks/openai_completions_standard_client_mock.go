@@ -10,6 +10,7 @@
 package clients_mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	models "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/models"
@@ -41,16 +42,16 @@ func (m *MockOpenAICompletionsStandardClientInterface) EXPECT() *MockOpenAICompl
 }
 
 // ChatCompletion mocks base method.
-func (m *MockOpenAICompletionsStandardClientInterface) ChatCompletion(baseUrl, apiKey string, request *models.ExternalOpenAICompletionsStandardRequest) (*models.ExternalOpenAICompletionsStandardResponse, error) {
+func (m *MockOpenAICompletionsStandardClientInterface) ChatCompletion(ctx context.Context, baseUrl, apiKey string, request *models.ExternalOpenAICompletionsStandardRequest) (*models.ExternalOpenAICompletionsStandardResponse, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ChatCompletion", baseUrl, apiKey, request)
+	ret := m.ctrl.Call(m, "ChatCompletion", ctx, baseUrl, apiKey, request)
 	ret0, _ := ret[0].(*models.ExternalOpenAICompletionsStandardResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ChatCompletion indicates an expected call of ChatCompletion.
-func (mr *MockOpenAICompletionsStandardClientInterfaceMockRecorder) ChatCompletion(baseUrl, apiKey, request any) *gomock.Call {
+func (mr *MockOpenAICompletionsStandardClientInterfaceMockRecorder) ChatCompletion(ctx, baseUrl, apiKey, request any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChatCompletion", reflect.TypeOf((*MockOpenAICompletionsStandardClientInterface)(nil).ChatCompletion), baseUrl, apiKey, request)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChatCompletion", reflect.TypeOf((*MockOpenAICompletionsStandardClientInterface)(nil).ChatCompletion), ctx, baseUrl, apiKey, request)
 }

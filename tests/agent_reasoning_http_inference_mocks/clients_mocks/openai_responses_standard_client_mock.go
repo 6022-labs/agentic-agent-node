@@ -10,6 +10,7 @@
 package clients_mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	models "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/models"
@@ -41,16 +42,16 @@ func (m *MockOpenAIResponsesStandardClientInterface) EXPECT() *MockOpenAIRespons
 }
 
 // Responses mocks base method.
-func (m *MockOpenAIResponsesStandardClientInterface) Responses(baseUrl, apiKey string, request *models.ExternalOpenAIResponsesStandardRequest) (*models.ExternalOpenAIResponsesStandardResponse, error) {
+func (m *MockOpenAIResponsesStandardClientInterface) Responses(ctx context.Context, baseUrl, apiKey string, request *models.ExternalOpenAIResponsesStandardRequest) (*models.ExternalOpenAIResponsesStandardResponse, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Responses", baseUrl, apiKey, request)
+	ret := m.ctrl.Call(m, "Responses", ctx, baseUrl, apiKey, request)
 	ret0, _ := ret[0].(*models.ExternalOpenAIResponsesStandardResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Responses indicates an expected call of Responses.
-func (mr *MockOpenAIResponsesStandardClientInterfaceMockRecorder) Responses(baseUrl, apiKey, request any) *gomock.Call {
+func (mr *MockOpenAIResponsesStandardClientInterfaceMockRecorder) Responses(ctx, baseUrl, apiKey, request any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Responses", reflect.TypeOf((*MockOpenAIResponsesStandardClientInterface)(nil).Responses), baseUrl, apiKey, request)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Responses", reflect.TypeOf((*MockOpenAIResponsesStandardClientInterface)(nil).Responses), ctx, baseUrl, apiKey, request)
 }

@@ -131,6 +131,7 @@ func (r *ChatCompletionRequester) ChatCompletion(
 
 	start := time.Now()
 	completion, err := r.completeUsingAppropriateStandard(
+		ctx,
 		baseUrl,
 		llmConnection,
 		selfTools,
@@ -186,7 +187,7 @@ func (r *ChatCompletionRequester) ProbeConnection(
 	}
 
 	start := time.Now()
-	err = r.probeUsingAppropriateStandard(baseUrl, llmConnection, platformSettings, key)
+	err = r.probeUsingAppropriateStandard(ctx, baseUrl, llmConnection, platformSettings, key)
 
 	call := metrics_interfaces.CompletionCall{
 		Provider:     string(llmConnection.Platform),
@@ -213,6 +214,7 @@ func (r *ChatCompletionRequester) resolveBaseUrl(
 }
 
 func (r *ChatCompletionRequester) probeUsingAppropriateStandard(
+	ctx context.Context,
 	baseUrl string,
 	llmConnection *models.LLMConnection,
 	platformSettings settings.StandardSettingsInterface,
@@ -223,28 +225,28 @@ func (r *ChatCompletionRequester) probeUsingAppropriateStandard(
 		if apiKey == nil {
 			return fmt.Errorf("api key is required for OpenAI Responses Standard")
 		}
-		return r.openAIResponsesStandardChatCompletionRequester.Probe(baseUrl, *apiKey, llmConnection)
+		return r.openAIResponsesStandardChatCompletionRequester.Probe(ctx, baseUrl, *apiKey, llmConnection)
 
 	case settings.PlatformAPIOpenAICompletionsStandard:
 		if apiKey == nil {
 			return fmt.Errorf("api key is required for OpenAI Completions Standard")
 		}
-		return r.openAICompletionsStandardChatCompletionRequester.Probe(baseUrl, *apiKey, llmConnection)
+		return r.openAICompletionsStandardChatCompletionRequester.Probe(ctx, baseUrl, *apiKey, llmConnection)
 
 	case settings.PlatformAPIOllamaChatMessageStandard:
-		return r.ollamaChatMessageStandardChatCompletionRequester.Probe(baseUrl, llmConnection)
+		return r.ollamaChatMessageStandardChatCompletionRequester.Probe(ctx, baseUrl, llmConnection)
 
 	case settings.PlatformAPIAnthropicMessagesStandard:
 		if apiKey == nil {
 			return fmt.Errorf("api key is required for Anthropic Messages Standard")
 		}
-		return r.anthropicMessagesStandardChatCompletionRequester.Probe(baseUrl, *apiKey, llmConnection)
+		return r.anthropicMessagesStandardChatCompletionRequester.Probe(ctx, baseUrl, *apiKey, llmConnection)
 
 	case settings.PlatformAPIAmazonBedrockConverseStandard:
 		if apiKey == nil {
 			return fmt.Errorf("api key is required for Amazon Bedrock Converse Standard")
 		}
-		return r.amazonBedrockConverseStandardChatCompletionRequester.Probe(baseUrl, *apiKey, llmConnection)
+		return r.amazonBedrockConverseStandardChatCompletionRequester.Probe(ctx, baseUrl, *apiKey, llmConnection)
 
 	default:
 		return fmt.Errorf("unsupported platform API: %s", platformSettings.PlatformAPI())
@@ -337,6 +339,7 @@ func (r *ChatCompletionRequester) getPlatformSettings(
 }
 
 func (r *ChatCompletionRequester) completeUsingAppropriateStandard(
+	ctx context.Context,
 	baseUrl string,
 	llmConnection *models.LLMConnection,
 	selfTools []*models.Tool,
@@ -352,6 +355,7 @@ func (r *ChatCompletionRequester) completeUsingAppropriateStandard(
 			return nil, fmt.Errorf("api key is required for OpenAI Responses Standard")
 		}
 		return r.openAIResponsesStandardChatCompletionRequester.ChatCompletion(
+			ctx,
 			baseUrl,
 			*apiKey,
 			platformSettings.HasDirectAccessToMcp(),
@@ -367,6 +371,7 @@ func (r *ChatCompletionRequester) completeUsingAppropriateStandard(
 			return nil, fmt.Errorf("api key is required for OpenAI Completions Standard")
 		}
 		return r.openAICompletionsStandardChatCompletionRequester.ChatCompletion(
+			ctx,
 			baseUrl,
 			*apiKey,
 			llmConnection,
@@ -378,6 +383,7 @@ func (r *ChatCompletionRequester) completeUsingAppropriateStandard(
 
 	case settings.PlatformAPIOllamaChatMessageStandard:
 		return r.ollamaChatMessageStandardChatCompletionRequester.ChatCompletion(
+			ctx,
 			baseUrl,
 			llmConnection,
 			selfTools,
@@ -391,6 +397,7 @@ func (r *ChatCompletionRequester) completeUsingAppropriateStandard(
 			return nil, fmt.Errorf("api key is required for Anthropic Messages Standard")
 		}
 		return r.anthropicMessagesStandardChatCompletionRequester.ChatCompletion(
+			ctx,
 			baseUrl,
 			*apiKey,
 			platformSettings.HasDirectAccessToMcp(),
@@ -406,6 +413,7 @@ func (r *ChatCompletionRequester) completeUsingAppropriateStandard(
 			return nil, fmt.Errorf("api key is required for Amazon Bedrock Converse Standard")
 		}
 		return r.amazonBedrockConverseStandardChatCompletionRequester.ChatCompletion(
+			ctx,
 			baseUrl,
 			*apiKey,
 			llmConnection,

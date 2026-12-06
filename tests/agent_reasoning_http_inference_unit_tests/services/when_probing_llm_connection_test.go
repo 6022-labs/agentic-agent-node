@@ -157,7 +157,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 		initSuite := func(suite *WhenProbingLLMConnectionTestingSuite, llmConnection *models.LLMConnection) {
 			suite.mockOpenAIResponsesStandardChatCompletionRequester.
 				EXPECT().
-				Probe(gomock.Any(), apiKey, llmConnection).
+				Probe(gomock.Any(), gomock.Any(), apiKey, llmConnection).
 				Return(errors.New("401 unauthorized"))
 		}
 
@@ -185,7 +185,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 
 			suite.mockOpenAIResponsesStandardChatCompletionRequester.
 				EXPECT().
-				Probe(suite.openAiSettings.GetBaseUrl(), "provided-key", llmConnection).
+				Probe(gomock.Any(), suite.openAiSettings.GetBaseUrl(), "provided-key", llmConnection).
 				Return(nil)
 		}
 
@@ -214,7 +214,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 
 			suite.mockOpenAICompletionsStandardChatCompletionRequester.
 				EXPECT().
-				Probe(suite.libertAiSettings.GetBaseUrl(), apiKey, llmConnection).
+				Probe(gomock.Any(), suite.libertAiSettings.GetBaseUrl(), apiKey, llmConnection).
 				Return(nil)
 		}
 
@@ -243,7 +243,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 
 			suite.mockOpenAIResponsesStandardChatCompletionRequester.
 				EXPECT().
-				Probe(suite.openAiSettings.GetBaseUrl(), apiKey, llmConnection).
+				Probe(gomock.Any(), suite.openAiSettings.GetBaseUrl(), apiKey, llmConnection).
 				Return(nil)
 		}
 
@@ -271,7 +271,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 
 			suite.mockOllamaChatMessageStandardChatCompletionRequester.
 				EXPECT().
-				Probe(*llmConnection.BaseUrl, llmConnection).
+				Probe(gomock.Any(), *llmConnection.BaseUrl, llmConnection).
 				Return(nil)
 		}
 
@@ -301,7 +301,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 
 			suite.mockOpenAICompletionsStandardChatCompletionRequester.
 				EXPECT().
-				Probe(suite.mistralSettings.GetBaseUrl(), apiKey, llmConnection).
+				Probe(gomock.Any(), suite.mistralSettings.GetBaseUrl(), apiKey, llmConnection).
 				Return(nil)
 		}
 
@@ -330,7 +330,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 
 			suite.mockOpenAICompletionsStandardChatCompletionRequester.
 				EXPECT().
-				Probe(suite.deepSeekSettings.GetBaseUrl(), apiKey, llmConnection).
+				Probe(gomock.Any(), suite.deepSeekSettings.GetBaseUrl(), apiKey, llmConnection).
 				Return(nil)
 		}
 
@@ -359,7 +359,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 
 			suite.mockOpenAICompletionsStandardChatCompletionRequester.
 				EXPECT().
-				Probe(suite.xSettings.GetBaseUrl(), apiKey, llmConnection).
+				Probe(gomock.Any(), suite.xSettings.GetBaseUrl(), apiKey, llmConnection).
 				Return(nil)
 		}
 
@@ -388,7 +388,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 
 			suite.mockAnthropicMessagesStandardChatCompletionRequester.
 				EXPECT().
-				Probe(suite.anthropicSettings.GetBaseUrl(), apiKey, llmConnection).
+				Probe(gomock.Any(), suite.anthropicSettings.GetBaseUrl(), apiKey, llmConnection).
 				Return(nil)
 		}
 
@@ -416,7 +416,7 @@ func TestWhenProbingLLMConnection(t *testing.T) {
 
 			suite.mockAmazonBedrockConverseStandardChatCompletionRequester.
 				EXPECT().
-				Probe(*llmConnection.BaseUrl, apiKey, llmConnection).
+				Probe(gomock.Any(), *llmConnection.BaseUrl, apiKey, llmConnection).
 				Return(nil)
 		}
 

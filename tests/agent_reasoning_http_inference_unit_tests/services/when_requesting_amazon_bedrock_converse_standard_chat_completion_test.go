@@ -1,6 +1,7 @@
 package services_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -63,8 +64,8 @@ func TestWhenRequestingAmazonBedrockConverseStandardChatCompletion(t *testing.T)
 		initSuite := func(suite *WhenRequestingAmazonBedrockConverseStandardChatCompletionTestingSuite) {
 			suite.mockAmazonBedrockConverseClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalAmazonBedrockConverseStandardRequest) (*external_models.ExternalAmazonBedrockConverseStandardResponse, error) {
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalAmazonBedrockConverseStandardRequest) (*external_models.ExternalAmazonBedrockConverseStandardResponse, error) {
 					assert.Equal(t, llmConnection.Model, request.ModelId)
 					if assert.Len(t, request.Messages, 1) {
 						assert.Equal(t, "user", request.Messages[0].Role)
@@ -90,7 +91,16 @@ func TestWhenRequestingAmazonBedrockConverseStandardChatCompletion(t *testing.T)
 			suite := WhenRequestingAmazonBedrockConverseStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Equal(t, []string{expectedContent}, result.Texts)
@@ -104,8 +114,8 @@ func TestWhenRequestingAmazonBedrockConverseStandardChatCompletion(t *testing.T)
 		initSuite := func(suite *WhenRequestingAmazonBedrockConverseStandardChatCompletionTestingSuite) {
 			suite.mockAmazonBedrockConverseClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, _ *external_models.ExternalAmazonBedrockConverseStandardRequest) (*external_models.ExternalAmazonBedrockConverseStandardResponse, error) {
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, _ *external_models.ExternalAmazonBedrockConverseStandardRequest) (*external_models.ExternalAmazonBedrockConverseStandardResponse, error) {
 					first := "first"
 					second := "second"
 					return &external_models.ExternalAmazonBedrockConverseStandardResponse{
@@ -128,7 +138,16 @@ func TestWhenRequestingAmazonBedrockConverseStandardChatCompletion(t *testing.T)
 			suite := WhenRequestingAmazonBedrockConverseStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Equal(t, []string{"first", "second"}, result.Texts)
@@ -154,8 +173,8 @@ func TestWhenRequestingAmazonBedrockConverseStandardChatCompletion(t *testing.T)
 		initSuite := func(suite *WhenRequestingAmazonBedrockConverseStandardChatCompletionTestingSuite) {
 			suite.mockAmazonBedrockConverseClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalAmazonBedrockConverseStandardRequest) (*external_models.ExternalAmazonBedrockConverseStandardResponse, error) {
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalAmazonBedrockConverseStandardRequest) (*external_models.ExternalAmazonBedrockConverseStandardResponse, error) {
 					if assert.NotNil(t, request.ToolConfig) && assert.Len(t, request.ToolConfig.Tools, 1) {
 						assert.Equal(t, functionName, request.ToolConfig.Tools[0].ToolSpec.Name)
 					}
@@ -185,7 +204,16 @@ func TestWhenRequestingAmazonBedrockConverseStandardChatCompletion(t *testing.T)
 			suite := WhenRequestingAmazonBedrockConverseStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, llmConnection, nil, mcpTools, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				llmConnection,
+				nil,
+				mcpTools,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) && assert.Len(t, result.ToolCalls, 1) {
 				assert.Equal(t, "call_1", result.ToolCalls[0].Id)
@@ -203,7 +231,7 @@ func TestWhenRequestingAmazonBedrockConverseStandardChatCompletion(t *testing.T)
 		initSuite := func(suite *WhenRequestingAmazonBedrockConverseStandardChatCompletionTestingSuite) {
 			suite.mockAmazonBedrockConverseClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
 				Return(&external_models.ExternalAmazonBedrockConverseStandardResponse{
 					Output: external_models.ExternalAmazonBedrockConverseStandardResponseOutput{
 						Message: external_models.ExternalAmazonBedrockConverseStandardMessage{
@@ -221,7 +249,16 @@ func TestWhenRequestingAmazonBedrockConverseStandardChatCompletion(t *testing.T)
 			suite := WhenRequestingAmazonBedrockConverseStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Empty(t, result.Texts)

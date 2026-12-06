@@ -10,6 +10,7 @@
 package clients_mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	models "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/models"
@@ -41,16 +42,16 @@ func (m *MockAmazonBedrockConverseStandardClientInterface) EXPECT() *MockAmazonB
 }
 
 // Messages mocks base method.
-func (m *MockAmazonBedrockConverseStandardClientInterface) Messages(baseUrl, apiKey string, request *models.ExternalAmazonBedrockConverseStandardRequest) (*models.ExternalAmazonBedrockConverseStandardResponse, error) {
+func (m *MockAmazonBedrockConverseStandardClientInterface) Messages(ctx context.Context, baseUrl, apiKey string, request *models.ExternalAmazonBedrockConverseStandardRequest) (*models.ExternalAmazonBedrockConverseStandardResponse, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Messages", baseUrl, apiKey, request)
+	ret := m.ctrl.Call(m, "Messages", ctx, baseUrl, apiKey, request)
 	ret0, _ := ret[0].(*models.ExternalAmazonBedrockConverseStandardResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Messages indicates an expected call of Messages.
-func (mr *MockAmazonBedrockConverseStandardClientInterfaceMockRecorder) Messages(baseUrl, apiKey, request any) *gomock.Call {
+func (mr *MockAmazonBedrockConverseStandardClientInterfaceMockRecorder) Messages(ctx, baseUrl, apiKey, request any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Messages", reflect.TypeOf((*MockAmazonBedrockConverseStandardClientInterface)(nil).Messages), baseUrl, apiKey, request)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Messages", reflect.TypeOf((*MockAmazonBedrockConverseStandardClientInterface)(nil).Messages), ctx, baseUrl, apiKey, request)
 }

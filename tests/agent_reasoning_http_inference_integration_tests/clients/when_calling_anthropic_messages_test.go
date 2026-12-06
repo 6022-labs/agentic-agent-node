@@ -1,9 +1,12 @@
 package clients_test
 
 import (
+	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/clients"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/models"
@@ -53,6 +56,7 @@ func TestWhenCallingAnthropicMessages(t *testing.T) {
 			defer WhenCallingAnthropicMessagesAfterEach(suite)
 
 			_, err := suite.sut.Messages(
+				context.Background(),
 				suite.server.URL,
 				"sk",
 				&models.ExternalAnthropicMessagesStandardRequest{Model: "claude"},
@@ -87,6 +91,7 @@ func TestWhenCallingAnthropicMessages(t *testing.T) {
 			defer WhenCallingAnthropicMessagesAfterEach(suite)
 
 			res, err := suite.sut.Messages(
+				context.Background(),
 				suite.server.URL,
 				"sk-secret",
 				&models.ExternalAnthropicMessagesStandardRequest{Model: "claude"},
@@ -98,6 +103,38 @@ func TestWhenCallingAnthropicMessages(t *testing.T) {
 			assert.Equal(t, "2023-06-01", seenVersion)
 			assert.NotEmpty(t, seenBeta)
 			assert.Equal(t, "msg-1", res.ID)
+		})
+	})
+
+	t.Run("Given the context is canceled while the upstream answers", func(t *testing.T) {
+		t.Parallel()
+
+		handler := func(_ http.ResponseWriter, r *http.Request) {
+			// The server notices a client hang-up only once the body is read.
+			_, _ = io.Copy(io.Discard, r.Body)
+			select {
+			case <-r.Context().Done():
+			case <-time.After(2 * time.Second):
+			}
+		}
+
+		t.Run("Should abort the call with context.Canceled", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCallingAnthropicMessagesBeforeEach(t, handler)
+			defer WhenCallingAnthropicMessagesAfterEach(suite)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			time.AfterFunc(50*time.Millisecond, cancel)
+
+			_, err := suite.sut.Messages(
+				ctx,
+				suite.server.URL,
+				"sk",
+				&models.ExternalAnthropicMessagesStandardRequest{Model: "claude"},
+			)
+
+			assert.ErrorIs(t, err, context.Canceled)
 		})
 	})
 }

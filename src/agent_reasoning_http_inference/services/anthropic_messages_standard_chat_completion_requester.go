@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 type AnthropicMessagesStandardChatCompletionRequesterInterface interface {
 	ChatCompletion(
+		ctx context.Context,
 		baseUrl, apiKey string,
 		hasDirectAccessToMcp bool,
 		llmConnection *models.LLMConnection,
@@ -26,7 +28,7 @@ type AnthropicMessagesStandardChatCompletionRequesterInterface interface {
 		maxOutputTokens *int,
 	) (*interfaces.LLMCompletion, error)
 
-	Probe(baseUrl, apiKey string, llmConnection *models.LLMConnection) error
+	Probe(ctx context.Context, baseUrl, apiKey string, llmConnection *models.LLMConnection) error
 }
 
 type AnthropicMessagesStandardChatCompletionRequester struct {
@@ -45,6 +47,7 @@ func NewAnthropicMessagesStandardChatCompletionRequester(
 }
 
 func (r *AnthropicMessagesStandardChatCompletionRequester) ChatCompletion(
+	ctx context.Context,
 	baseUrl, apiKey string,
 	hasDirectAccessToMcp bool,
 	llmConnection *models.LLMConnection,
@@ -84,7 +87,7 @@ func (r *AnthropicMessagesStandardChatCompletionRequester) ChatCompletion(
 
 	r.logger.Debug("Request to Anthropic Messages endpoint")
 
-	response, err := r.anthropicMessagesClient.Messages(baseUrl, apiKey, externalRequest)
+	response, err := r.anthropicMessagesClient.Messages(ctx, baseUrl, apiKey, externalRequest)
 	if err != nil {
 		return nil, fmt.Errorf("failed to call Anthropic Messages API: %w", err)
 	}
@@ -183,6 +186,7 @@ func (r *AnthropicMessagesStandardChatCompletionRequester) supportsDirectMcp(mcp
 }
 
 func (r *AnthropicMessagesStandardChatCompletionRequester) Probe(
+	ctx context.Context,
 	baseUrl, apiKey string,
 	llmConnection *models.LLMConnection,
 ) error {
@@ -196,7 +200,7 @@ func (r *AnthropicMessagesStandardChatCompletionRequester) Probe(
 		}},
 	}
 
-	_, err := r.anthropicMessagesClient.Messages(baseUrl, apiKey, request)
+	_, err := r.anthropicMessagesClient.Messages(ctx, baseUrl, apiKey, request)
 	return err
 }
 

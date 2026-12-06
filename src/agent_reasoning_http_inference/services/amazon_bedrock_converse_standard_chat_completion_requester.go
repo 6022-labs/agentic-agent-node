@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
@@ -14,6 +15,7 @@ import (
 
 type AmazonBedrockConverseStandardChatCompletionRequesterInterface interface {
 	ChatCompletion(
+		ctx context.Context,
 		baseUrl, apiKey string,
 		llmConnection *models.LLMConnection,
 		selfTools []*models.Tool,
@@ -22,7 +24,7 @@ type AmazonBedrockConverseStandardChatCompletionRequesterInterface interface {
 		maxOutputTokens *int,
 	) (*interfaces.LLMCompletion, error)
 
-	Probe(baseUrl, apiKey string, llmConnection *models.LLMConnection) error
+	Probe(ctx context.Context, baseUrl, apiKey string, llmConnection *models.LLMConnection) error
 }
 
 type AmazonBedrockConverseStandardChatCompletionRequester struct {
@@ -41,6 +43,7 @@ func NewAmazonBedrockConverseStandardChatCompletionRequester(
 }
 
 func (r *AmazonBedrockConverseStandardChatCompletionRequester) ChatCompletion(
+	ctx context.Context,
 	baseUrl, apiKey string,
 	llmConnection *models.LLMConnection,
 	selfTools []*models.Tool,
@@ -75,7 +78,7 @@ func (r *AmazonBedrockConverseStandardChatCompletionRequester) ChatCompletion(
 
 	r.logger.Debug("Request to Amazon Bedrock Converse Messages endpoint")
 
-	response, err := r.amazonBedrockConverseClient.Messages(baseUrl, apiKey, externalRequest)
+	response, err := r.amazonBedrockConverseClient.Messages(ctx, baseUrl, apiKey, externalRequest)
 	if err != nil {
 		return nil, fmt.Errorf("failed to call Amazon Bedrock Converse API: %w", err)
 	}
@@ -129,6 +132,7 @@ func (r *AmazonBedrockConverseStandardChatCompletionRequester) ChatCompletion(
 }
 
 func (r *AmazonBedrockConverseStandardChatCompletionRequester) Probe(
+	ctx context.Context,
 	baseUrl, apiKey string,
 	llmConnection *models.LLMConnection,
 ) error {
@@ -145,7 +149,7 @@ func (r *AmazonBedrockConverseStandardChatCompletionRequester) Probe(
 		},
 	}
 
-	_, err := r.amazonBedrockConverseClient.Messages(baseUrl, apiKey, request)
+	_, err := r.amazonBedrockConverseClient.Messages(ctx, baseUrl, apiKey, request)
 	return err
 }
 

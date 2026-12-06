@@ -10,6 +10,7 @@
 package clients_mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	models "github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/models"
@@ -41,16 +42,16 @@ func (m *MockOllamaChatMessageStandardClientInterface) EXPECT() *MockOllamaChatM
 }
 
 // ChatMessage mocks base method.
-func (m *MockOllamaChatMessageStandardClientInterface) ChatMessage(baseUrl string, request *models.ExternalOllamaChatMessageStandardRequest) (*models.ExternalOllamaChatMessageStandardResponse, error) {
+func (m *MockOllamaChatMessageStandardClientInterface) ChatMessage(ctx context.Context, baseUrl string, request *models.ExternalOllamaChatMessageStandardRequest) (*models.ExternalOllamaChatMessageStandardResponse, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ChatMessage", baseUrl, request)
+	ret := m.ctrl.Call(m, "ChatMessage", ctx, baseUrl, request)
 	ret0, _ := ret[0].(*models.ExternalOllamaChatMessageStandardResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ChatMessage indicates an expected call of ChatMessage.
-func (mr *MockOllamaChatMessageStandardClientInterfaceMockRecorder) ChatMessage(baseUrl, request any) *gomock.Call {
+func (mr *MockOllamaChatMessageStandardClientInterfaceMockRecorder) ChatMessage(ctx, baseUrl, request any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChatMessage", reflect.TypeOf((*MockOllamaChatMessageStandardClientInterface)(nil).ChatMessage), baseUrl, request)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChatMessage", reflect.TypeOf((*MockOllamaChatMessageStandardClientInterface)(nil).ChatMessage), ctx, baseUrl, request)
 }
