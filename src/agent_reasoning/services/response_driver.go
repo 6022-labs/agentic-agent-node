@@ -11,11 +11,11 @@ import (
 	"unicode/utf8"
 
 	knowledge_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services/interfaces"
+	knowledge_settings "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/settings"
 	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/metrics/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
-	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/settings"
 	traces_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/traces/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
@@ -29,13 +29,14 @@ import (
 type ResponseDriver struct {
 	logger                             *zap.Logger
 	conversationResolver               knowledge_interfaces.ConversationResolverInterface
+	conversationTurnGuard              knowledge_interfaces.ConversationTurnGuardInterface
 	conversationHistory                knowledge_interfaces.ConversationHistoryInterface
 	agentContextLoader                 interfaces.AgentContextLoaderInterface
 	systemPromptBuilder                interfaces.SystemPromptBuilderInterface
 	inferenceLoop                      interfaces.InferenceLoopInterface
 	emojiDecoder                       runtime_services_interfaces.EmojiDecoderInterface
 	conversationTitler                 interfaces.ConversationTitlerInterface
-	conversationTitlerSettings         *settings.ConversationTitlerSettings
+	conversationSettings               *knowledge_settings.ConversationSettings
 	paymentReceiveSettlementStrategies payment_interfaces.PaymentReceiveSettlementStrategiesInterface
 	responseMetrics                    metrics_interfaces.ResponseMetricsInterface
 	reasoningTracer                    traces_interfaces.ReasoningTracerInterface
@@ -44,13 +45,14 @@ type ResponseDriver struct {
 func NewResponseDriver(
 	logger *zap.Logger,
 	conversationResolver knowledge_interfaces.ConversationResolverInterface,
+	conversationTurnGuard knowledge_interfaces.ConversationTurnGuardInterface,
 	conversationHistory knowledge_interfaces.ConversationHistoryInterface,
 	agentContextLoader interfaces.AgentContextLoaderInterface,
 	systemPromptBuilder interfaces.SystemPromptBuilderInterface,
 	inferenceLoop interfaces.InferenceLoopInterface,
 	emojiDecoder runtime_services_interfaces.EmojiDecoderInterface,
 	conversationTitler interfaces.ConversationTitlerInterface,
-	conversationTitlerSettings *settings.ConversationTitlerSettings,
+	conversationSettings *knowledge_settings.ConversationSettings,
 	paymentReceiveSettlementStrategies payment_interfaces.PaymentReceiveSettlementStrategiesInterface,
 	responseMetrics metrics_interfaces.ResponseMetricsInterface,
 	reasoningTracer traces_interfaces.ReasoningTracerInterface,
@@ -58,13 +60,14 @@ func NewResponseDriver(
 	return &ResponseDriver{
 		logger:                             logger,
 		conversationResolver:               conversationResolver,
+		conversationTurnGuard:              conversationTurnGuard,
 		conversationHistory:                conversationHistory,
 		agentContextLoader:                 agentContextLoader,
 		systemPromptBuilder:                systemPromptBuilder,
 		inferenceLoop:                      inferenceLoop,
 		emojiDecoder:                       emojiDecoder,
 		conversationTitler:                 conversationTitler,
-		conversationTitlerSettings:         conversationTitlerSettings,
+		conversationSettings:               conversationSettings,
 		paymentReceiveSettlementStrategies: paymentReceiveSettlementStrategies,
 		responseMetrics:                    responseMetrics,
 		reasoningTracer:                    reasoningTracer,
@@ -98,8 +101,15 @@ func (d *ResponseDriver) Drive(
 	conversationId, err := d.conversationResolver.Resolve(ctx, turn.ConversationKey, callerId)
 	if err != nil {
 		d.responseMetrics.RecordResponseFailed(ctx)
-		return nil, d.resolveError(err)
+		return nil, d.conversationError(err)
 	}
+	// A parallel turn would answer blind to this one.
+	release, err := d.conversationTurnGuard.Acquire(ctx, conversationId)
+	if err != nil {
+		d.responseMetrics.RecordResponseFailed(ctx)
+		return nil, d.conversationError(err)
+	}
+	defer release()
 	echoedKey := turn.ConversationKey
 	if echoedKey == "" {
 		echoedKey = conversationId
@@ -284,9 +294,11 @@ func (d *ResponseDriver) validate(turn *interfaces.ResponseTurn) error {
 	return nil
 }
 
-// resolveError maps caller-caused outcomes to 409; anything else is a 500.
-func (d *ResponseDriver) resolveError(err error) error {
+// conversationError maps caller-caused outcomes to 409; anything else is a 500.
+func (d *ResponseDriver) conversationError(err error) error {
 	switch {
+	case goerrors.Is(err, errors.ErrConversationBusy):
+		return errors.NewConflictError("conversation_busy", err.Error())
 	case goerrors.Is(err, errors.ErrConversationUnavailable):
 		return errors.NewConflictError("conversation_unavailable", err.Error())
 	case goerrors.Is(err, errors.ErrAgentNotMinted):
@@ -302,10 +314,7 @@ func (d *ResponseDriver) titleConversation(
 	llmConnection *models.LLMConnection,
 	firstUserMessage string,
 ) {
-	ctx, cancel := context.WithTimeout(
-		ctx,
-		time.Duration(d.conversationTitlerSettings.TimeoutSeconds)*time.Second,
-	)
+	ctx, cancel := context.WithTimeout(ctx, d.conversationSettings.TitleTimeout)
 	defer cancel()
 
 	if err := d.conversationTitler.TitleIfUnnamed(ctx, conversationId, llmConnection, firstUserMessage); err != nil {

@@ -2203,7 +2203,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "conversation_unavailable or agent_not_minted",
+                        "description": "conversation_unavailable, conversation_busy or agent_not_minted",
                         "schema": {
                             "$ref": "#/definitions/errors.ConflictError"
                         }

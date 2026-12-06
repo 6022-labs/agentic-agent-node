@@ -3104,7 +3104,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.ConflictError'
-          description: conversation_unavailable or agent_not_minted
+          description: conversation_unavailable, conversation_busy or agent_not_minted
         "502":
           content:
             application/json:

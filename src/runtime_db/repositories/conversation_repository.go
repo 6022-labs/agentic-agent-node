@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_db"
@@ -101,10 +102,73 @@ func (r *ConversationRepository) Update(
 	ctx context.Context,
 	conversation *models.Conversation,
 ) (*models.Conversation, error) {
-	if err := r.client.GetDB(ctx).Save(conversation).Error; err != nil {
+	// A rename mid-turn must not overwrite the lease.
+	if err := r.client.GetDB(ctx).Omit("lease_id", "lease_until").Save(conversation).Error; err != nil {
 		return nil, err
 	}
 	return conversation, nil
+}
+
+func (r *ConversationRepository) ClaimLease(
+	ctx context.Context,
+	id string,
+	leaseId string,
+	leaseDuration time.Duration,
+) (bool, error) {
+	now := r.now()
+	// UpdateColumns: a lease must not touch updated_at.
+	err := r.client.GetDB(ctx).
+		Model(&models.Conversation{}).
+		Where("id = ? AND (lease_id IS NULL OR lease_until IS NULL OR lease_until < ?)", id, now).
+		UpdateColumns(map[string]any{"lease_id": leaseId, "lease_until": now.Add(leaseDuration)}).
+		Error
+	if err != nil {
+		return false, err
+	}
+	return r.heldBy(ctx, id, leaseId)
+}
+
+func (r *ConversationRepository) RenewLease(
+	ctx context.Context,
+	id string,
+	leaseId string,
+	leaseDuration time.Duration,
+) (bool, error) {
+	err := r.client.GetDB(ctx).
+		Model(&models.Conversation{}).
+		Where("id = ? AND lease_id = ?", id, leaseId).
+		UpdateColumns(map[string]any{"lease_until": r.now().Add(leaseDuration)}).
+		Error
+	if err != nil {
+		return false, err
+	}
+	return r.heldBy(ctx, id, leaseId)
+}
+
+// heldBy reads the lease back: mysql reports an unchanged row as unaffected.
+func (r *ConversationRepository) heldBy(ctx context.Context, id string, leaseId string) (bool, error) {
+	conversation, err := r.GetById(ctx, id)
+	if err != nil || conversation == nil {
+		return false, err
+	}
+	return conversation.LeaseId != nil && *conversation.LeaseId == leaseId, nil
+}
+
+func (r *ConversationRepository) ReleaseLease(ctx context.Context, id string, leaseId string) error {
+	return r.client.GetDB(ctx).
+		Model(&models.Conversation{}).
+		Where("id = ? AND lease_id = ?", id, leaseId).
+		UpdateColumns(map[string]any{"lease_id": nil, "lease_until": nil}).
+		Error
+}
+
+func (r *ConversationRepository) now() time.Time {
+	return r.normalize(time.Now())
+}
+
+// normalize keeps one zone and whole seconds: sqlite compares datetimes as text.
+func (r *ConversationRepository) normalize(t time.Time) time.Time {
+	return t.UTC().Truncate(time.Second)
 }
 
 func (r *ConversationRepository) ListByAgentId(

@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models"
 	"github.com/google/uuid"
@@ -32,7 +33,13 @@ type ConversationRepositoryInterface interface {
 		name string,
 		excludedId *string,
 	) (bool, error)
-	// Update persists the whole head.
+	// ClaimLease leases a free or expired head to leaseId; false when taken or absent.
+	ClaimLease(ctx context.Context, id string, leaseId string, leaseDuration time.Duration) (bool, error)
+	// RenewLease extends leaseId's own lease only, so a late renewal cannot revive a released one.
+	RenewLease(ctx context.Context, id string, leaseId string, leaseDuration time.Duration) (bool, error)
+	// ReleaseLease frees the head only while leaseId holds it.
+	ReleaseLease(ctx context.Context, id string, leaseId string) error
+	// Update persists the whole head but its lease.
 	Update(ctx context.Context, conversation *models.Conversation) (*models.Conversation, error)
 	// ListByAgentId lists newest first; nil callerId, offset or limit means unscoped/unbounded.
 	ListByAgentId(

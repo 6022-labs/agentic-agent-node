@@ -5,6 +5,7 @@ import (
 	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/metrics/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/settings"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/use_cases"
 	"go.uber.org/dig"
 )
@@ -14,6 +15,10 @@ func AddAgentKnowledgeConfiguration(container *dig.Container) {
 		metrics.NewKnowledgeMetrics,
 		dig.As(new(metrics_interfaces.KnowledgeMetricsInterface)),
 	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(settings.NewConversationSettings); err != nil {
 		panic(err)
 	}
 
@@ -41,6 +46,13 @@ func AddAgentKnowledgeConfiguration(container *dig.Container) {
 	if err := container.Provide(
 		services.NewConversationResolver,
 		dig.As(new(interfaces.ConversationResolverInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
+		services.NewConversationTurnGuard,
+		dig.As(new(interfaces.ConversationTurnGuardInterface)),
 	); err != nil {
 		panic(err)
 	}
