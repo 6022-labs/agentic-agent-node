@@ -10,6 +10,7 @@
 package services_mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	models "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
@@ -42,30 +43,30 @@ func (m *MockAnthropicMessagesStandardChatCompletionRequesterInterface) EXPECT()
 }
 
 // ChatCompletion mocks base method.
-func (m *MockAnthropicMessagesStandardChatCompletionRequesterInterface) ChatCompletion(baseUrl, apiKey string, hasDirectAccessToMcp bool, llmConnection *models.LLMConnection, selfTools []*models.Tool, mcpTools map[*models.MCPConnection][]*models.Tool, messages []*interfaces.ChatCompletionMessage, maxOutputTokens *int) (*interfaces.LLMCompletion, error) {
+func (m *MockAnthropicMessagesStandardChatCompletionRequesterInterface) ChatCompletion(ctx context.Context, baseUrl, apiKey string, hasDirectAccessToMcp bool, llmConnection *models.LLMConnection, selfTools []*models.Tool, mcpTools map[*models.MCPConnection][]*models.Tool, messages []*interfaces.ChatCompletionMessage, maxOutputTokens *int) (*interfaces.LLMCompletion, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ChatCompletion", baseUrl, apiKey, hasDirectAccessToMcp, llmConnection, selfTools, mcpTools, messages, maxOutputTokens)
+	ret := m.ctrl.Call(m, "ChatCompletion", ctx, baseUrl, apiKey, hasDirectAccessToMcp, llmConnection, selfTools, mcpTools, messages, maxOutputTokens)
 	ret0, _ := ret[0].(*interfaces.LLMCompletion)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ChatCompletion indicates an expected call of ChatCompletion.
-func (mr *MockAnthropicMessagesStandardChatCompletionRequesterInterfaceMockRecorder) ChatCompletion(baseUrl, apiKey, hasDirectAccessToMcp, llmConnection, selfTools, mcpTools, messages, maxOutputTokens any) *gomock.Call {
+func (mr *MockAnthropicMessagesStandardChatCompletionRequesterInterfaceMockRecorder) ChatCompletion(ctx, baseUrl, apiKey, hasDirectAccessToMcp, llmConnection, selfTools, mcpTools, messages, maxOutputTokens any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChatCompletion", reflect.TypeOf((*MockAnthropicMessagesStandardChatCompletionRequesterInterface)(nil).ChatCompletion), baseUrl, apiKey, hasDirectAccessToMcp, llmConnection, selfTools, mcpTools, messages, maxOutputTokens)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChatCompletion", reflect.TypeOf((*MockAnthropicMessagesStandardChatCompletionRequesterInterface)(nil).ChatCompletion), ctx, baseUrl, apiKey, hasDirectAccessToMcp, llmConnection, selfTools, mcpTools, messages, maxOutputTokens)
 }
 
 // Probe mocks base method.
-func (m *MockAnthropicMessagesStandardChatCompletionRequesterInterface) Probe(baseUrl, apiKey string, llmConnection *models.LLMConnection) error {
+func (m *MockAnthropicMessagesStandardChatCompletionRequesterInterface) Probe(ctx context.Context, baseUrl, apiKey string, llmConnection *models.LLMConnection) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Probe", baseUrl, apiKey, llmConnection)
+	ret := m.ctrl.Call(m, "Probe", ctx, baseUrl, apiKey, llmConnection)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Probe indicates an expected call of Probe.
-func (mr *MockAnthropicMessagesStandardChatCompletionRequesterInterfaceMockRecorder) Probe(baseUrl, apiKey, llmConnection any) *gomock.Call {
+func (mr *MockAnthropicMessagesStandardChatCompletionRequesterInterfaceMockRecorder) Probe(ctx, baseUrl, apiKey, llmConnection any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Probe", reflect.TypeOf((*MockAnthropicMessagesStandardChatCompletionRequesterInterface)(nil).Probe), baseUrl, apiKey, llmConnection)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Probe", reflect.TypeOf((*MockAnthropicMessagesStandardChatCompletionRequesterInterface)(nil).Probe), ctx, baseUrl, apiKey, llmConnection)
 }

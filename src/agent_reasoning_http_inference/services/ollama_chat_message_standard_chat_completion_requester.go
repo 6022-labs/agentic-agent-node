@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/models"
@@ -14,6 +15,7 @@ import (
 
 type OllamaChatMessageStandardChatCompletionRequesterInterface interface {
 	ChatCompletion(
+		ctx context.Context,
 		baseUrl string,
 		llmConnection *models.LLMConnection,
 		selfTools []*models.Tool,
@@ -22,7 +24,7 @@ type OllamaChatMessageStandardChatCompletionRequesterInterface interface {
 		maxOutputTokens *int,
 	) (*interfaces.LLMCompletion, error)
 
-	Probe(baseUrl string, llmConnection *models.LLMConnection) error
+	Probe(ctx context.Context, baseUrl string, llmConnection *models.LLMConnection) error
 }
 
 type OllamaChatMessageStandardChatCompletionRequester struct {
@@ -41,6 +43,7 @@ func NewOllamaChatMessageStandardChatCompletionRequester(
 }
 
 func (r *OllamaChatMessageStandardChatCompletionRequester) ChatCompletion(
+	ctx context.Context,
 	baseUrl string,
 	llmConnection *models.LLMConnection,
 	selfTools []*models.Tool,
@@ -72,7 +75,7 @@ func (r *OllamaChatMessageStandardChatCompletionRequester) ChatCompletion(
 
 	r.logger.Debug("Request to Chat Message endpoint")
 
-	response, err := r.ollamaChatMessageClient.ChatMessage(baseUrl, externalRequest)
+	response, err := r.ollamaChatMessageClient.ChatMessage(ctx, baseUrl, externalRequest)
 	if err != nil {
 		return nil, err
 	}
@@ -121,6 +124,7 @@ func (r *OllamaChatMessageStandardChatCompletionRequester) ChatCompletion(
 }
 
 func (r *OllamaChatMessageStandardChatCompletionRequester) Probe(
+	ctx context.Context,
 	baseUrl string,
 	llmConnection *models.LLMConnection,
 ) error {
@@ -134,7 +138,7 @@ func (r *OllamaChatMessageStandardChatCompletionRequester) Probe(
 		},
 	}
 
-	_, err := r.ollamaChatMessageClient.ChatMessage(baseUrl, request)
+	_, err := r.ollamaChatMessageClient.ChatMessage(ctx, baseUrl, request)
 	return err
 }
 

@@ -1,6 +1,7 @@
 package services_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -68,8 +69,8 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingAnthropicMessagesStandardChatCompletionTestingSuite) {
 			suite.mockAnthropicMessagesClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
 					if assert.Len(t, request.McpServers, 1) {
 						assert.Equal(t, mcpConnection.Url, request.McpServers[0].Url)
 					}
@@ -93,6 +94,7 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 			initSuite(suite)
 
 			result, err := suite.sut.ChatCompletion(
+				context.Background(),
 				baseUrl,
 				apiKey,
 				true,
@@ -118,8 +120,8 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingAnthropicMessagesStandardChatCompletionTestingSuite) {
 			suite.mockAnthropicMessagesClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
 					// Self tools must never become an mcp_server, even in direct-MCP mode.
 					assert.Nil(t, request.McpServers)
 					if assert.Len(t, request.Tools, 1) {
@@ -146,7 +148,17 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingAnthropicMessagesStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, true, llmConnection, selfTools, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				true,
+				llmConnection,
+				selfTools,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			assert.NotNil(t, result)
 		})
@@ -160,8 +172,8 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingAnthropicMessagesStandardChatCompletionTestingSuite) {
 			suite.mockAnthropicMessagesClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
 					assert.Equal(t, llmConnection.Model, request.Model)
 					if assert.Len(t, request.System, 1) {
 						assert.Equal(t, "you are helpful", request.System[0].Text)
@@ -189,7 +201,17 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingAnthropicMessagesStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, false, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				false,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Equal(t, []string{expectedContent}, result.Texts)
@@ -204,8 +226,8 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingAnthropicMessagesStandardChatCompletionTestingSuite) {
 			suite.mockAnthropicMessagesClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, _ *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, _ *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
 					first := "first"
 					second := "second"
 					id := "mcptoolu_1"
@@ -236,7 +258,17 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingAnthropicMessagesStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, false, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				false,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Equal(t, []string{"first", "second"}, result.Texts)
@@ -262,8 +294,8 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingAnthropicMessagesStandardChatCompletionTestingSuite) {
 			suite.mockAnthropicMessagesClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
 					if assert.Len(t, request.Tools, 1) {
 						assert.Equal(t, functionName, request.Tools[0].Name)
 					}
@@ -288,7 +320,17 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingAnthropicMessagesStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, false, llmConnection, nil, mcpTools, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				false,
+				llmConnection,
+				nil,
+				mcpTools,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) && assert.Len(t, result.ToolCalls, 1) {
 				assert.Equal(t, "tool_1", result.ToolCalls[0].Id)
@@ -308,8 +350,8 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingAnthropicMessagesStandardChatCompletionTestingSuite, serverName string) {
 			suite.mockAnthropicMessagesClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, _ *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, _ *external_models.ExternalAnthropicMessagesStandardRequest) (*external_models.ExternalAnthropicMessagesStandardResponse, error) {
 					id := "mcptoolu_1"
 					name := "get"
 					label := serverName
@@ -343,6 +385,7 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 				initSuite(suite, "normalized-weather")
 
 				result, err := suite.sut.ChatCompletion(
+					context.Background(),
 					baseUrl,
 					apiKey,
 					true,
@@ -369,6 +412,7 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 				initSuite(suite, "weather")
 
 				result, err := suite.sut.ChatCompletion(
+					context.Background(),
 					baseUrl,
 					apiKey,
 					true,
@@ -398,7 +442,7 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingAnthropicMessagesStandardChatCompletionTestingSuite) {
 			suite.mockAnthropicMessagesClient.
 				EXPECT().
-				Messages(baseUrl, apiKey, gomock.Any()).
+				Messages(gomock.Any(), baseUrl, apiKey, gomock.Any()).
 				Return(&external_models.ExternalAnthropicMessagesStandardResponse{
 					ExternalAnthropicMessagesStandardMessage: external_models.ExternalAnthropicMessagesStandardMessage{
 						Role:       "assistant",
@@ -414,7 +458,17 @@ func TestWhenRequestingAnthropicMessagesStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingAnthropicMessagesStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, false, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				false,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Empty(t, result.Texts)

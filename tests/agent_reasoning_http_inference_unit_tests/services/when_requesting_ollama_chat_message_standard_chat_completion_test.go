@@ -1,6 +1,7 @@
 package services_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -60,7 +61,7 @@ func TestWhenRequestingOllamaChatMessageStandardChatCompletion(t *testing.T) {
 
 		initSuite := func(suite *WhenRequestingOllamaChatMessageStandardChatCompletionTestingSuite) {
 			suite.mockOllamaClient.EXPECT().
-				ChatMessage(baseUrl, gomock.Any()).
+				ChatMessage(gomock.Any(), baseUrl, gomock.Any()).
 				Return(&external_models.ExternalOllamaChatMessageStandardResponse{
 					Model: llmConnection.Model,
 					Message: external_models.ExternalOllamaChatMessageStandardMessage{
@@ -77,7 +78,15 @@ func TestWhenRequestingOllamaChatMessageStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingOllamaChatMessageStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.Nil(t, result)
 			assert.ErrorContains(t, err, "ollama returned empty content")
 			assert.ErrorContains(t, err, doneReason)
@@ -92,8 +101,8 @@ func TestWhenRequestingOllamaChatMessageStandardChatCompletion(t *testing.T) {
 
 		initSuite := func(suite *WhenRequestingOllamaChatMessageStandardChatCompletionTestingSuite) {
 			suite.mockOllamaClient.EXPECT().
-				ChatMessage(baseUrl, gomock.Any()).
-				DoAndReturn(func(_ string, request *external_models.ExternalOllamaChatMessageStandardRequest) (*external_models.ExternalOllamaChatMessageStandardResponse, error) {
+				ChatMessage(gomock.Any(), baseUrl, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, request *external_models.ExternalOllamaChatMessageStandardRequest) (*external_models.ExternalOllamaChatMessageStandardResponse, error) {
 					if assert.Len(t, request.Tools, 1) {
 						assert.Equal(t, "self_get_identity", request.Tools[0].Function.Name)
 						// Must serialize required as [], not the invalid "required":null.
@@ -117,7 +126,15 @@ func TestWhenRequestingOllamaChatMessageStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingOllamaChatMessageStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, llmConnection, selfTools, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				llmConnection,
+				selfTools,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			assert.NotNil(t, result)
 		})
@@ -130,8 +147,8 @@ func TestWhenRequestingOllamaChatMessageStandardChatCompletion(t *testing.T) {
 
 		initSuite := func(suite *WhenRequestingOllamaChatMessageStandardChatCompletionTestingSuite) {
 			suite.mockOllamaClient.EXPECT().
-				ChatMessage(baseUrl, gomock.Any()).
-				DoAndReturn(func(_ string, request *external_models.ExternalOllamaChatMessageStandardRequest) (*external_models.ExternalOllamaChatMessageStandardResponse, error) {
+				ChatMessage(gomock.Any(), baseUrl, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, request *external_models.ExternalOllamaChatMessageStandardRequest) (*external_models.ExternalOllamaChatMessageStandardResponse, error) {
 					assert.Equal(t, llmConnection.Model, request.Model)
 					if assert.Len(t, request.Messages, 1) {
 						assert.Equal(t, "user", request.Messages[0].Role)
@@ -155,7 +172,15 @@ func TestWhenRequestingOllamaChatMessageStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingOllamaChatMessageStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Equal(t, []string{expectedContent}, result.Texts)
@@ -180,7 +205,7 @@ func TestWhenRequestingOllamaChatMessageStandardChatCompletion(t *testing.T) {
 
 		initSuite := func(suite *WhenRequestingOllamaChatMessageStandardChatCompletionTestingSuite) {
 			suite.mockOllamaClient.EXPECT().
-				ChatMessage(baseUrl, gomock.Any()).
+				ChatMessage(gomock.Any(), baseUrl, gomock.Any()).
 				Return(&external_models.ExternalOllamaChatMessageStandardResponse{
 					Model: llmConnection.Model,
 					Message: external_models.ExternalOllamaChatMessageStandardMessage{
@@ -203,7 +228,15 @@ func TestWhenRequestingOllamaChatMessageStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingOllamaChatMessageStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, llmConnection, nil, mcpTools, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				llmConnection,
+				nil,
+				mcpTools,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) && assert.Len(t, result.ToolCalls, 1) {
 				assert.Equal(t, functionName, result.ToolCalls[0].Id)

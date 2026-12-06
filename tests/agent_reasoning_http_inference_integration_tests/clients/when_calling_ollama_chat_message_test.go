@@ -1,9 +1,12 @@
 package clients_test
 
 import (
+	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/clients"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/models"
@@ -53,6 +56,7 @@ func TestWhenCallingOllamaChatMessage(t *testing.T) {
 			defer WhenCallingOllamaChatMessageAfterEach(suite)
 
 			_, err := suite.sut.ChatMessage(
+				context.Background(),
 				suite.server.URL,
 				&models.ExternalOllamaChatMessageStandardRequest{Model: "llama3"},
 			)
@@ -82,6 +86,7 @@ func TestWhenCallingOllamaChatMessage(t *testing.T) {
 			defer WhenCallingOllamaChatMessageAfterEach(suite)
 
 			res, err := suite.sut.ChatMessage(
+				context.Background(),
 				suite.server.URL,
 				&models.ExternalOllamaChatMessageStandardRequest{Model: "llama3"},
 			)
@@ -91,6 +96,37 @@ func TestWhenCallingOllamaChatMessage(t *testing.T) {
 			assert.Empty(t, seenAuth)
 			assert.Equal(t, "llama3", res.Model)
 			assert.Equal(t, "hi", res.Message.Content)
+		})
+	})
+
+	t.Run("Given the context is canceled while the upstream answers", func(t *testing.T) {
+		t.Parallel()
+
+		handler := func(_ http.ResponseWriter, r *http.Request) {
+			// The server notices a client hang-up only once the body is read.
+			_, _ = io.Copy(io.Discard, r.Body)
+			select {
+			case <-r.Context().Done():
+			case <-time.After(2 * time.Second):
+			}
+		}
+
+		t.Run("Should abort the call with context.Canceled", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCallingOllamaChatMessageBeforeEach(t, handler)
+			defer WhenCallingOllamaChatMessageAfterEach(suite)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			time.AfterFunc(50*time.Millisecond, cancel)
+
+			_, err := suite.sut.ChatMessage(
+				ctx,
+				suite.server.URL,
+				&models.ExternalOllamaChatMessageStandardRequest{Model: "llama3"},
+			)
+
+			assert.ErrorIs(t, err, context.Canceled)
 		})
 	})
 }

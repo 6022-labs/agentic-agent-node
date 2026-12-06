@@ -1,6 +1,7 @@
 package services_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -65,8 +66,8 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingOpenAIResponsesStandardChatCompletionTestingSuite) {
 			suite.mockOpenAIResponsesClient.
 				EXPECT().
-				Responses(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
+				Responses(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
 					if assert.Len(t, request.Tools, 1) {
 						assert.Equal(t, "mcp", request.Tools[0].Type)
 					}
@@ -93,6 +94,7 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 			initSuite(suite)
 
 			result, err := suite.sut.ChatCompletion(
+				context.Background(),
 				baseUrl,
 				apiKey,
 				true,
@@ -119,8 +121,8 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingOpenAIResponsesStandardChatCompletionTestingSuite) {
 			suite.mockOpenAIResponsesClient.
 				EXPECT().
-				Responses(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
+				Responses(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
 					// The remote connection goes provider-direct; self tools stay function tools.
 					if assert.Len(t, request.Tools, 2) {
 						assert.Equal(t, "mcp", request.Tools[0].Type)
@@ -151,6 +153,7 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 			initSuite(suite)
 
 			result, err := suite.sut.ChatCompletion(
+				context.Background(),
 				baseUrl,
 				apiKey,
 				true,
@@ -173,8 +176,8 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingOpenAIResponsesStandardChatCompletionTestingSuite) {
 			suite.mockOpenAIResponsesClient.
 				EXPECT().
-				Responses(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
+				Responses(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
 					assert.Equal(t, llmConnection.Model, request.Model)
 					if assert.Len(t, request.Input, 1) {
 						assert.Equal(t, "message", request.Input[0].Type)
@@ -206,7 +209,17 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingOpenAIResponsesStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, false, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				false,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Equal(t, []string{expectedContent}, result.Texts)
@@ -220,8 +233,8 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingOpenAIResponsesStandardChatCompletionTestingSuite) {
 			suite.mockOpenAIResponsesClient.
 				EXPECT().
-				Responses(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, _ *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
+				Responses(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, _ *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
 					assistantRole := "assistant"
 					return &external_models.ExternalOpenAIResponsesStandardResponse{
 						Output: []external_models.ExternalOpenAIResponsesStandardResponseOutput{
@@ -244,7 +257,17 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingOpenAIResponsesStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, false, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				false,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Equal(t, []string{"first", "second"}, result.Texts)
@@ -271,8 +294,8 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingOpenAIResponsesStandardChatCompletionTestingSuite) {
 			suite.mockOpenAIResponsesClient.
 				EXPECT().
-				Responses(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, request *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
+				Responses(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, request *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
 					if assert.Len(t, request.Tools, 1) {
 						assert.Equal(t, "function", request.Tools[0].Type)
 						if assert.NotNil(t, request.Tools[0].Name) {
@@ -301,7 +324,17 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingOpenAIResponsesStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, false, llmConnection, nil, mcpTools, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				false,
+				llmConnection,
+				nil,
+				mcpTools,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) && assert.Len(t, result.ToolCalls, 1) {
 				assert.Equal(t, "call_1", result.ToolCalls[0].Id)
@@ -322,8 +355,8 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingOpenAIResponsesStandardChatCompletionTestingSuite, serverLabel string) {
 			suite.mockOpenAIResponsesClient.
 				EXPECT().
-				Responses(baseUrl, apiKey, gomock.Any()).
-				DoAndReturn(func(_ string, _ string, _ *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
+				Responses(gomock.Any(), baseUrl, apiKey, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, _ string, _ *external_models.ExternalOpenAIResponsesStandardRequest) (*external_models.ExternalOpenAIResponsesStandardResponse, error) {
 					name := "get"
 					label := serverLabel
 					output := `{"temp":"20"}`
@@ -360,6 +393,7 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 				initSuite(suite, "normalized-weather")
 
 				result, err := suite.sut.ChatCompletion(
+					context.Background(),
 					baseUrl,
 					apiKey,
 					true,
@@ -386,6 +420,7 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 				initSuite(suite, "weather")
 
 				result, err := suite.sut.ChatCompletion(
+					context.Background(),
 					baseUrl,
 					apiKey,
 					true,
@@ -413,7 +448,7 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 		initSuite := func(suite *WhenRequestingOpenAIResponsesStandardChatCompletionTestingSuite) {
 			suite.mockOpenAIResponsesClient.
 				EXPECT().
-				Responses(baseUrl, apiKey, gomock.Any()).
+				Responses(gomock.Any(), baseUrl, apiKey, gomock.Any()).
 				Return(&external_models.ExternalOpenAIResponsesStandardResponse{
 					Status: "incomplete",
 					Output: []external_models.ExternalOpenAIResponsesStandardResponseOutput{},
@@ -426,7 +461,17 @@ func TestWhenRequestingOpenAIResponsesStandardChatCompletion(t *testing.T) {
 			suite := WhenRequestingOpenAIResponsesStandardChatCompletionBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.ChatCompletion(baseUrl, apiKey, false, llmConnection, nil, nil, messages, nil)
+			result, err := suite.sut.ChatCompletion(
+				context.Background(),
+				baseUrl,
+				apiKey,
+				false,
+				llmConnection,
+				nil,
+				nil,
+				messages,
+				nil,
+			)
 			assert.NoError(t, err)
 			if assert.NotNil(t, result) {
 				assert.Empty(t, result.Texts)

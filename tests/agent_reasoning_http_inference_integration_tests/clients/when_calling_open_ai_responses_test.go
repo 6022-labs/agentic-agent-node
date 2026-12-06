@@ -1,10 +1,12 @@
 package clients_test
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/clients"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning_http_inference/models"
@@ -55,6 +57,7 @@ func TestWhenCallingOpenAIResponses(t *testing.T) {
 			defer WhenCallingOpenAIResponsesAfterEach(suite)
 
 			_, err := suite.sut.Responses(
+				context.Background(),
 				suite.server.URL,
 				"sk",
 				&models.ExternalOpenAIResponsesStandardRequest{Model: "gpt-4o"},
@@ -81,6 +84,7 @@ func TestWhenCallingOpenAIResponses(t *testing.T) {
 			defer WhenCallingOpenAIResponsesAfterEach(suite)
 
 			_, err := suite.sut.Responses(
+				context.Background(),
 				suite.server.URL,
 				"sk",
 				&models.ExternalOpenAIResponsesStandardRequest{Model: "gpt-4o"},
@@ -114,6 +118,7 @@ func TestWhenCallingOpenAIResponses(t *testing.T) {
 			defer WhenCallingOpenAIResponsesAfterEach(suite)
 
 			res, err := suite.sut.Responses(
+				context.Background(),
 				suite.server.URL,
 				"sk-secret",
 				&models.ExternalOpenAIResponsesStandardRequest{
@@ -126,6 +131,38 @@ func TestWhenCallingOpenAIResponses(t *testing.T) {
 			assert.Equal(t, "Bearer sk-secret", seenAuth)
 			assert.Contains(t, string(seenBody), `"model":"gpt-4o"`)
 			assert.Equal(t, "resp-1", res.ID)
+		})
+	})
+
+	t.Run("Given the context is canceled while the upstream answers", func(t *testing.T) {
+		t.Parallel()
+
+		handler := func(_ http.ResponseWriter, r *http.Request) {
+			// The server notices a client hang-up only once the body is read.
+			_, _ = io.Copy(io.Discard, r.Body)
+			select {
+			case <-r.Context().Done():
+			case <-time.After(2 * time.Second):
+			}
+		}
+
+		t.Run("Should abort the call with context.Canceled", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCallingOpenAIResponsesBeforeEach(t, handler)
+			defer WhenCallingOpenAIResponsesAfterEach(suite)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			time.AfterFunc(50*time.Millisecond, cancel)
+
+			_, err := suite.sut.Responses(
+				ctx,
+				suite.server.URL,
+				"sk",
+				&models.ExternalOpenAIResponsesStandardRequest{Model: "gpt-4o"},
+			)
+
+			assert.ErrorIs(t, err, context.Canceled)
 		})
 	})
 }
