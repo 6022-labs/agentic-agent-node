@@ -7,9 +7,12 @@ import (
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_job/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_job/models/enums"
+	job_repositories "github.com/6022-labs/agentic-agent-node/src/agent_job/repositories"
+	knowledge_enums "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_db"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -37,6 +40,29 @@ func (r *JobRepository) Create(ctx context.Context, job *models.Job) error {
 	return r.client.GetDB(ctx).Create(job).Error
 }
 
+func (r *JobRepository) CreateOnce(ctx context.Context, job *models.Job) (*models.Job, bool, error) {
+	if job.RunAfter.IsZero() {
+		job.RunAfter = time.Now()
+	}
+	job.RunAfter = r.normalize(job.RunAfter)
+	// Owner queries sort on updated_at: it must match later updates' zone and precision.
+	job.CreatedAt = r.now()
+	job.UpdatedAt = job.CreatedAt
+	result := r.client.GetDB(ctx).Clauses(r.skipDuplicate()).Create(job)
+	if result.Error != nil {
+		return nil, false, result.Error
+	}
+	if result.RowsAffected == 1 {
+		return job, true, nil
+	}
+
+	var existing models.Job
+	if err := r.client.GetDB(ctx).First(&existing, "id = ?", job.Id).Error; err != nil {
+		return nil, false, err
+	}
+	return &existing, false, nil
+}
+
 func (r *JobRepository) GetById(ctx context.Context, id string) (*models.Job, error) {
 	var entity models.Job
 	err := r.client.GetDB(ctx).First(&entity, "id = ?", id).Error
@@ -47,6 +73,41 @@ func (r *JobRepository) GetById(ctx context.Context, id string) (*models.Job, er
 		return nil, err
 	}
 	return &entity, nil
+}
+
+func (r *JobRepository) GetByOwner(ctx context.Context, id string, ownerId string) (*models.Job, error) {
+	var entity models.Job
+	err := r.client.GetDB(ctx).First(&entity, "id = ? AND owner_id = ?", id, ownerId).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &entity, nil
+}
+
+func (r *JobRepository) ListByOwner(
+	ctx context.Context,
+	filter *job_repositories.JobOwnerFilter,
+	offset int,
+	limit int,
+) ([]models.Job, error) {
+	var jobs []models.Job
+	err := r.byOwner(ctx, filter).
+		Order("updated_at DESC").
+		Order("id DESC").
+		Offset(offset).
+		Limit(limit).
+		Find(&jobs).
+		Error
+	return jobs, err
+}
+
+func (r *JobRepository) CountByOwner(ctx context.Context, filter *job_repositories.JobOwnerFilter) (int64, error) {
+	var count int64
+	err := r.byOwner(ctx, filter).Count(&count).Error
+	return count, err
 }
 
 func (r *JobRepository) ClaimNext(
@@ -96,7 +157,8 @@ func (r *JobRepository) RenewLease(
 	leaseDuration time.Duration,
 ) (*models.Job, error) {
 	now := r.now()
-	err := r.leased(ctx, job).Updates(map[string]any{"lease_until": now.Add(leaseDuration), "updated_at": now}).Error
+	// UpdateColumns keeps updated_at, A2A's status time: a renewal is no status change.
+	err := r.leased(ctx, job).UpdateColumns(map[string]any{"lease_until": now.Add(leaseDuration)}).Error
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +205,8 @@ func (r *JobRepository) RequestCancel(ctx context.Context, id string) (bool, err
 	err = r.client.GetDB(ctx).
 		Model(&models.Job{}).
 		Where("id = ? AND state IN ?", id, []enums.JobState{enums.JobStateSubmitted, enums.JobStateWorking}).
-		Updates(map[string]any{"cancel_requested": true, "updated_at": now}).
+		// A flag is no status change: updated_at stays.
+		UpdateColumns(map[string]any{"cancel_requested": true}).
 		Error
 	if err != nil {
 		return false, err
@@ -164,6 +227,32 @@ func (r *JobRepository) isFinished(job *models.Job) bool {
 	return job.State == enums.JobStateCompleted ||
 		job.State == enums.JobStateFailed ||
 		job.State == enums.JobStateCanceled
+}
+
+func (r *JobRepository) byOwner(ctx context.Context, filter *job_repositories.JobOwnerFilter) *gorm.DB {
+	query := r.client.GetDB(ctx).
+		Model(&models.Job{}).
+		Where("kind = ? AND owner_id = ?", filter.Kind, filter.OwnerId)
+	if filter.ConversationId != nil {
+		query = query.Where("conversation_id = ?", *filter.ConversationId)
+	}
+	if filter.State != nil {
+		query = query.Where("state = ?", *filter.State)
+	}
+	if filter.UpdatedAfter != nil {
+		query = query.Where("updated_at >= ?", r.normalize(*filter.UpdatedAfter))
+	}
+	return query
+}
+
+// skipDuplicate makes a duplicate insert affect no row: MySQL's ON DUPLICATE KEY would count one under clientFoundRows.
+func (r *JobRepository) skipDuplicate() clause.Expression {
+	switch r.client.GetDriver() {
+	case knowledge_enums.DatabaseDriverMySQL, knowledge_enums.DatabaseDriverMariaDB:
+		return clause.Insert{Modifier: "IGNORE"}
+	default:
+		return clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoNothing: true}
+	}
 }
 
 // claimable matches due jobs nobody holds, including those whose lease expired.

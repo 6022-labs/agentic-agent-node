@@ -30,9 +30,10 @@ func (c *A2AMessageController) RegisterRoutes(app fiber.Router) {
 }
 
 // @Summary Internal A2A JSON-RPC call
-// @Description JSON-RPC 2.0, A2A v1.0: SendMessage runs one agent turn, settling its payment if any; ListTasks,
-// @Description GetTask and CancelTask answer an agent that keeps no tasks; streaming, push notifications and the
-// @Description extended card are unsupported. JSON-RPC failures come back in response with HTTP 200.
+// @Description JSON-RPC 2.0, A2A v1.0: SendMessage runs one agent turn, settling its payment if any, or queues it as a
+// @Description task with returnImmediately; GetTask, ListTasks and CancelTask serve the caller's own tasks; streaming,
+// @Description push notifications and the extended card are unsupported. JSON-RPC failures come back in response
+// @Description with HTTP 200.
 // @Tags Internal
 // @Accept json
 // @Produce json

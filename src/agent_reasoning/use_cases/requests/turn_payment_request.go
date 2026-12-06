@@ -3,6 +3,8 @@ package requests
 import (
 	"encoding/json"
 
+	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
+
 	"github.com/6022-labs/agentic-agent-node/src/agent_payment/models/enums"
 	payment_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_payment/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
@@ -40,4 +42,12 @@ func (p *TurnPaymentRequest) ToPayment() *payment_interfaces.PaymentReceivePayme
 		Payload:      p.Payload,
 		Requirements: p.Requirements,
 	}
+}
+
+// ToA2ATaskPayment keeps the payment for a task to settle once done.
+func (p *TurnPaymentRequest) ToA2ATaskPayment() *interfaces.A2ATaskPayment {
+	if p == nil {
+		return nil
+	}
+	return &interfaces.A2ATaskPayment{Method: p.Method, Payload: p.Payload, Requirements: p.Requirements}
 }

@@ -11,7 +11,7 @@ import (
 // Job is one unit of background work; its lease names the replica running it.
 type Job struct {
 	Id       string         `gorm:"primaryKey;size:36"`
-	Kind     enums.JobKind  `gorm:"not null;size:64;index:idx_jobs_claim,priority:1"`
+	Kind     enums.JobKind  `gorm:"not null;size:64;index:idx_jobs_claim,priority:1;index:idx_jobs_owner,priority:2"`
 	State    enums.JobState `gorm:"not null;size:16;index:idx_jobs_claim,priority:2"`
 	RunAfter time.Time      `gorm:"not null;index:idx_jobs_claim,priority:3"`
 	// Input and Result are the kind handler's own JSON.
@@ -25,9 +25,12 @@ type Job struct {
 	LeaseId    *string `gorm:"size:36"`
 	LeaseUntil *time.Time
 	FinishedAt *time.Time `gorm:"index:idx_jobs_finished_at"`
+	// OwnerId alone may read the job.
+	OwnerId        *string `gorm:"size:128;index:idx_jobs_owner,priority:1"`
+	ConversationId *string `gorm:"size:128"`
 
 	CreatedAt time.Time `gorm:"not null"`
-	UpdatedAt time.Time `gorm:"not null"`
+	UpdatedAt time.Time `gorm:"not null;index:idx_jobs_owner,priority:3"`
 }
 
 func (Job) TableName() string {

@@ -6,6 +6,11 @@ definitions:
         type: string
       messageId:
         type: string
+      metadata:
+        additionalProperties: {}
+        description: Metadata carries extension data, such as a2a-x402's payment status
+          and receipts.
+        type: object
       parts:
         items:
           $ref: '#/definitions/a2a.Part'
@@ -43,10 +48,26 @@ definitions:
     - MethodGetExtendedAgentCard
   a2a.Params:
     properties:
+      configuration:
+        $ref: '#/definitions/a2a.SendMessageConfiguration'
+      contextId:
+        type: string
+      id:
+        description: Id names the task of GetTask and CancelTask.
+        type: string
+      includeArtifacts:
+        type: boolean
       message:
         $ref: '#/definitions/a2a.Message'
       pageSize:
         type: integer
+      pageToken:
+        type: string
+      status:
+        type: string
+      statusTimestampAfter:
+        description: StatusTimestampAfter and IncludeArtifacts are ListTasks params.
+        type: string
     type: object
   a2a.Part:
     properties:
@@ -76,6 +97,11 @@ definitions:
       jsonrpc:
         type: string
       result: {}
+    type: object
+  a2a.SendMessageConfiguration:
+    properties:
+      returnImmediately:
+        type: boolean
     type: object
   enums.AssetTransferMethod:
     enum:
@@ -285,7 +311,7 @@ definitions:
       payment:
         allOf:
         - $ref: '#/definitions/requests.TurnPaymentRequest'
-        description: Payment is settled only by a SendMessage turn that succeeds.
+        description: Payment settles only once a SendMessage turn succeeds.
       request:
         $ref: '#/definitions/a2a.Request'
     type: object
@@ -651,17 +677,17 @@ definitions:
   responses.HandleA2AMessageResponse:
     properties:
       paymentReceipt:
-        description: 'PaymentReceipt is in its method''s shape (x402: a SettleResponse);
-          paid turns only.'
+        description: PaymentReceipt is the settle response of a paid turn that ran;
+          a task settles later.
         type: object
       response:
         allOf:
         - $ref: '#/definitions/a2a.Response'
-        description: Response's Result is a SendMessageResult or a ListTasksResult;
-          a failed call carries a JSON-RPC error instead.
+        description: Response holds a SendMessageResult, a Task or a ListTasksResult,
+          or a JSON-RPC error.
       turnServed:
-        description: TurnServed is true only when the call ran an agent turn, the
-          one call a payment may settle.
+        description: 'TurnServed means the call ran or queued a turn: only those are
+          paid for.'
         type: boolean
     type: object
   responses.KeyValue:
@@ -1024,9 +1050,10 @@ paths:
       consumes:
       - application/json
       description: |-
-        JSON-RPC 2.0, A2A v1.0: SendMessage runs one agent turn, settling its payment if any; ListTasks,
-        GetTask and CancelTask answer an agent that keeps no tasks; streaming, push notifications and the
-        extended card are unsupported. JSON-RPC failures come back in response with HTTP 200.
+        JSON-RPC 2.0, A2A v1.0: SendMessage runs one agent turn, settling its payment if any, or queues it as a
+        task with returnImmediately; GetTask, ListTasks and CancelTask serve the caller's own tasks; streaming,
+        push notifications and the extended card are unsupported. JSON-RPC failures come back in response
+        with HTTP 200.
       parameters:
       - description: A2A protocol version; only 1.0 is served
         in: header

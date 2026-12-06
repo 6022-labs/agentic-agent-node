@@ -22,7 +22,7 @@ const docTemplate = `{
                         "CallerId": []
                     }
                 ],
-                "description": "JSON-RPC 2.0, A2A v1.0: SendMessage runs one agent turn, settling its payment if any; ListTasks,\nGetTask and CancelTask answer an agent that keeps no tasks; streaming, push notifications and the\nextended card are unsupported. JSON-RPC failures come back in response with HTTP 200.",
+                "description": "JSON-RPC 2.0, A2A v1.0: SendMessage runs one agent turn, settling its payment if any, or queues it as a\ntask with returnImmediately; GetTask, ListTasks and CancelTask serve the caller's own tasks; streaming,\npush notifications and the extended card are unsupported. JSON-RPC failures come back in response\nwith HTTP 200.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2234,6 +2234,11 @@ const docTemplate = `{
                 "messageId": {
                     "type": "string"
                 },
+                "metadata": {
+                    "description": "Metadata carries extension data, such as a2a-x402's payment status and receipts.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
                 "parts": {
                     "type": "array",
                     "items": {
@@ -2280,11 +2285,34 @@ const docTemplate = `{
         "a2a.Params": {
             "type": "object",
             "properties": {
+                "configuration": {
+                    "$ref": "#/definitions/a2a.SendMessageConfiguration"
+                },
+                "contextId": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Id names the task of GetTask and CancelTask.",
+                    "type": "string"
+                },
+                "includeArtifacts": {
+                    "type": "boolean"
+                },
                 "message": {
                     "$ref": "#/definitions/a2a.Message"
                 },
                 "pageSize": {
                     "type": "integer"
+                },
+                "pageToken": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "statusTimestampAfter": {
+                    "description": "StatusTimestampAfter and IncludeArtifacts are ListTasks params.",
+                    "type": "string"
                 }
             }
         },
@@ -2330,6 +2358,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "result": {}
+            }
+        },
+        "a2a.SendMessageConfiguration": {
+            "type": "object",
+            "properties": {
+                "returnImmediately": {
+                    "type": "boolean"
+                }
             }
         },
         "enums.AssetTransferMethod": {
@@ -2639,7 +2675,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "payment": {
-                    "description": "Payment is settled only by a SendMessage turn that succeeds.",
+                    "description": "Payment settles only once a SendMessage turn succeeds.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/requests.TurnPaymentRequest"
@@ -3205,11 +3241,11 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "paymentReceipt": {
-                    "description": "PaymentReceipt is in its method's shape (x402: a SettleResponse); paid turns only.",
+                    "description": "PaymentReceipt is the settle response of a paid turn that ran; a task settles later.",
                     "type": "object"
                 },
                 "response": {
-                    "description": "Response's Result is a SendMessageResult or a ListTasksResult; a failed call carries a JSON-RPC error instead.",
+                    "description": "Response holds a SendMessageResult, a Task or a ListTasksResult, or a JSON-RPC error.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/a2a.Response"
@@ -3217,7 +3253,7 @@ const docTemplate = `{
                     ]
                 },
                 "turnServed": {
-                    "description": "TurnServed is true only when the call ran an agent turn, the one call a payment may settle.",
+                    "description": "TurnServed means the call ran or queued a turn: only those are paid for.",
                     "type": "boolean"
                 }
             }

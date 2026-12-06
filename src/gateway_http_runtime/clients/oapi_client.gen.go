@@ -75,11 +75,14 @@ const (
 
 // A2aMessage defines model for a2a.Message.
 type A2aMessage struct {
-	ContextId *string    `json:"contextId,omitempty"`
-	MessageId *string    `json:"messageId,omitempty"`
-	Parts     *[]A2aPart `json:"parts,omitempty"`
-	Role      *string    `json:"role,omitempty"`
-	TaskId    *string    `json:"taskId,omitempty"`
+	ContextId *string `json:"contextId,omitempty"`
+	MessageId *string `json:"messageId,omitempty"`
+
+	// Metadata Metadata carries extension data, such as a2a-x402's payment status and receipts.
+	Metadata *map[string]interface{} `json:"metadata,omitempty"`
+	Parts    *[]A2aPart              `json:"parts,omitempty"`
+	Role     *string                 `json:"role,omitempty"`
+	TaskId   *string                 `json:"taskId,omitempty"`
 }
 
 // A2aMethod defines model for a2a.Method.
@@ -87,8 +90,19 @@ type A2aMethod string
 
 // A2aParams defines model for a2a.Params.
 type A2aParams struct {
-	Message  *A2aMessage `json:"message,omitempty"`
-	PageSize *int        `json:"pageSize,omitempty"`
+	Configuration *A2aSendMessageConfiguration `json:"configuration,omitempty"`
+	ContextId     *string                      `json:"contextId,omitempty"`
+
+	// Id Id names the task of GetTask and CancelTask.
+	Id               *string     `json:"id,omitempty"`
+	IncludeArtifacts *bool       `json:"includeArtifacts,omitempty"`
+	Message          *A2aMessage `json:"message,omitempty"`
+	PageSize         *int        `json:"pageSize,omitempty"`
+	PageToken        *string     `json:"pageToken,omitempty"`
+	Status           *string     `json:"status,omitempty"`
+
+	// StatusTimestampAfter StatusTimestampAfter and IncludeArtifacts are ListTasks params.
+	StatusTimestampAfter *string `json:"statusTimestampAfter,omitempty"`
 }
 
 // A2aPart defines model for a2a.Part.
@@ -107,11 +121,16 @@ type A2aRequest struct {
 	Params  *A2aParams `json:"params,omitempty"`
 }
 
-// A2aResponse Response's Result is a SendMessageResult or a ListTasksResult; a failed call carries a JSON-RPC error instead.
+// A2aResponse Response holds a SendMessageResult, a Task or a ListTasksResult, or a JSON-RPC error.
 type A2aResponse struct {
 	Id      interface{} `json:"id,omitempty"`
 	Jsonrpc *string     `json:"jsonrpc,omitempty"`
 	Result  interface{} `json:"result,omitempty"`
+}
+
+// A2aSendMessageConfiguration defines model for a2a.SendMessageConfiguration.
+type A2aSendMessageConfiguration struct {
+	ReturnImmediately *bool `json:"returnImmediately,omitempty"`
 }
 
 // EnumsAssetTransferMethod defines model for enums.AssetTransferMethod.
@@ -501,13 +520,13 @@ type ResponsesGetAgentIdentityResponse struct {
 
 // ResponsesHandleA2AMessageResponse defines model for responses.HandleA2AMessageResponse.
 type ResponsesHandleA2AMessageResponse struct {
-	// PaymentReceipt PaymentReceipt is in its method's shape (x402: a SettleResponse); paid turns only.
+	// PaymentReceipt PaymentReceipt is the settle response of a paid turn that ran; a task settles later.
 	PaymentReceipt *map[string]interface{} `json:"paymentReceipt,omitempty"`
 
-	// Response Response's Result is a SendMessageResult or a ListTasksResult; a failed call carries a JSON-RPC error instead.
+	// Response Response holds a SendMessageResult, a Task or a ListTasksResult, or a JSON-RPC error.
 	Response *A2aResponse `json:"response,omitempty"`
 
-	// TurnServed TurnServed is true only when the call ran an agent turn, the one call a payment may settle.
+	// TurnServed TurnServed means the call ran or queued a turn: only those are paid for.
 	TurnServed *bool `json:"turnServed,omitempty"`
 }
 
