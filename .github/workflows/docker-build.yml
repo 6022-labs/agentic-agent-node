@@ -6,6 +6,7 @@ on:
       - "Dockerfile"
       - ".dockerignore"
       - "nginx.conf"
+      - "docker-entrypoint.sh"
       - "src/gateway_host/Dockerfile"
       - "src/gateway_host/.dockerignore"
       - "src/runtime_host/Dockerfile"
@@ -48,6 +49,7 @@ jobs:
               - "Dockerfile"
               - ".dockerignore"
               - "nginx.conf"
+              - "docker-entrypoint.sh"
               - &workflow ".github/workflows/docker-build.yml"
             src/gateway_host/Dockerfile:
               - "src/gateway_host/Dockerfile"
