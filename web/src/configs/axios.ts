@@ -1,6 +1,9 @@
 import axios, { type InternalAxiosRequestConfig } from "axios"
 
-import { requestFreshAccessToken } from "@/lib/fresh-access-token"
+import {
+  isAccessTokenDue,
+  requestFreshAccessToken,
+} from "@/lib/fresh-access-token"
 import { decodeJwt, getAccessToken } from "@/lib/session-tokens"
 
 import { config as envConfig } from "./env"
@@ -16,7 +19,14 @@ export const initAxiosDefaults = () => {
   // here would make axios serialize FormData (drafts, image upload) to JSON.
   axios.defaults.baseURL = envConfig.gatewayApiBaseUrl
 
-  axios.interceptors.request.use((config) => {
+  axios.interceptors.request.use(async (config) => {
+    // /auth/* includes the refresh call itself, which waiting on would deadlock.
+    if (
+      !config.headers?.Authorization &&
+      !config.url?.startsWith("/auth/") &&
+      isAccessTokenDue()
+    )
+      await requestFreshAccessToken()
     const jwt = getAccessToken()
     if (jwt && !config.headers?.Authorization) {
       config.headers = config.headers ?? {}

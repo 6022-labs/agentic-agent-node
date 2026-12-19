@@ -1,21 +1,27 @@
 // The mounted session refresh registers here, so a 401 reuses its single refresh path instead of racing it.
-type RefreshNow = () => void
+type SessionRefresh = {
+  refreshNow: () => void
+  // isDue tells whether the access token has expired or is about to.
+  isDue: () => boolean
+}
 
-let refreshNow: RefreshNow | undefined
+let sessionRefresh: SessionRefresh | undefined
 let waiters: Array<(token: string | null) => void> = []
 
-export const registerRefreshNow = (fn: RefreshNow) => {
-  refreshNow = fn
+export const registerSessionRefresh = (refresh: SessionRefresh) => {
+  sessionRefresh = refresh
   return () => {
-    if (refreshNow === fn) refreshNow = undefined
+    if (sessionRefresh === refresh) sessionRefresh = undefined
   }
 }
 
+export const isAccessTokenDue = () => sessionRefresh?.isDue() ?? false
+
 // requestFreshAccessToken resolves with the next access token, or null when the session could not be refreshed.
 export const requestFreshAccessToken = (): Promise<string | null> => {
-  if (!refreshNow) return Promise.resolve(null)
+  if (!sessionRefresh) return Promise.resolve(null)
   const fresh = new Promise<string | null>((resolve) => waiters.push(resolve))
-  refreshNow()
+  sessionRefresh.refreshNow()
   return fresh
 }
 

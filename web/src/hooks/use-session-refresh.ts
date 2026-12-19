@@ -2,7 +2,7 @@ import * as React from "react"
 import axios from "axios"
 
 import {
-  registerRefreshNow,
+  registerSessionRefresh,
   settleFreshAccessToken,
 } from "@/lib/fresh-access-token"
 import { decodeJwt, getSession } from "@/lib/session-tokens"
@@ -32,7 +32,7 @@ type SessionRefreshOptions = {
   onSettled: () => void
 }
 
-// useSessionRefresh trades the stored refresh token for a new access token shortly before the current one expires.
+// useSessionRefresh renews an expiring access token on the next request or when the page is shown again, never on a timer: an idle tab would keep the agent node from sleeping.
 export const useSessionRefresh = ({
   jwt,
   address,
@@ -56,7 +56,7 @@ export const useSessionRefresh = ({
         ? Math.min(REFRESH_LEAD_MS, lifetimeMs / 2)
         : REFRESH_LEAD_MS
     const dueAtMs = exp ? expiresAtMs - leadMs : 0
-    const gatewayNow = () => Date.now() - clockSkewMs.current
+    const isDue = () => Date.now() - clockSkewMs.current >= dueAtMs
     // Set on cleanup so a refresh still in flight can't revive a signed-out session.
     let cancelled = false
     let inFlight = false
@@ -67,6 +67,7 @@ export const useSessionRefresh = ({
       attempts += 1
       inFlight = true
       let settled = true
+      let retryingSoon = false
       let fresh: string | null = null
       // Read at call time: another tab may have rotated it; never spend a token stored for another address.
       const session = getSession()
@@ -97,43 +98,49 @@ export const useSessionRefresh = ({
         }
         // Without an access token there is nothing to show yet: keep restoring while retrying.
         if (!jwt) settled = false
+        retryingSoon = attempts < REFRESH_FAST_ATTEMPTS
         timeout = window.setTimeout(
           refresh,
-          attempts < REFRESH_FAST_ATTEMPTS
-            ? REFRESH_RETRY_MS
-            : REFRESH_BACKOFF_MS
+          retryingSoon ? REFRESH_RETRY_MS : REFRESH_BACKOFF_MS
         )
       } finally {
         inFlight = false
-        settleFreshAccessToken(fresh)
+        // Requests wait through the fast attempts: a sleeping node may need more than one to wake.
+        if (!retryingSoon) settleFreshAccessToken(fresh)
         if (settled && !cancelled) onSettled()
       }
     }
 
-    // Hidden tabs and sleeping laptops delay timers; refresh as soon as the page is back if it is due.
+    // Refresh as soon as the page is back if it is due, so its first request does not wait.
     const onVisibilityChange = () => {
       if (document.visibilityState !== "visible" || inFlight) return
-      if (gatewayNow() < dueAtMs) return
+      if (!isDue()) return
       window.clearTimeout(timeout)
       refresh()
     }
 
-    timeout = window.setTimeout(refresh, Math.max(dueAtMs - gatewayNow(), 0))
+    if (!exp) timeout = window.setTimeout(refresh, 0)
     document.addEventListener("visibilitychange", onVisibilityChange)
-    const unregisterRefreshNow = registerRefreshNow(() => {
+    const refreshNow = () => {
       if (inFlight) return
       // A failed attempt already has its retry scheduled; spending more would push it past the reuse grace.
       if (attempts > 0) {
-        settleFreshAccessToken(null)
+        if (attempts >= REFRESH_FAST_ATTEMPTS) settleFreshAccessToken(null)
         return
       }
       window.clearTimeout(timeout)
       refresh()
+    }
+    const unregisterSessionRefresh = registerSessionRefresh({
+      refreshNow,
+      isDue,
     })
     return () => {
-      unregisterRefreshNow()
+      unregisterSessionRefresh()
       cancelled = true
       window.clearTimeout(timeout)
+      // The retry those requests waited for is gone.
+      if (!inFlight) settleFreshAccessToken(null)
       document.removeEventListener("visibilitychange", onVisibilityChange)
     }
   }, [
