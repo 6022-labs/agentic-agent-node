@@ -15,6 +15,8 @@ import (
 )
 
 const (
+	// minTickInterval is the interval an idle daemon doubles from.
+	minTickInterval = time.Second
 	jobClaimTimeout = 5 * time.Second
 	// Two renewals may fail before the lease is lost.
 	leaseRenewalsPerDuration = 3
@@ -37,6 +39,7 @@ type JobProcessorDaemon struct {
 	jobProcessingSettings *settings.JobProcessingSettings
 	jobProcessor          interfaces.JobProcessorInterface
 	jobRepository         repositories.JobRepositoryInterface
+	jobAnnouncer          interfaces.JobAnnouncerInterface
 }
 
 func NewJobProcessorDaemon(
@@ -45,6 +48,7 @@ func NewJobProcessorDaemon(
 	jobProcessingSettings *settings.JobProcessingSettings,
 	jobProcessor interfaces.JobProcessorInterface,
 	jobRepository repositories.JobRepositoryInterface,
+	jobAnnouncer interfaces.JobAnnouncerInterface,
 ) *JobProcessorDaemon {
 	return &JobProcessorDaemon{
 		slots: make(chan struct{}, max(jobProcessingSettings.MaxConcurrentJobs, 1)),
@@ -54,6 +58,7 @@ func NewJobProcessorDaemon(
 		jobProcessingSettings: jobProcessingSettings,
 		jobProcessor:          jobProcessor,
 		jobRepository:         jobRepository,
+		jobAnnouncer:          jobAnnouncer,
 	}
 }
 
@@ -85,14 +90,15 @@ func (d *JobProcessorDaemon) Stop() {
 	})
 }
 
-// Tick runs one tick synchronously, for tests.
-func (d *JobProcessorDaemon) Tick(ctx context.Context) {
+// Tick claims the due jobs and returns its outcome.
+func (d *JobProcessorDaemon) Tick(ctx context.Context) string {
 	claimed := 0
 	outcome := d.claimUntilDone(ctx, &claimed)
 	if claimed > 0 && outcome != metrics_interfaces.DaemonTickOutcomeFailed {
 		outcome = metrics_interfaces.DaemonTickOutcomeProcessed
 	}
 	d.jobMetrics.RecordDaemonTick(ctx, outcome)
+	return outcome
 }
 
 // WaitForInFlight waits for the jobs Tick started, for tests.
@@ -102,21 +108,36 @@ func (d *JobProcessorDaemon) WaitForInFlight() {
 
 func (d *JobProcessorDaemon) runLoop(ctx context.Context) {
 	defer d.loopWg.Done()
-	ticker := time.NewTicker(d.jobProcessingSettings.TickInterval)
-	defer ticker.Stop()
+	interval := minTickInterval
+	timer := time.NewTimer(interval)
+	defer timer.Stop()
 
 	for {
+		announced := false
 		select {
 		case <-ctx.Done():
+		case <-d.jobAnnouncer.Announced():
+			announced = true
+		case <-timer.C:
+		}
+		// Stop and a tick may be ready together; a stopped daemon must not tick.
+		if ctx.Err() != nil {
 			d.logger.Info("Shutting down job processor daemon")
 			return
-		case <-ticker.C:
-			// Stop and a tick may be ready together; a stopped daemon must not tick.
-			if ctx.Err() == nil {
-				d.Tick(ctx)
-			}
 		}
+
+		interval = d.nextInterval(interval, d.Tick(ctx), announced)
+		timer.Reset(interval)
 	}
+}
+
+// nextInterval doubles while idle: constant polling would keep a host that sleeps without outbound traffic awake.
+func (d *JobProcessorDaemon) nextInterval(current time.Duration, outcome string, announced bool) time.Duration {
+	// An announced job may not be committed yet, so an idle tick right after one proves nothing.
+	if announced || outcome != metrics_interfaces.DaemonTickOutcomeIdle {
+		return minTickInterval
+	}
+	return min(2*current, d.jobProcessingSettings.MaxTickInterval)
 }
 
 // claimUntilDone fills every free slot, so a backlog drains faster than one job per tick, and returns why it stopped.
@@ -157,7 +178,11 @@ func (d *JobProcessorDaemon) claimNext(ctx context.Context) (*models.Job, error)
 
 func (d *JobProcessorDaemon) processJob(ctx context.Context, job *models.Job, claimedAt time.Time) {
 	defer d.processingWg.Done()
-	defer func() { <-d.slots }()
+	defer func() {
+		<-d.slots
+		// The job may have been requeued, or others may have waited for the slot.
+		d.jobAnnouncer.Announce()
+	}()
 
 	// The lease is renewed until the processor returns, even after a cancel or Stop.
 	jobCtx, cancel := context.WithCancelCause(ctx)

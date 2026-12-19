@@ -18,12 +18,12 @@ func TestWhenLoadingJobProcessingSettings(t *testing.T) {
 
 		k := koanf.New(".")
 		assert.NoError(t, k.Load(confmap.Provider(map[string]any{
-			"job_processing.tick_interval_seconds":  2,
-			"job_processing.lease_duration_seconds": 90,
-			"job_processing.max_concurrent_jobs":    3,
-			"job_processing.max_attempts":           5,
-			"job_processing.retention_hours":        24,
-			"job_processing.purge_interval_seconds": 600,
+			"job_processing.max_tick_interval_seconds": 1200,
+			"job_processing.lease_duration_seconds":    90,
+			"job_processing.max_concurrent_jobs":       3,
+			"job_processing.max_attempts":              5,
+			"job_processing.retention_hours":           24,
+			"job_processing.purge_interval_seconds":    600,
 		}, "."), nil))
 
 		t.Run("Should load them", func(t *testing.T) {
@@ -31,7 +31,7 @@ func TestWhenLoadingJobProcessingSettings(t *testing.T) {
 
 			result := settings.NewJobProcessingSettings(zap.NewNop(), k)
 
-			assert.Equal(t, 2*time.Second, result.TickInterval)
+			assert.Equal(t, 20*time.Minute, result.MaxTickInterval)
 			assert.Equal(t, 90*time.Second, result.LeaseDuration)
 			assert.Equal(t, 3, result.MaxConcurrentJobs)
 			assert.Equal(t, 5, result.MaxAttempts)
@@ -50,7 +50,7 @@ func TestWhenLoadingJobProcessingSettings(t *testing.T) {
 
 			result := settings.NewJobProcessingSettings(zap.NewNop(), k)
 
-			assert.Equal(t, time.Second, result.TickInterval)
+			assert.Equal(t, 15*time.Minute, result.MaxTickInterval)
 			assert.Equal(t, time.Minute, result.LeaseDuration)
 			assert.Equal(t, 8, result.MaxConcurrentJobs)
 			assert.Equal(t, 3, result.MaxAttempts)
@@ -82,12 +82,12 @@ func TestWhenLoadingJobProcessingSettings(t *testing.T) {
 
 		k := koanf.New(".")
 		assert.NoError(t, k.Load(confmap.Provider(map[string]any{
-			"job_processing.tick_interval_seconds":  0,
-			"job_processing.lease_duration_seconds": 2,
-			"job_processing.max_concurrent_jobs":    -1,
-			"job_processing.max_attempts":           0,
-			"job_processing.retention_hours":        -3,
-			"job_processing.purge_interval_seconds": 0,
+			"job_processing.max_tick_interval_seconds": 0,
+			"job_processing.lease_duration_seconds":    2,
+			"job_processing.max_concurrent_jobs":       -1,
+			"job_processing.max_attempts":              0,
+			"job_processing.retention_hours":           -3,
+			"job_processing.purge_interval_seconds":    0,
 		}, "."), nil))
 
 		t.Run("Should fall back to the defaults", func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestWhenLoadingJobProcessingSettings(t *testing.T) {
 
 			result := settings.NewJobProcessingSettings(zap.NewNop(), k)
 
-			assert.Equal(t, time.Second, result.TickInterval)
+			assert.Equal(t, 15*time.Minute, result.MaxTickInterval)
 			assert.Equal(t, time.Minute, result.LeaseDuration)
 			assert.Equal(t, 8, result.MaxConcurrentJobs)
 			assert.Equal(t, 3, result.MaxAttempts)
@@ -107,6 +107,7 @@ func TestWhenLoadingJobProcessingSettings(t *testing.T) {
 	t.Run("Given an env override", func(t *testing.T) {
 		t.Setenv("JOB_PROCESSING__MAX_ATTEMPTS", "7")
 		t.Setenv("JOB_PROCESSING__LEASE_DURATION_SECONDS", "120")
+		t.Setenv("JOB_PROCESSING__MAX_TICK_INTERVAL_SECONDS", "1800")
 
 		k, err := host_configurations.LoadKoanfConfig()
 		assert.NoError(t, err)
@@ -116,6 +117,7 @@ func TestWhenLoadingJobProcessingSettings(t *testing.T) {
 
 			assert.Equal(t, 7, loaded.MaxAttempts)
 			assert.Equal(t, 2*time.Minute, loaded.LeaseDuration)
+			assert.Equal(t, 30*time.Minute, loaded.MaxTickInterval)
 		})
 	})
 }

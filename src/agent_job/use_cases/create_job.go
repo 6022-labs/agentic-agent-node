@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_job/repositories"
+	"github.com/6022-labs/agentic-agent-node/src/agent_job/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_job/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/agent_job/use_cases/responses"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
@@ -17,10 +18,14 @@ type CreateJobInterface interface {
 
 type CreateJob struct {
 	jobRepository repositories.JobRepositoryInterface
+	jobAnnouncer  interfaces.JobAnnouncerInterface
 }
 
-func NewCreateJob(jobRepository repositories.JobRepositoryInterface) *CreateJob {
-	return &CreateJob{jobRepository: jobRepository}
+func NewCreateJob(
+	jobRepository repositories.JobRepositoryInterface,
+	jobAnnouncer interfaces.JobAnnouncerInterface,
+) *CreateJob {
+	return &CreateJob{jobRepository: jobRepository, jobAnnouncer: jobAnnouncer}
 }
 
 func (u *CreateJob) Execute(
@@ -37,6 +42,9 @@ func (u *CreateJob) Execute(
 	}
 	if !created && (job.Kind != request.Kind || lo.FromPtr(job.OwnerId) != lo.FromPtr(request.OwnerId)) {
 		return nil, errors.NewConflictError("job_id_taken", "a job already uses that id")
+	}
+	if created {
+		u.jobAnnouncer.Announce()
 	}
 	response := &responses.CreateJobResponse{}
 	response.FromJob(job, created)

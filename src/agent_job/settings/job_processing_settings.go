@@ -10,16 +10,18 @@ import (
 const JobProcessingSettingsKey = "job_processing"
 
 const (
-	defaultTickIntervalSeconds  = 1
-	defaultLeaseDurationSeconds = 60
-	defaultMaxConcurrentJobs    = 8
-	defaultMaxAttempts          = 3
-	defaultRetentionHours       = 168
-	defaultPurgeIntervalSeconds = 3600
+	// Above the 10 idle minutes Railway may need before it puts a service to sleep.
+	defaultMaxTickIntervalSeconds = 900
+	defaultLeaseDurationSeconds   = 60
+	defaultMaxConcurrentJobs      = 8
+	defaultMaxAttempts            = 3
+	defaultRetentionHours         = 168
+	defaultPurgeIntervalSeconds   = 3600
 )
 
 type JobProcessingSettings struct {
-	TickInterval time.Duration
+	// MaxTickInterval caps the polling interval, which doubles from one second on every idle tick.
+	MaxTickInterval time.Duration
 	// LeaseDuration is how long a crashed replica holds a job before another may take it.
 	LeaseDuration     time.Duration
 	MaxConcurrentJobs int
@@ -30,30 +32,30 @@ type JobProcessingSettings struct {
 }
 
 type jobProcessingSettingsRaw struct {
-	TickIntervalSeconds  int `koanf:"tick_interval_seconds"`
-	LeaseDurationSeconds int `koanf:"lease_duration_seconds"`
-	MaxConcurrentJobs    int `koanf:"max_concurrent_jobs"`
-	MaxAttempts          int `koanf:"max_attempts"`
-	RetentionHours       int `koanf:"retention_hours"`
-	PurgeIntervalSeconds int `koanf:"purge_interval_seconds"`
+	MaxTickIntervalSeconds int `koanf:"max_tick_interval_seconds"`
+	LeaseDurationSeconds   int `koanf:"lease_duration_seconds"`
+	MaxConcurrentJobs      int `koanf:"max_concurrent_jobs"`
+	MaxAttempts            int `koanf:"max_attempts"`
+	RetentionHours         int `koanf:"retention_hours"`
+	PurgeIntervalSeconds   int `koanf:"purge_interval_seconds"`
 }
 
 func NewJobProcessingSettings(logger *zap.Logger, k *koanf.Koanf) *JobProcessingSettings {
 	settings := jobProcessingSettingsRaw{
-		TickIntervalSeconds:  defaultTickIntervalSeconds,
-		LeaseDurationSeconds: defaultLeaseDurationSeconds,
-		MaxConcurrentJobs:    defaultMaxConcurrentJobs,
-		MaxAttempts:          defaultMaxAttempts,
-		RetentionHours:       defaultRetentionHours,
-		PurgeIntervalSeconds: defaultPurgeIntervalSeconds,
+		MaxTickIntervalSeconds: defaultMaxTickIntervalSeconds,
+		LeaseDurationSeconds:   defaultLeaseDurationSeconds,
+		MaxConcurrentJobs:      defaultMaxConcurrentJobs,
+		MaxAttempts:            defaultMaxAttempts,
+		RetentionHours:         defaultRetentionHours,
+		PurgeIntervalSeconds:   defaultPurgeIntervalSeconds,
 	}
 	if err := k.Unmarshal(JobProcessingSettingsKey, &settings); err != nil {
 		logger.Fatal("failed to unmarshal job processing settings", zap.Error(err))
 	}
 
-	if settings.TickIntervalSeconds <= 0 {
-		logger.Warn("invalid job_processing.tick_interval_seconds, defaulting to 1")
-		settings.TickIntervalSeconds = defaultTickIntervalSeconds
+	if settings.MaxTickIntervalSeconds <= 0 {
+		logger.Warn("invalid job_processing.max_tick_interval_seconds, defaulting to 900")
+		settings.MaxTickIntervalSeconds = defaultMaxTickIntervalSeconds
 	}
 	// Renewals run every lease/3, which must stay at least a second.
 	if settings.LeaseDurationSeconds < 3 {
@@ -79,7 +81,7 @@ func NewJobProcessingSettings(logger *zap.Logger, k *koanf.Koanf) *JobProcessing
 	}
 
 	return &JobProcessingSettings{
-		TickInterval:      time.Duration(settings.TickIntervalSeconds) * time.Second,
+		MaxTickInterval:   time.Duration(settings.MaxTickIntervalSeconds) * time.Second,
 		LeaseDuration:     time.Duration(settings.LeaseDurationSeconds) * time.Second,
 		MaxConcurrentJobs: settings.MaxConcurrentJobs,
 		MaxAttempts:       settings.MaxAttempts,
