@@ -70,6 +70,12 @@ func addCoreConfiguration(container *dig.Container) {
 	); err != nil {
 		panic(err)
 	}
+	if err := container.Provide(
+		core_services.NewHttpRuntimeReadinessClient,
+		dig.As(new(core_interfaces.RuntimeReadinessClientInterface)),
+	); err != nil {
+		panic(err)
+	}
 }
 
 func addIdentityConfiguration(container *dig.Container) {

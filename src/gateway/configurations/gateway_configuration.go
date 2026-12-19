@@ -144,6 +144,7 @@ func addCoreConfiguration(container *dig.Container) {
 		core_use_cases.NewRefreshAuth,
 		core_use_cases.NewRevokeAuth,
 		core_use_cases.NewGetConfig,
+		core_use_cases.NewGetReadiness,
 		core_use_cases.NewGetWellKnownAgentCard,
 		core_use_cases.NewGetWellKnownAgent6022,
 	}

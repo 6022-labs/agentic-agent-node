@@ -659,6 +659,11 @@ components:
         updatedAt:
           type: string
       type: object
+    responses.GetReadinessResponse:
+      properties:
+        status:
+          type: string
+      type: object
     responses.KeyValue:
       properties:
         key:
@@ -3063,6 +3068,25 @@ paths:
                 $ref: '#/components/schemas/responses.GetHealthResponse'
           description: OK
       summary: Health
+      tags:
+      - Health
+  /ready:
+    get:
+      description: Fails until the runtime has finished its bootstrap, unlike /health.
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.GetReadinessResponse'
+          description: OK
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: runtime_unavailable
+      summary: Readiness
       tags:
       - Health
   /responses:

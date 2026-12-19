@@ -582,6 +582,26 @@ func (mr *MockClientInterfaceMockRecorder) GetInternalIdentity(ctx any, reqEdito
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInternalIdentity", reflect.TypeOf((*MockClientInterface)(nil).GetInternalIdentity), varargs...)
 }
 
+// GetInternalReady mocks base method.
+func (m *MockClientInterface) GetInternalReady(ctx context.Context, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "GetInternalReady", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetInternalReady indicates an expected call of GetInternalReady.
+func (mr *MockClientInterfaceMockRecorder) GetInternalReady(ctx any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInternalReady", reflect.TypeOf((*MockClientInterface)(nil).GetInternalReady), varargs...)
+}
+
 // PostInternalA2a mocks base method.
 func (m *MockClientInterface) PostInternalA2a(ctx context.Context, params *clients.PostInternalA2aParams, body clients.PostInternalA2aJSONRequestBody, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
 	m.ctrl.T.Helper()
@@ -2064,6 +2084,26 @@ func (mr *MockClientWithResponsesInterfaceMockRecorder) GetInternalIdentityWithR
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]any{ctx}, reqEditors...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInternalIdentityWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).GetInternalIdentityWithResponse), varargs...)
+}
+
+// GetInternalReadyWithResponse mocks base method.
+func (m *MockClientWithResponsesInterface) GetInternalReadyWithResponse(ctx context.Context, reqEditors ...clients.RequestEditorFn) (*clients.GetInternalReadyResponse, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "GetInternalReadyWithResponse", varargs...)
+	ret0, _ := ret[0].(*clients.GetInternalReadyResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetInternalReadyWithResponse indicates an expected call of GetInternalReadyWithResponse.
+func (mr *MockClientWithResponsesInterfaceMockRecorder) GetInternalReadyWithResponse(ctx any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInternalReadyWithResponse", reflect.TypeOf((*MockClientWithResponsesInterface)(nil).GetInternalReadyWithResponse), varargs...)
 }
 
 // PostInternalA2aWithBodyWithResponse mocks base method.

@@ -29,6 +29,7 @@ func AddRuntimeCommonMvcConfiguration(container *dig.Container) {
 	}
 
 	provideController(container, runtime_common_mvc.NewBlockchainConfigController)
+	provideController(container, runtime_common_mvc.NewReadinessController)
 }
 
 func provideController(container *dig.Container, ctor any) {

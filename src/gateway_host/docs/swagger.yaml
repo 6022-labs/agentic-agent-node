@@ -640,6 +640,11 @@ definitions:
       updatedAt:
         type: string
     type: object
+  responses.GetReadinessResponse:
+    properties:
+      status:
+        type: string
+    type: object
   responses.KeyValue:
     properties:
       key:
@@ -2648,6 +2653,23 @@ paths:
           schema:
             $ref: '#/definitions/responses.GetHealthResponse'
       summary: Health
+      tags:
+      - Health
+  /ready:
+    get:
+      description: Fails until the runtime has finished its bootstrap, unlike /health.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.GetReadinessResponse'
+        "502":
+          description: runtime_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      summary: Readiness
       tags:
       - Health
   /responses:
