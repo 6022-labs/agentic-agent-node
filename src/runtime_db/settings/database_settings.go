@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models/enums"
 	"github.com/go-sql-driver/mysql"
@@ -16,22 +17,27 @@ import (
 
 const DatabaseSettingsKey = "runtime_database"
 
+const defaultMaxConnectionIdleSeconds = 60
+
 type DatabaseSettings struct {
 	Driver enums.DatabaseDriver
 	Url    string
 	// TlsConfig verifies the server against ca_certificate; nil leaves TLS to the DSN.
 	TlsConfig *tls.Config
+	// MaxConnectionIdle closes idle pooled connections: their keepalives stop a host sleeping without outbound traffic.
+	MaxConnectionIdle time.Duration
 }
 
 type databaseSettingsRaw struct {
-	Driver        enums.DatabaseDriver `koanf:"driver"`
-	Url           string               `koanf:"url"`
-	CaCertificate string               `koanf:"ca_certificate"`
-	TlsServerName string               `koanf:"tls_server_name"`
+	Driver                   enums.DatabaseDriver `koanf:"driver"`
+	Url                      string               `koanf:"url"`
+	CaCertificate            string               `koanf:"ca_certificate"`
+	TlsServerName            string               `koanf:"tls_server_name"`
+	MaxConnectionIdleSeconds int                  `koanf:"max_connection_idle_seconds"`
 }
 
 func NewDatabaseSettings(logger *zap.Logger, k *koanf.Koanf) *DatabaseSettings {
-	var raw databaseSettingsRaw
+	raw := databaseSettingsRaw{MaxConnectionIdleSeconds: defaultMaxConnectionIdleSeconds}
 	if err := k.Unmarshal(DatabaseSettingsKey, &raw); err != nil {
 		logger.Fatal("failed to unmarshal runtime_database settings", zap.Error(err))
 	}
@@ -53,10 +59,16 @@ func NewDatabaseSettings(logger *zap.Logger, k *koanf.Koanf) *DatabaseSettings {
 		logger.Fatal("please set runtime_database.url (or RUNTIME_DATABASE__URL env)")
 	}
 
+	if raw.MaxConnectionIdleSeconds <= 0 {
+		logger.Warn("invalid runtime_database.max_connection_idle_seconds, defaulting to 60")
+		raw.MaxConnectionIdleSeconds = defaultMaxConnectionIdleSeconds
+	}
+
 	return &DatabaseSettings{
-		Driver:    raw.Driver,
-		Url:       raw.Url,
-		TlsConfig: raw.tlsConfig(logger),
+		Driver:            raw.Driver,
+		Url:               raw.Url,
+		TlsConfig:         raw.tlsConfig(logger),
+		MaxConnectionIdle: time.Duration(raw.MaxConnectionIdleSeconds) * time.Second,
 	}
 }
 

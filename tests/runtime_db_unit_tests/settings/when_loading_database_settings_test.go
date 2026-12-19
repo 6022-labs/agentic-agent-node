@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"testing"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/common/host_configurations"
@@ -105,6 +106,43 @@ func TestWhenLoadingDatabaseSettings(t *testing.T) {
 			result := knowledge_settings.NewDatabaseSettings(zap.NewNop(), k)
 			assert.Equal(t, enums.DatabaseDriverPostgres, result.Driver)
 			assert.Equal(t, "postgres://x", result.Url)
+		})
+	})
+
+	t.Run("Given no max connection idle time", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{
+			"runtime_database.driver": "postgres",
+			"runtime_database.url":    "postgres://x",
+		}, "."), nil)
+
+		t.Run("Should default to a minute", func(t *testing.T) {
+			t.Parallel()
+
+			result := knowledge_settings.NewDatabaseSettings(zap.NewNop(), k)
+
+			assert.Equal(t, time.Minute, result.MaxConnectionIdle)
+		})
+	})
+
+	t.Run("Given an invalid max connection idle time", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{
+			"runtime_database.driver":                      "postgres",
+			"runtime_database.url":                         "postgres://x",
+			"runtime_database.max_connection_idle_seconds": 0,
+		}, "."), nil)
+
+		t.Run("Should fall back to a minute", func(t *testing.T) {
+			t.Parallel()
+
+			result := knowledge_settings.NewDatabaseSettings(zap.NewNop(), k)
+
+			assert.Equal(t, time.Minute, result.MaxConnectionIdle)
 		})
 	})
 
@@ -269,6 +307,7 @@ func TestWhenLoadingDatabaseSettingsFromEnv(t *testing.T) {
 		t.Setenv("RUNTIME_DATABASE__URL", "postgres://u:p@proxy.example.com:5432/db")
 		t.Setenv("RUNTIME_DATABASE__CA_CERTIFICATE", string(caCertificatePem))
 		t.Setenv("RUNTIME_DATABASE__TLS_SERVER_NAME", "stack-postgres.internal")
+		t.Setenv("RUNTIME_DATABASE__MAX_CONNECTION_IDLE_SECONDS", "30")
 
 		k, err := host_configurations.LoadKoanfConfig()
 		assert.NoError(t, err)
@@ -281,6 +320,7 @@ func TestWhenLoadingDatabaseSettingsFromEnv(t *testing.T) {
 
 			assert.True(t, expected.Equal(result.TlsConfig.RootCAs))
 			assert.Equal(t, "stack-postgres.internal", result.TlsConfig.ServerName)
+			assert.Equal(t, 30*time.Second, result.MaxConnectionIdle)
 		})
 	})
 }
