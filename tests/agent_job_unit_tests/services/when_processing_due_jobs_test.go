@@ -28,6 +28,7 @@ type WhenProcessingDueJobsTestingSuite struct {
 	mockJobRepository *repositories_mocks.MockJobRepositoryInterface
 	mockJobProcessor  *interfaces_mocks.MockJobProcessorInterface
 	mockJobMetrics    *metrics_mocks.MockJobMetricsInterface
+	mockJobAnnouncer  *interfaces_mocks.MockJobAnnouncerInterface
 }
 
 func WhenProcessingDueJobsBeforeEach(
@@ -39,6 +40,7 @@ func WhenProcessingDueJobsBeforeEach(
 	mockJobProcessor := interfaces_mocks.NewMockJobProcessorInterface(mockController)
 	mockJobProcessor.EXPECT().Kinds().Return([]enums.JobKind{testJobKind}).AnyTimes()
 	mockJobMetrics := metrics_mocks.NewMockJobMetricsInterface(mockController)
+	mockJobAnnouncer := interfaces_mocks.NewMockJobAnnouncerInterface(mockController)
 
 	return &WhenProcessingDueJobsTestingSuite{
 		sut: services.NewJobProcessorDaemon(
@@ -47,15 +49,18 @@ func WhenProcessingDueJobsBeforeEach(
 			jobProcessingSettings,
 			mockJobProcessor,
 			mockJobRepository,
+			mockJobAnnouncer,
 		),
 		mockJobRepository: mockJobRepository,
 		mockJobProcessor:  mockJobProcessor,
 		mockJobMetrics:    mockJobMetrics,
+		mockJobAnnouncer:  mockJobAnnouncer,
 	}
 }
 
 func (s *WhenProcessingDueJobsTestingSuite) allowTicks() {
 	s.mockJobMetrics.EXPECT().RecordDaemonTick(gomock.Any(), gomock.Any()).AnyTimes()
+	s.mockJobAnnouncer.EXPECT().Announce().AnyTimes()
 }
 
 // claims makes ClaimNext return jobs in order, then nothing.
@@ -108,9 +113,28 @@ func TestWhenProcessingDueJobs(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenProcessingDueJobsBeforeEach(t, newJobProcessingSettings())
+			suite.mockJobAnnouncer.EXPECT().Announce().Times(3)
 			suite.claims(newClaimedJob("a"), newClaimedJob("b"), newClaimedJob("c"))
 			suite.mockJobMetrics.EXPECT().RecordDaemonTick(gomock.Any(), metrics_interfaces.DaemonTickOutcomeProcessed)
 			suite.mockJobProcessor.EXPECT().ProcessJob(gomock.Any(), gomock.Any()).Return(nil).Times(3)
+
+			suite.run(context.Background())
+		})
+	})
+
+	t.Run("Given a job whose processing ends", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should wake the daemon to poll again", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenProcessingDueJobsBeforeEach(t, newJobProcessingSettings())
+			suite.mockJobMetrics.EXPECT().RecordDaemonTick(gomock.Any(), gomock.Any())
+			suite.claims(newClaimedJob("a"))
+			gomock.InOrder(
+				suite.mockJobProcessor.EXPECT().ProcessJob(gomock.Any(), gomock.Any()).Return(nil),
+				suite.mockJobAnnouncer.EXPECT().Announce(),
+			)
 
 			suite.run(context.Background())
 		})
@@ -305,6 +329,7 @@ func TestWhenProcessingDueJobs(t *testing.T) {
 			jobProcessingSettings := newJobProcessingSettings()
 			jobProcessingSettings.MaxConcurrentJobs = 1
 			suite := WhenProcessingDueJobsBeforeEach(t, jobProcessingSettings)
+			suite.mockJobAnnouncer.EXPECT().Announce()
 			suite.mockJobRepository.EXPECT().ClaimNext(gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(nil, errors.New("database down"))
 			suite.claims(newClaimedJob("a"))
@@ -328,6 +353,7 @@ func TestWhenProcessingDueJobs(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenProcessingDueJobsBeforeEach(t, newJobProcessingSettings())
+			suite.mockJobAnnouncer.EXPECT().Announce()
 			suite.mockJobRepository.EXPECT().
 				ClaimNext(gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(newClaimedJob("a"), nil)
@@ -349,6 +375,7 @@ func TestWhenProcessingDueJobs(t *testing.T) {
 			jobProcessingSettings := newJobProcessingSettings()
 			jobProcessingSettings.MaxConcurrentJobs = 1
 			suite := WhenProcessingDueJobsBeforeEach(t, jobProcessingSettings)
+			suite.mockJobAnnouncer.EXPECT().Announce().Times(2)
 			suite.claims(newClaimedJob("a"), newClaimedJob("b"))
 			gomock.InOrder(
 				suite.mockJobMetrics.EXPECT().

@@ -23,6 +23,13 @@ func AddAgentJobConfiguration(container *dig.Container) {
 	}
 
 	if err := container.Provide(
+		services.NewJobAnnouncer,
+		dig.As(new(interfaces.JobAnnouncerInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
 		services.NewJobProcessor,
 		dig.As(new(interfaces.JobProcessorInterface)),
 	); err != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_job/use_cases/requests"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/tests/agent_job_mocks/repositories_mocks"
+	interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_job_mocks/services_mocks/interfaces_mocks"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests/model_builders"
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
@@ -23,15 +24,19 @@ type WhenCreatingJobTestingSuite struct {
 	sut *use_cases.CreateJob
 
 	mockJobRepository *repositories_mocks.MockJobRepositoryInterface
+	mockJobAnnouncer  *interfaces_mocks.MockJobAnnouncerInterface
 }
 
 func WhenCreatingJobBeforeEach(t *testing.T) *WhenCreatingJobTestingSuite {
 	mockController := gomock.NewController(t)
 	mockJobRepository := repositories_mocks.NewMockJobRepositoryInterface(mockController)
 
+	mockJobAnnouncer := interfaces_mocks.NewMockJobAnnouncerInterface(mockController)
+
 	return &WhenCreatingJobTestingSuite{
-		sut:               use_cases.NewCreateJob(mockJobRepository),
+		sut:               use_cases.NewCreateJob(mockJobRepository, mockJobAnnouncer),
 		mockJobRepository: mockJobRepository,
+		mockJobAnnouncer:  mockJobAnnouncer,
 	}
 }
 
@@ -118,12 +123,27 @@ func TestWhenCreatingJob(t *testing.T) {
 
 			suite := WhenCreatingJobBeforeEach(t)
 			suite.mockJobRepository.EXPECT().CreateOnce(ctx, expected).Return(expected, true, nil)
+			suite.mockJobAnnouncer.EXPECT().Announce()
 
 			response, err := suite.sut.Execute(ctx, newCreateJobRequest())
 
 			assert.NoError(t, err)
 			assert.Equal(t, *jobResponse(expected), response.Job)
 			assert.True(t, response.Created)
+		})
+
+		t.Run("Should announce it once stored", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingJobBeforeEach(t)
+			gomock.InOrder(
+				suite.mockJobRepository.EXPECT().CreateOnce(ctx, expected).Return(expected, true, nil),
+				suite.mockJobAnnouncer.EXPECT().Announce(),
+			)
+
+			_, err := suite.sut.Execute(ctx, newCreateJobRequest())
+
+			assert.NoError(t, err)
 		})
 	})
 
@@ -147,6 +167,18 @@ func TestWhenCreatingJob(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, *jobResponse(stored), response.Job)
 			assert.False(t, response.Created)
+		})
+
+		t.Run("Should not announce it again", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingJobBeforeEach(t)
+			suite.mockJobRepository.EXPECT().CreateOnce(ctx, gomock.Any()).Return(stored, false, nil)
+			suite.mockJobAnnouncer.EXPECT().Announce().Times(0)
+
+			_, err := suite.sut.Execute(ctx, newCreateJobRequest())
+
+			assert.NoError(t, err)
 		})
 	})
 

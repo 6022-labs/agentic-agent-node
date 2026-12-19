@@ -16,7 +16,7 @@ const timedLease = time.Second
 
 func newJobProcessingSettings() *settings.JobProcessingSettings {
 	return &settings.JobProcessingSettings{
-		TickInterval:      time.Second,
+		MaxTickInterval:   time.Second,
 		LeaseDuration:     time.Minute,
 		MaxConcurrentJobs: 4,
 		MaxAttempts:       3,
