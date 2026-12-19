@@ -526,7 +526,7 @@ type ResponsesHandleA2AMessageResponse struct {
 	// Response Response holds a SendMessageResult, a Task or a ListTasksResult, or a JSON-RPC error.
 	Response *A2aResponse `json:"response,omitempty"`
 
-	// TurnServed TurnServed means the call ran or queued a turn: only those are paid for.
+	// TurnServed TurnServed means the call ran a turn or created its task: only those are paid for.
 	TurnServed *bool `json:"turnServed,omitempty"`
 }
 
@@ -1306,6 +1306,9 @@ type ClientInterface interface {
 	PostInternalPaymentReceiveAccessReleaseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PostInternalPaymentReceiveAccessRelease(ctx context.Context, body PostInternalPaymentReceiveAccessReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInternalReady request
+	GetInternalReady(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostInternalResponsesWithBody request with any body
 	PostInternalResponsesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2155,6 +2158,18 @@ func (c *Client) PostInternalPaymentReceiveAccessReleaseWithBody(ctx context.Con
 
 func (c *Client) PostInternalPaymentReceiveAccessRelease(ctx context.Context, body PostInternalPaymentReceiveAccessReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostInternalPaymentReceiveAccessReleaseRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInternalReady(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInternalReadyRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -3990,6 +4005,33 @@ func NewPostInternalPaymentReceiveAccessReleaseRequestWithBody(server string, co
 	return req, nil
 }
 
+// NewGetInternalReadyRequest generates requests for GetInternalReady
+func NewGetInternalReadyRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/ready")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostInternalResponsesRequest calls the generic PostInternalResponses builder with application/json body
 func NewPostInternalResponsesRequest(server string, body PostInternalResponsesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -4264,6 +4306,9 @@ type ClientWithResponsesInterface interface {
 	PostInternalPaymentReceiveAccessReleaseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalPaymentReceiveAccessReleaseResponse, error)
 
 	PostInternalPaymentReceiveAccessReleaseWithResponse(ctx context.Context, body PostInternalPaymentReceiveAccessReleaseJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalPaymentReceiveAccessReleaseResponse, error)
+
+	// GetInternalReadyWithResponse request
+	GetInternalReadyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInternalReadyResponse, error)
 
 	// PostInternalResponsesWithBodyWithResponse request with any body
 	PostInternalResponsesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalResponsesResponse, error)
@@ -5491,6 +5536,27 @@ func (r PostInternalPaymentReceiveAccessReleaseResponse) StatusCode() int {
 	return 0
 }
 
+type GetInternalReadyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInternalReadyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInternalReadyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type PostInternalResponsesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -6135,6 +6201,15 @@ func (c *ClientWithResponses) PostInternalPaymentReceiveAccessReleaseWithRespons
 		return nil, err
 	}
 	return ParsePostInternalPaymentReceiveAccessReleaseResponse(rsp)
+}
+
+// GetInternalReadyWithResponse request returning *GetInternalReadyResponse
+func (c *ClientWithResponses) GetInternalReadyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInternalReadyResponse, error) {
+	rsp, err := c.GetInternalReady(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInternalReadyResponse(rsp)
 }
 
 // PostInternalResponsesWithBodyWithResponse request with arbitrary body returning *PostInternalResponsesResponse
@@ -8289,6 +8364,22 @@ func ParsePostInternalPaymentReceiveAccessReleaseResponse(rsp *http.Response) (*
 		}
 		response.JSON500 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetInternalReadyResponse parses an HTTP response from a GetInternalReadyWithResponse call
+func ParseGetInternalReadyResponse(rsp *http.Response) (*GetInternalReadyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInternalReadyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
 	}
 
 	return response, nil

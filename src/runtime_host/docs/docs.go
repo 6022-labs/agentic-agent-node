@@ -2149,6 +2149,20 @@ const docTemplate = `{
                 }
             }
         },
+        "/internal/ready": {
+            "get": {
+                "description": "Answers only once the runtime has finished its bootstrap.",
+                "tags": [
+                    "Internal"
+                ],
+                "summary": "Runtime readiness",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
         "/internal/responses": {
             "post": {
                 "security": [
@@ -3253,7 +3267,7 @@ const docTemplate = `{
                     ]
                 },
                 "turnServed": {
-                    "description": "TurnServed means the call ran or queued a turn: only those are paid for.",
+                    "description": "TurnServed means the call ran a turn or created its task: only those are paid for.",
                     "type": "boolean"
                 }
             }

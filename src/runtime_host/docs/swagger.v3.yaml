@@ -696,8 +696,8 @@ components:
         response:
           $ref: '#/components/schemas/a2a.Response'
         turnServed:
-          description: 'TurnServed means the call ran or queued a turn: only those
-            are paid for.'
+          description: 'TurnServed means the call ran a turn or created its task:
+            only those are paid for.'
           type: boolean
       type: object
     responses.KeyValue:
@@ -2273,16 +2273,16 @@ paths:
     get:
       parameters:
       - in: query
-        name: asset
-        required: true
-        schema:
-          form: asset
-          type: string
-      - in: query
         name: network
         required: true
         schema:
           form: network
+          type: string
+      - in: query
+        name: asset
+        required: true
+        schema:
+          form: asset
           type: string
       responses:
         "200":
@@ -2788,6 +2788,15 @@ paths:
                 $ref: '#/components/schemas/errors.InternalError'
           description: release_payment_receive_nonce_failed
       summary: Internal release a payment receive nonce
+      tags:
+      - Internal
+  /internal/ready:
+    get:
+      description: Answers only once the runtime has finished its bootstrap.
+      responses:
+        "204":
+          description: No Content
+      summary: Runtime readiness
       tags:
       - Internal
   /internal/responses:

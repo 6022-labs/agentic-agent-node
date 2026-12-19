@@ -686,8 +686,8 @@ definitions:
         description: Response holds a SendMessageResult, a Task or a ListTasksResult,
           or a JSON-RPC error.
       turnServed:
-        description: 'TurnServed means the call ran or queued a turn: only those are
-          paid for.'
+        description: 'TurnServed means the call ran a turn or created its task: only
+          those are paid for.'
         type: boolean
     type: object
   responses.KeyValue:
@@ -2440,6 +2440,15 @@ paths:
           schema:
             $ref: '#/definitions/errors.InternalError'
       summary: Internal release a payment receive nonce
+      tags:
+      - Internal
+  /internal/ready:
+    get:
+      description: Answers only once the runtime has finished its bootstrap.
+      responses:
+        "204":
+          description: No Content
+      summary: Runtime readiness
       tags:
       - Internal
   /internal/responses:

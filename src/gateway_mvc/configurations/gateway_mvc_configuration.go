@@ -57,6 +57,7 @@ func addCoreConfiguration(container *dig.Container) {
 	}
 
 	provideController(container, core.NewHealthController)
+	provideController(container, core.NewReadinessController)
 	provideController(container, core.NewAuthController)
 	provideController(container, core.NewConfigController)
 	provideController(container, core.NewWellKnownController)

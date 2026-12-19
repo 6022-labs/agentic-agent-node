@@ -1023,7 +1023,7 @@
                         "$ref": "#/components/schemas/a2a.Response"
                     },
                     "turnServed": {
-                        "description": "TurnServed means the call ran or queued a turn: only those are paid for.",
+                        "description": "TurnServed means the call ran a turn or created its task: only those are paid for.",
                         "type": "boolean"
                     }
                 },
@@ -3583,19 +3583,19 @@
                 "parameters": [
                     {
                         "in": "query",
-                        "name": "asset",
+                        "name": "network",
                         "required": true,
                         "schema": {
-                            "form": "asset",
+                            "form": "network",
                             "type": "string"
                         }
                     },
                     {
                         "in": "query",
-                        "name": "network",
+                        "name": "asset",
                         "required": true,
                         "schema": {
-                            "form": "network",
+                            "form": "asset",
                             "type": "string"
                         }
                     }
@@ -4446,6 +4446,20 @@
                     }
                 },
                 "summary": "Internal release a payment receive nonce",
+                "tags": [
+                    "Internal"
+                ]
+            }
+        },
+        "/internal/ready": {
+            "get": {
+                "description": "Answers only once the runtime has finished its bootstrap.",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                },
+                "summary": "Runtime readiness",
                 "tags": [
                     "Internal"
                 ]

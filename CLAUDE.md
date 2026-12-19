@@ -79,7 +79,7 @@ nginx (port **5000** in-container) is the single public listener. **Nothing else
 - `/api/*` → proxied to **`gateway_host`** on loopback, **`/api` prefix stripped** (gateway routes stay at root).
 - `/.well-known/*` → proxied verbatim to `gateway_host` (reserved for the A2A agent card).
 
-- **`gateway_host`** (loopback, behind nginx) — the only backend exposed to end users. Wallet auth (challenge nonce → EIP-191 `personal_sign` → JWT), config endpoints, `/responses`, `/a2a`. After auth it proxies to the runtime over loopback via `gateway_http_runtime`.
+- **`gateway_host`** (loopback, behind nginx) — the only backend exposed to end users. Wallet auth (challenge nonce → EIP-191 `personal_sign` → JWT), config endpoints, `/responses`, `/a2a`. `/health` is liveness only; `/ready` answers 200 once the runtime has finished its bootstrap, so a platform waking a sleeping node must wait on `/api/ready` before it releases the held request. After auth it proxies to the runtime over loopback via `gateway_http_runtime`.
 - **`runtime_host`** (bound to 127.0.0.1, internal only — **never** exposed) — everything under `/internal`: inference loop, knowledge, payment, identity, blockchain config. Owns wallet bootstrap, which runs **synchronously at startup** before it serves.
 - **`web/`** (React + Vite) — built in the image's `web-builder` stage, served by nginx; talks to the gateway via the relative `/api` base URL.
 
