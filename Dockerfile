@@ -86,7 +86,7 @@ ENV GATEWAY_HOST__API_PORT=5001 \
     IMAGE_GENERATION__IMAGE_MARK_PATH=/images/nft_mark.png \
     RUNTIME_MIGRATIONS__FOLDER_PATH=/migrations
 
-# Entrypoint script: runtime first, then gateway, then nginx in front.
+# Entrypoint script: runtime first, then gateway, then nginx in front once both are ready.
 # Tini reaps and forwards signals; if any child dies the script exits and
 # the container restarts (per orchestrator restart policy).
 COPY <<'EOF' /usr/local/bin/run.sh
@@ -102,6 +102,17 @@ cleanup() {
     done
 }
 trap 'cleanup; exit 143' TERM INT
+
+# Waits until a URL answers; a host that dies first ends the container.
+wait_until_ready() {
+    until wget -q -T 5 -O /dev/null "$1" 2>/dev/null; do
+        if ! kill -0 "$RUNTIME_PID" 2>/dev/null || ! kill -0 "$GATEWAY_PID" 2>/dev/null; then
+            cleanup
+            exit 1
+        fi
+        sleep 0.2
+    done
+}
 
 runtime &
 RUNTIME_PID=$!
@@ -123,6 +134,11 @@ if [ -n "${PROXY__HEADER:-}" ]; then
     echo "real_ip_header $PROXY__HEADER;" >> "$REAL_IP_CONF"
     echo "real_ip_recursive on;" >> "$REAL_IP_CONF"
 fi
+
+# Railway sends a waking request as soon as port 5000 accepts a connection, so nginx opens it last.
+# The runtime goes first: its port stays closed until then, while the gateway would log each early check.
+wait_until_ready "http://127.0.0.1:$RUNTIME_HOST__API_PORT/internal/ready"
+wait_until_ready "http://127.0.0.1:$GATEWAY_HOST__API_PORT/ready"
 
 nginx -g 'daemon off;' &
 NGINX_PID=$!
