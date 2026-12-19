@@ -15,9 +15,10 @@ import (
 )
 
 const (
-	// minTickInterval is the interval an idle daemon doubles from.
-	minTickInterval = time.Second
-	jobClaimTimeout = 5 * time.Second
+	// minTickInterval is the interval an idle daemon starts from.
+	minTickInterval    = time.Second
+	tickIntervalGrowth = 4
+	jobClaimTimeout    = 5 * time.Second
 	// Two renewals may fail before the lease is lost.
 	leaseRenewalsPerDuration = 3
 	// maxLeaseSafetyMargin covers the stored lease being rounded down to the second.
@@ -131,13 +132,13 @@ func (d *JobProcessorDaemon) runLoop(ctx context.Context) {
 	}
 }
 
-// nextInterval doubles while idle: constant polling would keep a host that sleeps without outbound traffic awake.
+// nextInterval grows while idle: constant polling would keep a host that sleeps without outbound traffic awake.
 func (d *JobProcessorDaemon) nextInterval(current time.Duration, outcome string, announced bool) time.Duration {
 	// An announced job may not be committed yet, so an idle tick right after one proves nothing.
 	if announced || outcome != metrics_interfaces.DaemonTickOutcomeIdle {
 		return minTickInterval
 	}
-	return min(2*current, d.jobProcessingSettings.MaxTickInterval)
+	return min(tickIntervalGrowth*current, d.jobProcessingSettings.MaxTickInterval)
 }
 
 // claimUntilDone fills every free slot, so a backlog drains faster than one job per tick, and returns why it stopped.

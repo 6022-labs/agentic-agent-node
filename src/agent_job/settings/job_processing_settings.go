@@ -20,7 +20,7 @@ const (
 )
 
 type JobProcessingSettings struct {
-	// MaxTickInterval caps the polling interval, which doubles from one second on every idle tick.
+	// MaxTickInterval caps the polling interval, which grows from one second on every idle tick.
 	MaxTickInterval time.Duration
 	// LeaseDuration is how long a crashed replica holds a job before another may take it.
 	LeaseDuration     time.Duration

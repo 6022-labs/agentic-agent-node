@@ -40,7 +40,7 @@ func WhenStartingJobProcessorDaemonBeforeEach(t *testing.T) *WhenStartingJobProc
 func (s *WhenStartingJobProcessorDaemonTestingSuite) newSut(kinds ...enums.JobKind) *services.JobProcessorDaemon {
 	s.mockJobProcessor.EXPECT().Kinds().Return(kinds).AnyTimes()
 	jobProcessingSettings := newJobProcessingSettings()
-	jobProcessingSettings.MaxTickInterval = 4 * time.Second
+	jobProcessingSettings.MaxTickInterval = 10 * time.Second
 	return services.NewJobProcessorDaemon(
 		zap.NewNop(),
 		s.mockJobMetrics,
@@ -93,17 +93,17 @@ func TestWhenStartingJobProcessorDaemon(t *testing.T) {
 			suite.mockJobAnnouncer.EXPECT().Announced().Return(nil).AnyTimes()
 		}
 
-		t.Run("Should double the interval between polls up to the maximum", func(t *testing.T) {
+		t.Run("Should multiply the interval between polls by 4 up to the maximum", func(t *testing.T) {
 			t.Parallel()
 
 			synctest.Test(t, func(t *testing.T) {
 				suite := WhenStartingJobProcessorDaemonBeforeEach(t)
 				initSuite(suite)
 				sut := suite.newSut(testJobKind)
-				suite.expectClaims(t, nil, 1*time.Second, 3*time.Second, 7*time.Second, 11*time.Second)
+				suite.expectClaims(t, nil, 1*time.Second, 5*time.Second, 15*time.Second, 25*time.Second)
 
 				sut.Start(context.Background())
-				time.Sleep(12 * time.Second)
+				time.Sleep(26 * time.Second)
 				sut.Stop()
 			})
 		})
@@ -150,10 +150,10 @@ func TestWhenStartingJobProcessorDaemon(t *testing.T) {
 				suite := WhenStartingJobProcessorDaemonBeforeEach(t)
 				announced := initSuite(suite)
 				sut := suite.newSut(testJobKind)
-				suite.expectClaims(t, nil, 1*time.Second, 3*time.Second, 5*time.Second)
+				suite.expectClaims(t, nil, 1*time.Second, 5*time.Second, 7*time.Second)
 
 				sut.Start(context.Background())
-				time.Sleep(5 * time.Second)
+				time.Sleep(7 * time.Second)
 				announced <- struct{}{}
 				time.Sleep(500 * time.Millisecond)
 				sut.Stop()
@@ -169,13 +169,13 @@ func TestWhenStartingJobProcessorDaemon(t *testing.T) {
 				sut := suite.newSut(testJobKind)
 				suite.expectClaims(
 					t, nil,
-					1*time.Second, 3*time.Second, 5*time.Second, 6*time.Second, 8*time.Second,
+					1*time.Second, 5*time.Second, 7*time.Second, 8*time.Second, 12*time.Second,
 				)
 
 				sut.Start(context.Background())
-				time.Sleep(5 * time.Second)
+				time.Sleep(7 * time.Second)
 				announced <- struct{}{}
-				time.Sleep(4 * time.Second)
+				time.Sleep(6 * time.Second)
 				sut.Stop()
 			})
 		})
