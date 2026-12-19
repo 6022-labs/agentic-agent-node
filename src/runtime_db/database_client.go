@@ -51,13 +51,16 @@ func NewDatabaseClient(
 		return nil, fmt.Errorf("failed to open agent_knowledge database: %w", err)
 	}
 
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get sql.DB: %w", err)
+	}
 	if dbSettings.Driver == enums.DatabaseDriverSqlite {
-		sqlDB, err := db.DB()
-		if err != nil {
-			return nil, fmt.Errorf("failed to get sql.DB: %w", err)
-		}
 		// SQLite has a single writer; more connections yield "database is locked".
 		sqlDB.SetMaxOpenConns(1)
+	} else {
+		// Not on SQLite: closing its only connection would drop an in-memory database.
+		sqlDB.SetConnMaxIdleTime(dbSettings.MaxConnectionIdle)
 	}
 
 	return &DatabaseClient{

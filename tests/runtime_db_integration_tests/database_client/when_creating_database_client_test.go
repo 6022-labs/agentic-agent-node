@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_db"
@@ -139,6 +140,70 @@ func TestWhenCreatingDatabaseClient(t *testing.T) {
 	for _, testCase := range WhenCreatingDatabaseClientTestCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
+
+			t.Run("Given a connection idle past the maximum", func(t *testing.T) {
+				t.Parallel()
+
+				t.Run("Should close it", func(t *testing.T) {
+					t.Parallel()
+
+					suite := WhenCreatingDatabaseClientBeforeEach(testCase.containerBuilderFn(), false)
+					defer WhenCreatingDatabaseClientAfterEach(suite)
+					databaseSettings := suite.databaseSettings(testCase.driver, nil, "")
+					databaseSettings.MaxConnectionIdle = time.Millisecond
+
+					client, err := runtime_db.NewDatabaseClient(
+						databaseSettings,
+						suite.migrationsSettings,
+						zap.NewNop(),
+					)
+					if !assert.NoError(t, err) {
+						return
+					}
+					defer client.Close()
+					assert.NoError(t, client.HealthCheck())
+
+					sqlDB, err := client.GetDB(context.Background()).DB()
+					assert.NoError(t, err)
+					// database/sql looks for idle connections at most once a second.
+					assert.Eventually(t, func() bool {
+						return sqlDB.Stats().OpenConnections == 0
+					}, 10*time.Second, 50*time.Millisecond)
+				})
+
+				t.Run("Should open a new one for the next query", func(t *testing.T) {
+					t.Parallel()
+
+					suite := WhenCreatingDatabaseClientBeforeEach(testCase.containerBuilderFn(), false)
+					defer WhenCreatingDatabaseClientAfterEach(suite)
+					databaseSettings := suite.databaseSettings(testCase.driver, nil, "")
+					databaseSettings.MaxConnectionIdle = time.Millisecond
+
+					client, err := runtime_db.NewDatabaseClient(
+						databaseSettings,
+						suite.migrationsSettings,
+						zap.NewNop(),
+					)
+					if !assert.NoError(t, err) {
+						return
+					}
+					defer client.Close()
+					assert.NoError(t, client.HealthCheck())
+					sqlDB, err := client.GetDB(context.Background()).DB()
+					assert.NoError(t, err)
+					if !assert.Eventually(t, func() bool {
+						return sqlDB.Stats().OpenConnections == 0
+					}, 10*time.Second, 50*time.Millisecond) {
+						return
+					}
+
+					var result int
+					err = client.GetDB(context.Background()).Raw("SELECT 1").Scan(&result).Error
+
+					assert.NoError(t, err)
+					assert.Equal(t, 1, result)
+				})
+			})
 
 			t.Run("Given a server without TLS", func(t *testing.T) {
 				t.Parallel()
