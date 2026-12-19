@@ -33,7 +33,11 @@ func main() {
 	container := configurations.ConfigureDI(config)
 	host_configurations.ConfigureLogging(container)
 
-	shutdownTelemetry := host_configurations.ConfigureTelemetry(container, configurations.AppName)
+	shutdownTelemetry := host_configurations.ConfigureTelemetry(
+		container,
+		configurations.AppName,
+		host_configurations.AgentTelemetryOptions()...,
+	)
 	defer func() { _ = shutdownTelemetry(context.Background()) }()
 
 	configurations.ConfigureServer(container)
