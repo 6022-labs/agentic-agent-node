@@ -211,7 +211,7 @@ export default function PatternListEditor({
         </div>
       )}
       {!isAnyone && hasUppercaseHex(draft) ? (
-        <p className="text-xs text-amber-600 dark:text-amber-400">
+        <p className="text-xs text-amber-700 dark:text-amber-400">
           Addresses are matched in lowercase; write hex digits in lowercase.
         </p>
       ) : null}

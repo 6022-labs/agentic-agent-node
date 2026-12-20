@@ -86,7 +86,7 @@ export default function TransferIdentityDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-start gap-2 rounded-md bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-500">
+        <div className="flex items-start gap-2 rounded-md bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-500">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <span>
             Sign-in to this console is restricted to the identity NFT owner.

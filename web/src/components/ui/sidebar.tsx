@@ -5,6 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
 
 import { useIsMobile } from "@/hooks/use-mobile"
+import { PAGE_TITLE_ID } from "@/hooks/use-route-focus"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -162,6 +163,7 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const openedOn = React.useRef<string | null>(null)
 
   if (collapsible === "none") {
     return (
@@ -193,6 +195,21 @@ function Sidebar({
             } as React.CSSProperties
           }
           side={side}
+          onOpenAutoFocus={() => {
+            openedOn.current = window.location.pathname
+          }}
+          onCloseAutoFocus={(event) => {
+            // It opens without a Radix trigger, so focus would drop to <body>.
+            event.preventDefault()
+            if (document.activeElement !== document.body) return
+            const target =
+              window.location.pathname === openedOn.current
+                ? document.querySelector<HTMLElement>(
+                    '[data-sidebar="trigger"]'
+                  )
+                : document.getElementById(PAGE_TITLE_ID)
+            target?.focus({ preventScroll: true })
+          }}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>
@@ -517,7 +534,8 @@ function SidebarMenuButton({
     />
   )
 
-  if (!tooltip) {
+  // On a phone the hidden tooltip would swallow the first Escape.
+  if (!tooltip || isMobile) {
     return button
   }
 
@@ -533,7 +551,7 @@ function SidebarMenuButton({
       <TooltipContent
         side="right"
         align="center"
-        hidden={state !== "collapsed" || isMobile}
+        hidden={state !== "collapsed"}
         {...tooltip}
       />
     </Tooltip>

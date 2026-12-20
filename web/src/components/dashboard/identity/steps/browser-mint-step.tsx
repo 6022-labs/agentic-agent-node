@@ -116,7 +116,7 @@ export default function BrowserMintStep({
         moderated, this submits a proposal instead.
       </p>
       {willPropose ? (
-        <div className="flex items-start gap-2 rounded-md bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-500">
+        <div className="flex items-start gap-2 rounded-md bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-500">
           <Hourglass className="mt-0.5 size-4 shrink-0" />
           <span>
             This collection is moderated and your wallet is not a moderator:
