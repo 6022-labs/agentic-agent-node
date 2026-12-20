@@ -149,6 +149,7 @@ function AlertDialogAction({
   className,
   variant = "default",
   size = "default",
+  onClick,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
@@ -157,6 +158,13 @@ function AlertDialogAction({
       <AlertDialogPrimitive.Action
         data-slot="alert-dialog-action"
         className={cn(className)}
+        onClick={(event) => {
+          // The dialog stays clickable while it fades out: a double click would confirm twice.
+          const closing = event.currentTarget.closest(
+            '[role="alertdialog"][data-state="closed"]'
+          )
+          if (!closing) onClick?.(event)
+        }}
         {...props}
       />
     </Button>

@@ -106,7 +106,7 @@ function LookupState({ lookup }: { lookup: Erc20Lookup }) {
       )
     case "found":
       return (
-        <p className="flex items-center gap-1 text-sm text-emerald-600 dark:text-emerald-500">
+        <p className="flex items-center gap-1 text-sm text-emerald-700 dark:text-emerald-500">
           <CircleCheck className="size-3.5 shrink-0" />
           {lookup.info.name || lookup.info.symbol} (${lookup.info.symbol}) —{" "}
           {lookup.info.decimals} decimals
@@ -128,7 +128,7 @@ function LookupState({ lookup }: { lookup: Erc20Lookup }) {
       )
     case "unavailable":
       return (
-        <p className="flex items-center gap-1 text-sm text-amber-600 dark:text-amber-400">
+        <p className="flex items-center gap-1 text-sm text-amber-700 dark:text-amber-400">
           <CircleAlert className="size-3.5 shrink-0" />
           Couldn't reach the chain; the node re-checks on save.
         </p>

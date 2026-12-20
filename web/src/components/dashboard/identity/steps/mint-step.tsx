@@ -192,7 +192,7 @@ function MethodCard({
         <span className="text-xs text-muted-foreground">Mints directly.</span>
       ) : null}
       {directMint === false ? (
-        <span className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-500">
+        <span className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-500">
           <TriangleAlert className="size-3 shrink-0" />
           Creates a proposal — needs moderator approval.
         </span>

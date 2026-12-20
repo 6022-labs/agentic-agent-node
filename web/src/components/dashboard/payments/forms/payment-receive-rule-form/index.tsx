@@ -606,7 +606,7 @@ function CollectionsEditor({
         </Button>
       </div>
       {hasOpen ? (
-        <p className="text-sm text-amber-600 dark:text-amber-400">
+        <p className="text-sm text-amber-700 dark:text-amber-400">
           An open collection is picked: anyone can mint an agent into it and get
           this price.
         </p>

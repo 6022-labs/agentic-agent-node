@@ -58,7 +58,7 @@ export default function EnsDriftAlert() {
   return (
     <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
       <div className="flex items-center gap-2">
-        <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <TriangleAlert className="size-4 shrink-0 text-amber-700 dark:text-amber-400" />
         <span className="flex-1">
           {provisioned
             ? "On-chain ENS records are out of date — the node could not update them itself."
