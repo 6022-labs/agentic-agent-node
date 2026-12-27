@@ -73,6 +73,7 @@ func (r *MCPRequester) CallTool(
 
 	start := time.Now()
 
+	ctx = clients.WithConnectionID(ctx, mcpConnection.Id)
 	result, err := r.mcpClient.CallTool(ctx, mcpConnection.Url, tool.Name, arguments, mcpConnection.HeaderAuth)
 	var output map[string]any
 	if err == nil {

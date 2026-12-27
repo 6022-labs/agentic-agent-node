@@ -36,6 +36,9 @@ func AddAgentReasoningHttpMcpConfiguration(container *dig.Container) {
 	}
 
 	// Clients
+	if err := container.Provide(clients.LoadCallerPolicies); err != nil {
+		panic(err)
+	}
 	err = container.Provide(
 		clients.NewMcpClient,
 		dig.As(new(clients.McpClientInterface)),

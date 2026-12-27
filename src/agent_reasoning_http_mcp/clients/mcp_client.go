@@ -65,6 +65,7 @@ type McpClientInterface interface {
 
 // McpClient opens one go-sdk session per call, so the SDK negotiates the protocol version with each server.
 type McpClient struct {
+	policies   CallerPolicies
 	logger     *zap.Logger
 	httpClient *http.Client
 	mcpClient  *mcp.Client
@@ -73,6 +74,7 @@ type McpClient struct {
 type NewMcpClientParams struct {
 	dig.In
 
+	Policies   CallerPolicies
 	Logger     *zap.Logger
 	HttpClient *http.Client `name:"mcp-http-client"`
 }
@@ -81,6 +83,7 @@ func NewMcpClient(
 	params NewMcpClientParams,
 ) *McpClient {
 	return &McpClient{
+		policies:   params.Policies,
 		logger:     params.Logger,
 		httpClient: params.HttpClient,
 		mcpClient:  mcp.NewClient(&mcp.Implementation{Name: clientName, Version: clientVersion}, nil),
@@ -177,11 +180,24 @@ func (c *McpClient) exchange(
 	callCtx, cancelCall := context.WithCancel(ctx)
 
 	roundTripper := transports.NewMcpRoundTripper(c.httpClient.Transport, headers)
+	redirect := c.httpClient.CheckRedirect
+	if method == MethodCallTool {
+		signer, err := c.policies.forCall(ctx, mcpServerUrl)
+		if err != nil {
+			cancelCall()
+			outcome <- err
+			return
+		}
+		if signer != nil {
+			roundTripper.SetCallerSigner(signer)
+			redirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		}
+	}
 	transport := &mcp.StreamableClientTransport{
 		Endpoint: mcpServerUrl,
 		HTTPClient: &http.Client{
 			Transport:     roundTripper,
-			CheckRedirect: c.httpClient.CheckRedirect,
+			CheckRedirect: redirect,
 			Timeout:       c.httpClient.Timeout,
 		},
 		MaxRetries:           -1,

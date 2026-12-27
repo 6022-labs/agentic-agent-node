@@ -51,3 +51,19 @@ func NormalizeCallerId(callerId string) string {
 func IsCallerId(callerId string) bool {
 	return strings.TrimSpace(callerId) != "" && utf8.RuneCountInString(callerId) <= CallerIdMaxLength
 }
+
+type a2aTurnKey struct{}
+
+// WithA2ATurn marks only a validated SendMessage or its owned deferred task.
+func WithA2ATurn(ctx context.Context) context.Context {
+	caller, _ := CallerIdFromContext(ctx)
+	return context.WithValue(ctx, a2aTurnKey{}, caller)
+}
+
+func A2ATurnCaller(ctx context.Context) string {
+	caller, _ := ctx.Value(a2aTurnKey{}).(string)
+	if current, ok := CallerIdFromContext(ctx); ok && current == caller {
+		return caller
+	}
+	return ""
+}

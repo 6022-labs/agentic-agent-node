@@ -100,7 +100,7 @@ func (u *HandleA2AMessage) sendMessage(
 		return u.submitTask(ctx, request)
 	}
 
-	result, err := u.responseDriver.Drive(ctx, request.ToTurn())
+	result, err := u.responseDriver.Drive(helpers.WithA2ATurn(ctx), request.ToTurn())
 	if err != nil {
 		return nil, err
 	}

@@ -56,7 +56,7 @@ func drivingRequest(payment *requests.TurnPaymentRequest) *requests.HandleA2ATas
 func ownerTurn() gomock.Matcher {
 	return gomock.Cond(func(ctx context.Context) bool {
 		callerId, ok := helpers.CallerIdFromContext(ctx)
-		return ok && callerId == runningTaskOwnerId
+		return ok && callerId == runningTaskOwnerId && helpers.A2ATurnCaller(ctx) == callerId
 	})
 }
 

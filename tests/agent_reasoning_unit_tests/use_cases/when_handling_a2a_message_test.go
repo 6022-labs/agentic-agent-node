@@ -983,7 +983,7 @@ func TestWhenHandlingA2AMessage(t *testing.T) {
 
 		initSuite := func(suite *WhenHandlingA2AMessageTestingSuite) {
 			suite.mockResponseDriver.EXPECT().
-				Drive(ctx, turn).
+				Drive(helpers.WithA2ATurn(ctx), turn).
 				Return(nil, apperrors.NewConflictError("conversation_unavailable", "taken"))
 		}
 
@@ -1010,7 +1010,7 @@ func TestWhenHandlingA2AMessage(t *testing.T) {
 		result := &interfaces.ResponseTurnResult{ConversationKey: "ctx-1", Completed: true, Reply: "hi there"}
 
 		initSuite := func(suite *WhenHandlingA2AMessageTestingSuite) {
-			suite.mockResponseDriver.EXPECT().Drive(ctx, turn).Return(result, nil)
+			suite.mockResponseDriver.EXPECT().Drive(helpers.WithA2ATurn(ctx), turn).Return(result, nil)
 		}
 
 		t.Run("Should map the turn result onto a JSON-RPC SendMessage result", func(t *testing.T) {
@@ -1072,7 +1072,7 @@ func TestWhenHandlingA2AMessage(t *testing.T) {
 		}
 
 		initSuite := func(suite *WhenHandlingA2AMessageTestingSuite) {
-			suite.mockResponseDriver.EXPECT().Drive(ctx, turn).Return(result, nil)
+			suite.mockResponseDriver.EXPECT().Drive(helpers.WithA2ATurn(ctx), turn).Return(result, nil)
 		}
 
 		t.Run("Should hand the payment to the turn and return its receipt", func(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 
 // McpRoundTripper adds a connection's auth headers and keeps the last call status, which the SDK reports only as text.
 type McpRoundTripper struct {
+	signer  *CallerSigner
 	base    http.RoundTripper
 	headers map[string]string
 
@@ -27,6 +28,15 @@ func (t *McpRoundTripper) RoundTrip(request *http.Request) (*http.Response, erro
 		request.Header.Set(key, value)
 	}
 
+	request.Header.Del(CallerHeader)
+	if t.signer != nil {
+		if err := t.signer.attach(request); err != nil {
+			if request.Body != nil {
+				_ = request.Body.Close()
+			}
+			return nil, err
+		}
+	}
 	response, err := t.base.RoundTrip(request)
 
 	// A session-closing DELETE answers for no call, so its status must not replace the one that failed.

@@ -146,6 +146,8 @@ Domain modules live under `src/<domain>` (`agent_reasoning`, `agent_identity`,
 `agent_knowledge`, `agent_payment`, `agent_job`, `runtime_common`, `gateway`), each paired with
 its adapter modules. The full module/adapter table is in [`CLAUDE.md`](./CLAUDE.md).
 
+See [A2A caller identity for MCP](docs/mcp-caller-attestation.md) for optional per-connection signing.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

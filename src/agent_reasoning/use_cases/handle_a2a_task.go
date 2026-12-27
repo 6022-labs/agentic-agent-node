@@ -30,7 +30,8 @@ func (u *HandleA2ATask) Execute(
 		return nil, err
 	}
 
-	driven, err := u.responseDriver.Drive(helpers.ContextWithCallerId(ctx, request.OwnerId), request.ToTurn())
+	ctx = helpers.ContextWithCallerId(ctx, request.OwnerId)
+	driven, err := u.responseDriver.Drive(helpers.WithA2ATurn(ctx), request.ToTurn())
 	if err != nil {
 		return nil, err
 	}
