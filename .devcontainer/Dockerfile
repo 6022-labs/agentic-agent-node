@@ -160,7 +160,7 @@ RUN set -eux; \
 
 # Preinstall Go tools used by the VS Code Go extension (firewall blocks proxy.golang.org at runtime)
 ARG MOCKGEN_VERSION=v0.6.0
-ARG DEEPSEARCH_MOCKGEN_VERSION=v1.0.1
+ARG DEEPSEARCH_MOCKGEN_VERSION=v1.0.9
 RUN go install github.com/cweill/gotests/gotests@v1.6.0 && \
   go install github.com/josharian/impl@v1.4.0 && \
   go install github.com/haya14busa/goplay/cmd/goplay@v1.0.0 && \
