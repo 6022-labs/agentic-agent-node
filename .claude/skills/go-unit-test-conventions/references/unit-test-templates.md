@@ -152,7 +152,7 @@ func TestWhenLoading<SettingsName>Settings(t *testing.T) {
 Run from repository root when interfaces changed:
 
 ```bash
-deepsearch-mockgen -S ./src -O ./tests -A -P
+deepsearch-mockgen-cli -S ./src -O ./tests -A -P
 ```
 
 CLI repository: https://github.com/FournyP/deepsearch-mockgen-cli
