@@ -77,6 +77,7 @@ func (c *AgentRegistrationController) RegisterAuthenticatedRoutes(app fiber.Rout
 // @Success 200 {object} responses.AgentRegistrationResponse
 // @Failure 400 {object} errors.ValidationError
 // @Failure 401 {object} errors.UnauthorizedError "missing_authorization, invalid_token or missing_owner"
+// @Failure 409 {object} errors.ConflictError "registration_changed"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /agent/registration [post]

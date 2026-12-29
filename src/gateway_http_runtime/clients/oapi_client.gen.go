@@ -4443,6 +4443,7 @@ type PostInternalAgentRegistrationResponse struct {
 	HTTPResponse *http.Response
 	JSON200      *ResponsesAgentRegistrationResponse
 	JSON400      *ErrorsValidationError
+	JSON409      *ErrorsConflictError
 	JSON500      *ErrorsInternalError
 	JSON502      *ErrorsUnavailableError
 }
@@ -6452,6 +6453,13 @@ func ParsePostInternalAgentRegistrationResponse(rsp *http.Response) (*PostIntern
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorsConflictError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest ErrorsInternalError

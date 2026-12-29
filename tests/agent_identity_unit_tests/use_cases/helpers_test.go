@@ -2,11 +2,14 @@ package use_cases_test
 
 import (
 	"bytes"
+	"context"
 	"mime/multipart"
 	"net/textproto"
 	"testing"
 
+	runtime_common_mocks "github.com/6022-labs/agentic-agent-node/tests/runtime_common_mocks/services_mocks/interfaces_mocks"
 	"github.com/stretchr/testify/assert"
+	"go.uber.org/mock/gomock"
 )
 
 // newMultipartFileHeader builds a *multipart.FileHeader from raw bytes for the save use case.
@@ -27,4 +30,17 @@ func newMultipartFileHeader(t *testing.T, content []byte, contentType string) *m
 	form, err := multipart.NewReader(body, writer.Boundary()).ReadForm(1 << 20)
 	assert.NoError(t, err)
 	return form.File["image"][0]
+}
+
+type unitOfWorkContextKey struct{}
+
+// newMockUnitOfWork carries a context distinct from the caller's, so a case can tell writes inside the scope apart.
+func newMockUnitOfWork(
+	mockController *gomock.Controller,
+) (*runtime_common_mocks.MockUnitOfWorkInterface, context.Context) {
+	unitOfWorkCtx := context.WithValue(context.Background(), unitOfWorkContextKey{}, "unit_of_work")
+	mockUnitOfWork := runtime_common_mocks.NewMockUnitOfWorkInterface(mockController)
+	mockUnitOfWork.EXPECT().Context().Return(unitOfWorkCtx).AnyTimes()
+	mockUnitOfWork.EXPECT().Rollback().Return(nil).AnyTimes()
+	return mockUnitOfWork, unitOfWorkCtx
 }

@@ -14,6 +14,8 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/use_cases/responses"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
+	runtime_common_repositories "github.com/6022-labs/agentic-agent-node/src/runtime_common/repositories"
+	runtime_common_interfaces "github.com/6022-labs/agentic-agent-node/src/runtime_common/services/interfaces"
 	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/samber/lo"
@@ -35,6 +37,7 @@ type SaveAgentRegistration struct {
 	token6022Requester               identity_interfaces.Token6022RequesterInterface
 	ensDomainBuilder                 identity_interfaces.EnsDomainBuilderInterface
 	runtimeRecordsProvider           identity_interfaces.RuntimeRecordsProviderInterface
+	unitOfWorkFactory                runtime_common_interfaces.UnitOfWorkFactoryInterface
 	evmChainsSettings                *runtime_common_settings.EvmChainsSettings
 	agentCollectionCreatorsSettings  *runtime_common_settings.AgentCollectionCreatorsSettings
 }
@@ -51,6 +54,7 @@ func NewSaveAgentRegistration(
 	token6022Requester identity_interfaces.Token6022RequesterInterface,
 	ensDomainBuilder identity_interfaces.EnsDomainBuilderInterface,
 	runtimeRecordsProvider identity_interfaces.RuntimeRecordsProviderInterface,
+	unitOfWorkFactory runtime_common_interfaces.UnitOfWorkFactoryInterface,
 	evmChainsSettings *runtime_common_settings.EvmChainsSettings,
 	agentCollectionCreatorsSettings *runtime_common_settings.AgentCollectionCreatorsSettings,
 ) *SaveAgentRegistration {
@@ -66,6 +70,7 @@ func NewSaveAgentRegistration(
 		token6022Requester:               token6022Requester,
 		ensDomainBuilder:                 ensDomainBuilder,
 		runtimeRecordsProvider:           runtimeRecordsProvider,
+		unitOfWorkFactory:                unitOfWorkFactory,
 		evmChainsSettings:                evmChainsSettings,
 		agentCollectionCreatorsSettings:  agentCollectionCreatorsSettings,
 	}
@@ -136,9 +141,9 @@ func (u *SaveAgentRegistration) Execute(
 		return nil, err
 	}
 
-	saved, err := u.agentRepository.Upsert(ctx, agent)
+	saved, err := u.saveUnlessMinted(ctx, existing, agent)
 	if err != nil {
-		return nil, errors.NewInternalError("agent_save_failed", err)
+		return nil, err
 	}
 
 	state, err := u.agentRegistrationStateRepository.GetByAgentId(ctx, saved.Id)
@@ -159,6 +164,39 @@ func (u *SaveAgentRegistration) Execute(
 	resp := &responses.AgentRegistrationResponse{}
 	resp.FromModel(saved, addresses, state, u.runtimeRecordsProvider.RuntimeRecords())
 	return resp, nil
+}
+
+// saveUnlessMinted re-reads the row: a mint confirmed or proposed during the slow image upload must not be overwritten.
+func (u *SaveAgentRegistration) saveUnlessMinted(
+	ctx context.Context,
+	existing, agent *models.Agent,
+) (*models.Agent, error) {
+	unitOfWork, err := u.unitOfWorkFactory.Start(ctx)
+	if err != nil {
+		return nil, errors.NewInternalError("agent_save_failed", err)
+	}
+	defer func() { _ = unitOfWork.Rollback() }()
+
+	current, err := u.agentRepository.Get(unitOfWork.Context(), runtime_common_repositories.ToLock)
+	if err != nil {
+		return nil, errors.NewInternalError("agent_lookup_failed", err)
+	}
+	if lo.FromPtr(current.CollectionTokenId) != lo.FromPtr(existing.CollectionTokenId) ||
+		lo.FromPtr(current.ProposalId) != lo.FromPtr(existing.ProposalId) {
+		return nil, errors.NewConflictError(
+			"registration_changed",
+			"the mint moved forward during the save, reload and try again",
+		)
+	}
+
+	saved, err := u.agentRepository.Upsert(unitOfWork.Context(), agent)
+	if err != nil {
+		return nil, errors.NewInternalError("agent_save_failed", err)
+	}
+	if err := unitOfWork.Commit(); err != nil {
+		return nil, errors.NewInternalError("agent_save_failed", err)
+	}
+	return saved, nil
 }
 
 func (u *SaveAgentRegistration) resolveImages(

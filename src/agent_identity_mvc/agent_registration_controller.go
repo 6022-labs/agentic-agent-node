@@ -76,6 +76,7 @@ func (c *AgentRegistrationController) RegisterRoutes(app fiber.Router) {
 // @Param image formData file true "Base image to frame"
 // @Success 200 {object} responses.AgentRegistrationResponse
 // @Failure 400 {object} errors.ValidationError
+// @Failure 409 {object} errors.ConflictError "registration_changed"
 // @Failure 500 {object} errors.InternalError "agent_lookup_failed, agent_save_failed or image_generation_failed"
 // @Failure 502 {object} errors.UnavailableError "collection_check_failed, wallet_not_ready or image_upload_failed"
 // @Router /internal/agent/registration [post]

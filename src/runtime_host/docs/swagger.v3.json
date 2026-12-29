@@ -1923,6 +1923,16 @@
                         },
                         "description": "Bad Request"
                     },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.ConflictError"
+                                }
+                            }
+                        },
+                        "description": "registration_changed"
+                    },
                     "500": {
                         "content": {
                             "application/json": {

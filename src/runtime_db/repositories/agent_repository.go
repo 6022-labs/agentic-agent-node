@@ -6,6 +6,7 @@ import (
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/models"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	runtime_common_repositories "github.com/6022-labs/agentic-agent-node/src/runtime_common/repositories"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_db"
 	"gorm.io/gorm"
 )
@@ -18,9 +19,12 @@ func NewAgentRepository(client *runtime_db.DatabaseClient) *AgentRepository {
 	return &AgentRepository{client: client}
 }
 
-func (r *AgentRepository) Get(ctx context.Context) (*models.Agent, error) {
+func (r *AgentRepository) Get(
+	ctx context.Context,
+	options ...runtime_common_repositories.ReadOption,
+) (*models.Agent, error) {
 	var agent models.Agent
-	err := r.client.GetDB(ctx).First(&agent).Error
+	err := r.client.GetDB(ctx, options...).First(&agent).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

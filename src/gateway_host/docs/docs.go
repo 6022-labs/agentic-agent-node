@@ -413,6 +413,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/errors.UnauthorizedError"
                         }
                     },
+                    "409": {
+                        "description": "registration_changed",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ConflictError"
+                        }
+                    },
                     "502": {
                         "description": "runtime_unavailable",
                         "schema": {
