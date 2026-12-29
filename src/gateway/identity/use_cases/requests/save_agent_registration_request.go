@@ -41,7 +41,7 @@ func (r *SaveAgentRegistrationRequest) ValidateAndSanitize() error {
 		return errors.NewValidationError("name", "cannot be empty")
 	}
 
-	if r.Image == nil {
+	if r.Image == nil || r.Image.Size == 0 {
 		return errors.NewValidationError("image", "is required")
 	}
 	if r.Image.Size > maxImageBytes {
