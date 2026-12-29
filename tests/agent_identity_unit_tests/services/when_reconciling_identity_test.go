@@ -14,6 +14,7 @@ import (
 	interface_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_identity_mocks/services_mocks/interfaces_mocks"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests/model_builders"
+	runtime_common_mocks "github.com/6022-labs/agentic-agent-node/tests/runtime_common_mocks/services_mocks/interfaces_mocks"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
@@ -26,6 +27,9 @@ type WhenReconcilingIdentityTestingSuite struct {
 	mockAgentCollectionRequester         *interface_mocks.MockAgentCollectionRequesterInterface
 	mockAgentRepository                  *repository_mocks.MockAgentRepositoryInterface
 	mockAgentRegistrationStateRepository *repository_mocks.MockAgentRegistrationStateRepositoryInterface
+	mockAccessSynchronizer               *interface_mocks.MockAccessSynchronizerInterface
+	mockUnitOfWorkFactory                *runtime_common_mocks.MockUnitOfWorkFactoryInterface
+	mockUnitOfWork                       *runtime_common_mocks.MockUnitOfWorkInterface
 }
 
 func WhenReconcilingIdentityBeforeEach(t *testing.T) *WhenReconcilingIdentityTestingSuite {
@@ -37,10 +41,16 @@ func WhenReconcilingIdentityBeforeEach(t *testing.T) *WhenReconcilingIdentityTes
 		mockController,
 	)
 
+	mockAccessSynchronizer := interface_mocks.NewMockAccessSynchronizerInterface(mockController)
+
+	mockUnitOfWorkFactory := runtime_common_mocks.NewMockUnitOfWorkFactoryInterface(mockController)
+
 	sut := services.NewRegistrationReconciler(
 		mockAgentRepository,
 		mockAgentCollectionRequester,
 		mockAgentRegistrationStateRepository,
+		mockAccessSynchronizer,
+		mockUnitOfWorkFactory,
 	)
 
 	return &WhenReconcilingIdentityTestingSuite{
@@ -48,6 +58,9 @@ func WhenReconcilingIdentityBeforeEach(t *testing.T) *WhenReconcilingIdentityTes
 		mockAgentCollectionRequester:         mockAgentCollectionRequester,
 		mockAgentRepository:                  mockAgentRepository,
 		mockAgentRegistrationStateRepository: mockAgentRegistrationStateRepository,
+		mockAccessSynchronizer:               mockAccessSynchronizer,
+		mockUnitOfWorkFactory:                mockUnitOfWorkFactory,
+		mockUnitOfWork:                       newMockUnitOfWork(mockController),
 	}
 }
 
@@ -257,6 +270,37 @@ func TestWhenReconcilingIdentity(t *testing.T) {
 		})
 	})
 
+	t.Run("Given opening the unit of work fails", func(t *testing.T) {
+		t.Parallel()
+
+		updateErr := errors.New("db down")
+
+		initSuite := func(suite *WhenReconcilingIdentityTestingSuite) {
+			suite.mockAgentRepository.EXPECT().Get(gomock.Any()).Return(mintedAgent(), nil)
+			suite.mockAgentRegistrationStateRepository.EXPECT().
+				GetByAgentId(gomock.Any(), gomock.Any()).
+				Return(mintedState(), nil)
+			suite.mockAgentCollectionRequester.EXPECT().
+				InformationOf("80002", collection, uint64(5)).
+				Return(identity_interfaces.OnChainAgentInfo{}, nil)
+			suite.mockAgentCollectionRequester.EXPECT().
+				OwnerOf("80002", collection, uint64(5)).
+				Return(common_tests.RandomEthAddress(), nil)
+			suite.mockUnitOfWorkFactory.EXPECT().Start(gomock.Any()).Return(nil, updateErr)
+		}
+
+		t.Run("Should propagate the error without writing the row", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenReconcilingIdentityBeforeEach(t)
+			initSuite(suite)
+
+			err := suite.sut.ReconcileIdentity(context.Background())
+
+			assert.ErrorIs(t, err, updateErr)
+		})
+	})
+
 	t.Run("Given the row update fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -273,7 +317,8 @@ func TestWhenReconcilingIdentity(t *testing.T) {
 			suite.mockAgentCollectionRequester.EXPECT().
 				OwnerOf("80002", collection, uint64(5)).
 				Return(common_tests.RandomEthAddress(), nil)
-			suite.mockAgentRepository.EXPECT().UpdateOnChainIdentity(gomock.Any(), gomock.Any()).Return(updateErr)
+			suite.mockUnitOfWorkFactory.EXPECT().Start(gomock.Any()).Return(suite.mockUnitOfWork, nil)
+			suite.mockAgentRepository.EXPECT().UpdateOnChainIdentity(inUnitOfWork, gomock.Any()).Return(updateErr)
 		}
 
 		t.Run("Should propagate the error", func(t *testing.T) {
@@ -287,6 +332,78 @@ func TestWhenReconcilingIdentity(t *testing.T) {
 			assert.ErrorIs(t, err, updateErr)
 		})
 	})
+
+	t.Run("Given granting the owner access fails", func(t *testing.T) {
+		t.Parallel()
+
+		syncErr := errors.New("db down")
+
+		initSuite := func(suite *WhenReconcilingIdentityTestingSuite) {
+			suite.mockAgentRepository.EXPECT().Get(gomock.Any()).Return(mintedAgent(), nil)
+			suite.mockAgentRegistrationStateRepository.EXPECT().
+				GetByAgentId(gomock.Any(), gomock.Any()).
+				Return(mintedState(), nil)
+			suite.mockAgentCollectionRequester.EXPECT().
+				InformationOf("80002", collection, uint64(5)).
+				Return(identity_interfaces.OnChainAgentInfo{}, nil)
+			suite.mockAgentCollectionRequester.EXPECT().
+				OwnerOf("80002", collection, uint64(5)).
+				Return(common_tests.RandomEthAddress(), nil)
+			suite.mockUnitOfWorkFactory.EXPECT().Start(gomock.Any()).Return(suite.mockUnitOfWork, nil)
+			suite.mockAgentRepository.EXPECT().UpdateOnChainIdentity(inUnitOfWork, gomock.Any()).Return(nil)
+			suite.mockAccessSynchronizer.EXPECT().
+				SyncOwner(inUnitOfWork, gomock.Any(), gomock.Any()).
+				Return(syncErr)
+		}
+
+		t.Run("Should propagate the error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenReconcilingIdentityBeforeEach(t)
+			initSuite(suite)
+
+			err := suite.sut.ReconcileIdentity(context.Background())
+
+			assert.ErrorIs(t, err, syncErr)
+		})
+	})
+
+	t.Run("Given committing fails", func(t *testing.T) {
+		t.Parallel()
+
+		syncErr := errors.New("db down")
+
+		initSuite := func(suite *WhenReconcilingIdentityTestingSuite) {
+			suite.mockAgentRepository.EXPECT().Get(gomock.Any()).Return(mintedAgent(), nil)
+			suite.mockAgentRegistrationStateRepository.EXPECT().
+				GetByAgentId(gomock.Any(), gomock.Any()).
+				Return(mintedState(), nil)
+			suite.mockAgentCollectionRequester.EXPECT().
+				InformationOf("80002", collection, uint64(5)).
+				Return(identity_interfaces.OnChainAgentInfo{}, nil)
+			suite.mockAgentCollectionRequester.EXPECT().
+				OwnerOf("80002", collection, uint64(5)).
+				Return(common_tests.RandomEthAddress(), nil)
+			suite.mockUnitOfWorkFactory.EXPECT().Start(gomock.Any()).Return(suite.mockUnitOfWork, nil)
+			suite.mockAgentRepository.EXPECT().UpdateOnChainIdentity(inUnitOfWork, gomock.Any()).Return(nil)
+			suite.mockAccessSynchronizer.EXPECT().
+				SyncOwner(inUnitOfWork, gomock.Any(), gomock.Any()).
+				Return(nil)
+			suite.mockUnitOfWork.EXPECT().Commit().Return(syncErr)
+		}
+
+		t.Run("Should propagate the error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenReconcilingIdentityBeforeEach(t)
+			initSuite(suite)
+
+			err := suite.sut.ReconcileIdentity(context.Background())
+
+			assert.ErrorIs(t, err, syncErr)
+		})
+	})
+
 	t.Run("Given a minted agent", func(t *testing.T) {
 		t.Parallel()
 
@@ -311,6 +428,11 @@ func TestWhenReconcilingIdentity(t *testing.T) {
 			suite.mockAgentCollectionRequester.EXPECT().
 				OwnerOf("80002", collection, uint64(5)).
 				Return(nftOwner, nil)
+			suite.mockAccessSynchronizer.EXPECT().
+				SyncOwner(inUnitOfWork, gomock.Any(), nftOwner.Hex()).
+				Return(nil).
+				Times(1)
+			suite.mockUnitOfWork.EXPECT().Commit().Return(nil)
 		}
 
 		t.Run("Should write the on-chain owner and NFT data", func(t *testing.T) {
@@ -318,8 +440,9 @@ func TestWhenReconcilingIdentity(t *testing.T) {
 
 			suite := WhenReconcilingIdentityBeforeEach(t)
 			initSuite(suite)
+			suite.mockUnitOfWorkFactory.EXPECT().Start(gomock.Any()).Return(suite.mockUnitOfWork, nil)
 			suite.mockAgentRepository.EXPECT().
-				UpdateOnChainIdentity(gomock.Any(), gomock.Cond(func(a *models.Agent) bool {
+				UpdateOnChainIdentity(inUnitOfWork, gomock.Cond(func(a *models.Agent) bool {
 					return lo.FromPtr(a.Owner) == nftOwner.Hex() &&
 						lo.FromPtr(a.Creator) == creator.Hex() &&
 						lo.FromPtr(a.Name) == "Alice" &&
@@ -339,8 +462,9 @@ func TestWhenReconcilingIdentity(t *testing.T) {
 
 			suite := WhenReconcilingIdentityBeforeEach(t)
 			initSuite(suite)
+			suite.mockUnitOfWorkFactory.EXPECT().Start(gomock.Any()).Return(suite.mockUnitOfWork, nil)
 			suite.mockAgentRepository.EXPECT().
-				UpdateOnChainIdentity(gomock.Any(), gomock.Cond(func(a *models.Agent) bool {
+				UpdateOnChainIdentity(inUnitOfWork, gomock.Cond(func(a *models.Agent) bool {
 					soul := lo.FromPtr(a.Soul)
 					return strings.Contains(soul, "I am Alice") && strings.Contains(soul, `role "expert"`)
 				})).
@@ -351,5 +475,4 @@ func TestWhenReconcilingIdentity(t *testing.T) {
 			assert.NoError(t, err)
 		})
 	})
-
 }

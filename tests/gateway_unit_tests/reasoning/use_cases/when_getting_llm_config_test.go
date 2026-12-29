@@ -1,9 +1,11 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
 	"time"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
@@ -37,6 +39,22 @@ func WhenGettingLlmConfigBeforeEach(t *testing.T) *WhenGettingLlmConfigTestingSu
 func TestWhenGettingLlmConfig(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGettingLlmConfigBeforeEach(t)
+
+			_, err := suite.sut.Execute(common_tests.ContextLackingPermission(access.ScopeLlm, access.LevelRead))
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given no LLM connection exists", func(t *testing.T) {
 		t.Parallel()
 
@@ -50,7 +68,7 @@ func TestWhenGettingLlmConfig(t *testing.T) {
 			suite := WhenGettingLlmConfigBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background())
+			_, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeLlm, access.LevelRead))
 
 			var notFoundErr *apperrors.NotFoundError
 			assert.ErrorAs(t, err, &notFoundErr)
@@ -72,7 +90,7 @@ func TestWhenGettingLlmConfig(t *testing.T) {
 			suite := WhenGettingLlmConfigBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background())
+			_, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeLlm, access.LevelRead))
 
 			assert.Same(t, runtimeErr, err)
 		})
@@ -92,7 +110,7 @@ func TestWhenGettingLlmConfig(t *testing.T) {
 			suite := WhenGettingLlmConfigBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background())
+			_, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeLlm, access.LevelRead))
 
 			assert.Same(t, runtimeErr, err)
 		})
@@ -113,7 +131,7 @@ func TestWhenGettingLlmConfig(t *testing.T) {
 			suite := WhenGettingLlmConfigBeforeEach(t)
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(context.Background())
+			resp, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeLlm, access.LevelRead))
 
 			assert.NoError(t, err)
 			assert.Equal(t, "", resp.BaseUrl)
@@ -142,7 +160,7 @@ func TestWhenGettingLlmConfig(t *testing.T) {
 			suite := WhenGettingLlmConfigBeforeEach(t)
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(context.Background())
+			resp, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeLlm, access.LevelRead))
 
 			assert.NoError(t, err)
 			assert.Equal(t, "abc", resp.Id)

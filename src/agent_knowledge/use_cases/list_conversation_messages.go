@@ -5,6 +5,7 @@ import (
 
 	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/repositories"
+	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/use_cases/responses"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
@@ -15,17 +16,20 @@ type ListConversationMessages struct {
 	conversationRepository        repositories.ConversationRepositoryInterface
 	conversationMessageRepository repositories.ConversationMessageRepositoryInterface
 	agentResolver                 identity_interfaces.AgentResolverInterface
+	memoryAccessChecker           interfaces.MemoryAccessCheckerInterface
 }
 
 func NewListConversationMessages(
 	conversationRepository repositories.ConversationRepositoryInterface,
 	conversationMessageRepository repositories.ConversationMessageRepositoryInterface,
 	agentResolver identity_interfaces.AgentResolverInterface,
+	memoryAccessChecker interfaces.MemoryAccessCheckerInterface,
 ) *ListConversationMessages {
 	return &ListConversationMessages{
 		conversationRepository:        conversationRepository,
 		conversationMessageRepository: conversationMessageRepository,
 		agentResolver:                 agentResolver,
+		memoryAccessChecker:           memoryAccessChecker,
 	}
 }
 
@@ -50,8 +54,12 @@ func (u *ListConversationMessages) Execute(
 		return nil, errors.NewInternalError("list_failed", errors.ErrAgentNotInitialized)
 	}
 
+	all, err := u.memoryAccessChecker.CanReadAll(ctx, callerId)
+	if err != nil {
+		return nil, errors.NewInternalError("list_failed", err)
+	}
 	scope := &callerId
-	if agent.IsOwnedBy(callerId) {
+	if all {
 		scope = nil
 	}
 	conversation, err := u.conversationRepository.GetByIdAndAgentIdAndCallerId(

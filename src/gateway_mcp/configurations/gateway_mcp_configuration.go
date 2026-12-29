@@ -2,6 +2,7 @@ package configurations
 
 import (
 	mvc_interfaces "github.com/6022-labs/agentic-agent-node/src/common/mvc/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/gateway_mcp/access"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mcp/controllers"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mcp/core"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mcp/identity"
@@ -17,6 +18,7 @@ import (
 func AddGatewayMcpConfiguration(container *dig.Container) {
 	addServicesConfiguration(container)
 	addControllersConfiguration(container)
+	addAccessConfiguration(container)
 	addCoreConfiguration(container)
 	addIdentityConfiguration(container)
 	addKnowledgeConfiguration(container)
@@ -44,6 +46,14 @@ func addControllersConfiguration(container *dig.Container) {
 	); err != nil {
 		panic(err)
 	}
+}
+
+func addAccessConfiguration(container *dig.Container) {
+	provideTool(container, access.NewGetMyAccessTool)
+	provideTool(container, access.NewListAccessGrantsTool)
+	provideTool(container, access.NewCreateAccessGrantTool)
+	provideTool(container, access.NewUpdateAccessGrantTool)
+	provideTool(container, access.NewDeleteAccessGrantTool)
 }
 
 func addCoreConfiguration(container *dig.Container) {

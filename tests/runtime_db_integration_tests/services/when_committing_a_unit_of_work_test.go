@@ -90,6 +90,31 @@ func TestWhenCommittingAUnitOfWork(t *testing.T) {
 				})
 			})
 
+			t.Run("Given a joined scope committed before its deferred rollback", func(t *testing.T) {
+				t.Parallel()
+
+				t.Run("Should keep every write made through the scope", func(t *testing.T) {
+					t.Parallel()
+					suite := WhenCommittingAUnitOfWorkBeforeEach(tc)
+					defer WhenCommittingAUnitOfWorkAfterEach(suite)
+
+					connection := suite.seedConnection(t)
+
+					unitOfWork, err := suite.sut.Start(context.Background())
+					assert.NoError(t, err)
+					inner, err := suite.sut.Start(unitOfWork.Context())
+					assert.NoError(t, err)
+					connection.Name = "kept"
+					_, err = suite.mcpConnectionRepository.Update(inner.Context(), connection)
+					assert.NoError(t, err)
+					assert.NoError(t, inner.Commit())
+					assert.NoError(t, inner.Rollback())
+
+					assert.NoError(t, unitOfWork.Commit())
+					assert.Equal(t, "kept", suite.nameOf(t, connection.Id))
+				})
+			})
+
 			t.Run("Given the scope is committed", func(t *testing.T) {
 				t.Parallel()
 

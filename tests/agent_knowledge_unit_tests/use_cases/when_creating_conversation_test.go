@@ -258,43 +258,6 @@ func TestWhenCreatingConversation(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the caller owns the agent", func(t *testing.T) {
-		t.Parallel()
-
-		agent := model_builders.NewAgentBuilder().WithOwner(strings.ToUpper(callerId)).Build()
-
-		initSuite := func(suite *WhenCreatingConversationTestingSuite) {
-			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
-			suite.mockConversationRepository.EXPECT().
-				ExistsByAgentIdAndCallerIdAndName(gomock.Any(), agent.Id, &callerId, "Audit", nil).
-				Return(false, nil)
-			suite.mockConversationRepository.EXPECT().
-				Create(gomock.Any(), gomock.Any()).
-				DoAndReturn(func(_ context.Context, conversation *models.Conversation) (*models.Conversation, error) {
-					assert.Equal(t, callerId, *conversation.CallerId)
-					return conversation, nil
-				})
-			suite.mockKnowledgeMetrics.EXPECT().RecordConversationStarted(gomock.Any())
-			suite.mockKnowledgeMetrics.EXPECT().RecordConversationNamed(gomock.Any())
-		}
-
-		t.Run("Should create the session as its caller", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenCreatingConversationBeforeEach(t)
-			initSuite(suite)
-
-			_, err := suite.sut.Execute(
-				creatingCallerCtx,
-				&requests.CreateConversationRequest{
-					ConversationNameRequest: requests.ConversationNameRequest{Name: "Audit"},
-				},
-			)
-
-			assert.NoError(t, err)
-		})
-	})
-
 	t.Run("Given a free name", func(t *testing.T) {
 		t.Parallel()
 

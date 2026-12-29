@@ -19,11 +19,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import EmptyState from "@/components/dashboard/empty-state"
+import { useAccess } from "@/contexts/access-context"
 import type { SelfTool } from "@/models/self-tool"
 import { listSelfTools, updateSelfTool } from "@/queries/api/self-tools.queries"
 import { extractErrorMessage } from "@/lib/api-errors"
 
 export default function SelfToolsSection() {
+  const canWrite = useAccess().can("tools", "write")
   const [tools, setTools] = React.useState<SelfTool[]>([])
   const [loading, setLoading] = React.useState(true)
 
@@ -128,6 +130,7 @@ export default function SelfToolsSection() {
                         <TableCell className="w-24 text-right">
                           <Switch
                             checked={tool.enabled}
+                            disabled={!canWrite}
                             onCheckedChange={(enabled) =>
                               onToggle(tool, enabled)
                             }

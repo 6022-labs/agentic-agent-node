@@ -1,6 +1,7 @@
 package configurations
 
 import (
+	access_use_cases "github.com/6022-labs/agentic-agent-node/src/gateway/access/use_cases"
 	core_services "github.com/6022-labs/agentic-agent-node/src/gateway/core/services"
 	core_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
 	core_settings "github.com/6022-labs/agentic-agent-node/src/gateway/core/settings"
@@ -14,13 +15,30 @@ import (
 )
 
 // AddGatewayConfiguration wires the gateway domain by delegating to each
-// per-domain sub-configuration (core, identity, knowledge, payment, reasoning).
+// per-domain sub-configuration (access, core, identity, knowledge, payment, reasoning).
 func AddGatewayConfiguration(container *dig.Container) {
+	addAccessConfiguration(container)
 	addCoreConfiguration(container)
 	addIdentityConfiguration(container)
 	addKnowledgeConfiguration(container)
 	addPaymentConfiguration(container)
 	addReasoningConfiguration(container)
+}
+
+func addAccessConfiguration(container *dig.Container) {
+	useCaseProviders := []any{
+		access_use_cases.NewAuthenticateCaller,
+		access_use_cases.NewGetMyAccess,
+		access_use_cases.NewListAccessGrants,
+		access_use_cases.NewCreateAccessGrant,
+		access_use_cases.NewUpdateAccessGrant,
+		access_use_cases.NewDeleteAccessGrant,
+	}
+	for _, p := range useCaseProviders {
+		if err := container.Provide(p); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func addCoreConfiguration(container *dig.Container) {

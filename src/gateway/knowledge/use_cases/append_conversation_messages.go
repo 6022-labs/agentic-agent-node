@@ -2,6 +2,8 @@ package use_cases
 
 import (
 	"context"
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	access_helpers "github.com/6022-labs/agentic-agent-node/src/gateway/access/helpers"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/knowledge/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/knowledge/services/interfaces"
@@ -21,6 +23,9 @@ func (u *AppendConversationMessages) Execute(
 	ctx context.Context,
 	request *requests.AppendConversationMessagesRequest,
 ) (*responses.AppendConversationMessagesResponse, error) {
+	if err := access_helpers.RequirePermission(ctx, access.ScopeMemory, access.LevelWrite); err != nil {
+		return nil, err
+	}
 	if err := request.ValidateAndSanitize(); err != nil {
 		return nil, err
 	}

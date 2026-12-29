@@ -1,8 +1,11 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/models"
@@ -36,6 +39,22 @@ func WhenListingAgentCollectionsBeforeEach(t *testing.T) *WhenListingAgentCollec
 func TestWhenListingAgentCollections(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListingAgentCollectionsBeforeEach(t)
+
+			_, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeLlm, access.LevelWrite), nil)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime call fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -51,7 +70,7 @@ func TestWhenListingAgentCollections(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelRead),
 				&requests.ListAgentCollectionsRequest{ChainIdRequest: requests.ChainIdRequest{ChainId: "80002"}},
 			)
 
@@ -76,7 +95,7 @@ func TestWhenListingAgentCollections(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelRead),
 				&requests.ListAgentCollectionsRequest{ChainIdRequest: requests.ChainIdRequest{ChainId: "80002"}},
 			)
 
@@ -105,7 +124,7 @@ func TestWhenListingAgentCollections(t *testing.T) {
 			initSuite(suite)
 
 			resp, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelRead),
 				&requests.ListAgentCollectionsRequest{ChainIdRequest: requests.ChainIdRequest{ChainId: "80002"}},
 			)
 
@@ -114,6 +133,31 @@ func TestWhenListingAgentCollections(t *testing.T) {
 			assert.Equal(t, "alpha", resp.Collections[0].Name)
 			assert.Equal(t, uint64(2), resp.Collections[0].ModeratorCount)
 			assert.Equal(t, "0xbbb", resp.Collections[1].Address)
+		})
+	})
+
+	t.Run("Given the caller can only read payments", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenListingAgentCollectionsTestingSuite) {
+			suite.mockClient.EXPECT().List(gomock.Any(), "80002").Return(&models.ExternalAgentCollectionsPayload{
+				Collections: []models.ExternalAgentCollectionPayload{{Name: "alpha"}},
+			}, nil)
+		}
+
+		t.Run("Should return the collections", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListingAgentCollectionsBeforeEach(t)
+			initSuite(suite)
+
+			resp, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelRead),
+				&requests.ListAgentCollectionsRequest{ChainIdRequest: requests.ChainIdRequest{ChainId: "80002"}},
+			)
+
+			assert.NoError(t, err)
+			assert.Len(t, resp.Collections, 1)
 		})
 	})
 }

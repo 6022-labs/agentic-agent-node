@@ -1,9 +1,11 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
 	"time"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/knowledge/models"
@@ -35,6 +37,25 @@ func WhenListingConversationMessagesBeforeEach(t *testing.T) *WhenListingConvers
 func TestWhenListingConversationMessages(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListingConversationMessagesBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeMemory, access.LevelRead),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	conversationId := "conv-1"
 	request := func() *requests.ListConversationMessagesRequest {
 		return &requests.ListConversationMessagesRequest{
@@ -51,7 +72,7 @@ func TestWhenListingConversationMessages(t *testing.T) {
 			suite := WhenListingConversationMessagesBeforeEach(t)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelRead),
 				&requests.ListConversationMessagesRequest{
 					ConversationIdRequest: requests.ConversationIdRequest{ConversationId: "   "},
 				},
@@ -77,7 +98,10 @@ func TestWhenListingConversationMessages(t *testing.T) {
 			suite := WhenListingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelRead),
+				request(),
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -100,7 +124,10 @@ func TestWhenListingConversationMessages(t *testing.T) {
 			suite := WhenListingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelRead),
+				request(),
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -123,7 +150,10 @@ func TestWhenListingConversationMessages(t *testing.T) {
 			suite := WhenListingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelRead),
+				request(),
+			)
 
 			var unauthorizedErr *apperrors.UnauthorizedError
 			assert.ErrorAs(t, err, &unauthorizedErr)
@@ -146,7 +176,10 @@ func TestWhenListingConversationMessages(t *testing.T) {
 			suite := WhenListingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelRead),
+				request(),
+			)
 
 			var notFoundErr *apperrors.NotFoundError
 			assert.ErrorAs(t, err, &notFoundErr)
@@ -169,7 +202,10 @@ func TestWhenListingConversationMessages(t *testing.T) {
 			suite := WhenListingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelRead),
+				request(),
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -219,7 +255,10 @@ func TestWhenListingConversationMessages(t *testing.T) {
 			suite := WhenListingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(context.Background(), request())
+			resp, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelRead),
+				request(),
+			)
 
 			assert.NoError(t, err)
 			if assert.Len(t, resp.Messages, 3) {

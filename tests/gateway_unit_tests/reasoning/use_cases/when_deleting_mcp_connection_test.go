@@ -1,8 +1,10 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases"
@@ -36,6 +38,22 @@ func WhenDeletingMcpConnectionBeforeEach(t *testing.T) *WhenDeletingMcpConnectio
 func TestWhenDeletingMcpConnection(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDeletingMcpConnectionBeforeEach(t)
+
+			err := suite.sut.Execute(common_tests.ContextLackingPermission(access.ScopeTools, access.LevelWrite), nil)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime answers 404", func(t *testing.T) {
 		t.Parallel()
 
@@ -50,7 +68,10 @@ func TestWhenDeletingMcpConnection(t *testing.T) {
 			suite := WhenDeletingMcpConnectionBeforeEach(t)
 			initSuite(suite)
 
-			err := suite.sut.Execute(context.Background(), &requests.DeleteMcpConnectionRequest{Id: uuid.New()})
+			err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				&requests.DeleteMcpConnectionRequest{Id: uuid.New()},
+			)
 
 			assert.Same(t, runtimeErr, err)
 		})
@@ -70,7 +91,10 @@ func TestWhenDeletingMcpConnection(t *testing.T) {
 			suite := WhenDeletingMcpConnectionBeforeEach(t)
 			initSuite(suite)
 
-			err := suite.sut.Execute(context.Background(), &requests.DeleteMcpConnectionRequest{Id: uuid.New()})
+			err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				&requests.DeleteMcpConnectionRequest{Id: uuid.New()},
+			)
 
 			assert.Same(t, runtimeErr, err)
 		})
@@ -90,7 +114,10 @@ func TestWhenDeletingMcpConnection(t *testing.T) {
 			suite := WhenDeletingMcpConnectionBeforeEach(t)
 			initSuite(suite)
 
-			err := suite.sut.Execute(context.Background(), &requests.DeleteMcpConnectionRequest{Id: id})
+			err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				&requests.DeleteMcpConnectionRequest{Id: id},
+			)
 
 			assert.NoError(t, err)
 		})

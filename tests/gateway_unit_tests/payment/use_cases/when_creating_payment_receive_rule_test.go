@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases"
@@ -35,6 +38,25 @@ func WhenCreatingPaymentReceiveRuleBeforeEach(t *testing.T) *WhenCreatingPayment
 func TestWhenCreatingPaymentReceiveRule(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingPaymentReceiveRuleBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopePayments, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime call fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -50,7 +72,10 @@ func TestWhenCreatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenCreatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.SavePaymentReceiveRuleRequest{})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.SavePaymentReceiveRuleRequest{},
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -74,7 +99,10 @@ func TestWhenCreatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenCreatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			rule, err := suite.sut.Execute(context.Background(), &requests.SavePaymentReceiveRuleRequest{})
+			rule, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.SavePaymentReceiveRuleRequest{},
+			)
 
 			assert.Nil(t, rule)
 			var validationErr *apperrors.ValidationError
@@ -97,7 +125,10 @@ func TestWhenCreatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenCreatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.SavePaymentReceiveRuleRequest{})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.SavePaymentReceiveRuleRequest{},
+			)
 
 			var conflictErr *apperrors.ConflictError
 			assert.ErrorAs(t, err, &conflictErr)
@@ -120,7 +151,10 @@ func TestWhenCreatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenCreatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.SavePaymentReceiveRuleRequest{})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.SavePaymentReceiveRuleRequest{},
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -160,21 +194,24 @@ func TestWhenCreatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenCreatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			rule, err := suite.sut.Execute(context.Background(), &requests.SavePaymentReceiveRuleRequest{
-				Name:   "Public price",
-				Method: "x402",
-				Prices: []requests.SavePaymentReceiveRulePriceRequest{
-					{
-						Price:           "0",
-						AddressPatterns: []string{"0xowner"},
-						Collections: []requests.SavePaymentReceiveRulePriceCollectionRequest{
-							{Network: "eip155:137", Address: "0xcollection"},
+			rule, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.SavePaymentReceiveRuleRequest{
+					Name:   "Public price",
+					Method: "x402",
+					Prices: []requests.SavePaymentReceiveRulePriceRequest{
+						{
+							Price:           "0",
+							AddressPatterns: []string{"0xowner"},
+							Collections: []requests.SavePaymentReceiveRulePriceCollectionRequest{
+								{Network: "eip155:137", Address: "0xcollection"},
+							},
 						},
+						{Price: "1000", AddressPatterns: []string{".*"}},
 					},
-					{Price: "1000", AddressPatterns: []string{".*"}},
+					Config: json.RawMessage(`{"network":"eip155:80002"}`),
 				},
-				Config: json.RawMessage(`{"network":"eip155:80002"}`),
-			})
+			)
 
 			assert.NoError(t, err)
 			assert.Equal(t, "rule-id", rule.Id)

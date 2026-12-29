@@ -161,6 +161,298 @@ const docTemplate = `{
                 }
             }
         },
+        "/access/grants": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Access"
+                ],
+                "summary": "List access grants",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/responses.ListAccessGrantsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "missing or refused token or API key, or not_authorized",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
+                        }
+                    },
+                    "502": {
+                        "description": "runtime_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "apiKey is returned this once and cannot be read again.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Access"
+                ],
+                "summary": "Create access grant",
+                "parameters": [
+                    {
+                        "description": "Access grant",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requests.CreateAccessGrantRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/responses.CreateAccessGrantResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ValidationError"
+                        }
+                    },
+                    "401": {
+                        "description": "missing or refused token or API key, or not_authorized",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
+                        }
+                    },
+                    "409": {
+                        "description": "agent_not_minted or access_grant_exists",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ConflictError"
+                        }
+                    },
+                    "502": {
+                        "description": "runtime_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
+                    }
+                }
+            }
+        },
+        "/access/grants/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the name and permissions. The expiry set at creation cannot change.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Access"
+                ],
+                "summary": "Update access grant",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "access grant id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Access grant",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requests.UpdateAccessGrantRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/responses.AccessGrantResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ValidationError"
+                        }
+                    },
+                    "401": {
+                        "description": "missing or refused token or API key, or not_authorized",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
+                        }
+                    },
+                    "404": {
+                        "description": "access_grant_not_found",
+                        "schema": {
+                            "$ref": "#/definitions/errors.NotFoundError"
+                        }
+                    },
+                    "409": {
+                        "description": "system_grant or access_expired",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ConflictError"
+                        }
+                    },
+                    "502": {
+                        "description": "runtime_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Access"
+                ],
+                "summary": "Delete access grant",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "access grant id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "400": {
+                        "description": "invalid_params",
+                        "schema": {
+                            "$ref": "#/definitions/errors.BadRequestError"
+                        }
+                    },
+                    "401": {
+                        "description": "missing or refused token or API key, or not_authorized",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
+                        }
+                    },
+                    "404": {
+                        "description": "access_grant_not_found",
+                        "schema": {
+                            "$ref": "#/definitions/errors.NotFoundError"
+                        }
+                    },
+                    "409": {
+                        "description": "system_grant",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ConflictError"
+                        }
+                    },
+                    "502": {
+                        "description": "runtime_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
+                    }
+                }
+            }
+        },
+        "/access/me": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs no permission. Before mint any signed-in wallet has every permission and role is empty.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Access"
+                ],
+                "summary": "Get my access",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/responses.MyAccessResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "missing or refused token or API key, or not_authorized",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "502": {
+                        "description": "runtime_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
+                        }
+                    }
+                }
+            }
+        },
         "/agent/collections": {
             "get": {
                 "security": [
@@ -197,9 +489,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -233,9 +531,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -287,9 +591,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -323,9 +633,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -408,9 +724,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization, invalid_token or missing_owner",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -450,9 +772,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -498,9 +826,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -540,9 +874,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -588,9 +928,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -630,9 +976,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -678,9 +1030,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -782,7 +1140,7 @@ const docTemplate = `{
         },
         "/auth/refresh": {
             "post": {
-                "description": "Spends the refresh token (valid jwt.refresh_idle_ttl after issue, at most jwt.refresh_ttl\nafter sign-in), re-checks NFT ownership, issues a HS256 JWT and the next refresh token.\n401 codes: refresh_token_missing, refresh_token_invalid, session_revoked,\nrefresh_token_reused, not_authorized",
+                "description": "Spends the refresh token (valid jwt.refresh_idle_ttl after issue, at most jwt.refresh_ttl\nafter sign-in), re-checks the wallet has access, issues a HS256 JWT and the next refresh token.\n401 codes: refresh_token_missing, refresh_token_invalid, session_revoked,\nrefresh_token_reused, not_authorized, access_expired",
                 "consumes": [
                     "application/json"
                 ],
@@ -830,7 +1188,7 @@ const docTemplate = `{
                         }
                     },
                     "502": {
-                        "description": "identity_not_found",
+                        "description": "runtime_unavailable",
                         "schema": {
                             "$ref": "#/definitions/errors.UnavailableError"
                         }
@@ -840,7 +1198,7 @@ const docTemplate = `{
         },
         "/auth/verify": {
             "post": {
-                "description": "Rebuilds the EIP-4361 message, verifies the EIP-191 signature, checks NFT ownership,\nissues a HS256 JWT and a refresh token.",
+                "description": "Rebuilds the EIP-4361 message, verifies the EIP-191 signature, checks the wallet has access,\nissues a HS256 JWT and a refresh token.\n401 codes: challenge_not_found, signature_mismatch, not_authorized, access_expired",
                 "consumes": [
                     "application/json"
                 ],
@@ -876,7 +1234,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "challenge_not_found, signature_mismatch or not_authorized",
+                        "description": "see the description",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
                         }
@@ -888,7 +1246,7 @@ const docTemplate = `{
                         }
                     },
                     "502": {
-                        "description": "identity_not_found",
+                        "description": "runtime_unavailable",
                         "schema": {
                             "$ref": "#/definitions/errors.UnavailableError"
                         }
@@ -943,9 +1301,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -1003,9 +1367,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -1034,9 +1404,15 @@ const docTemplate = `{
                         "description": ""
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -1087,9 +1463,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -1123,9 +1505,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -1177,9 +1565,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -1239,9 +1633,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -1308,9 +1708,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -1366,9 +1772,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -1402,9 +1814,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -1439,9 +1857,15 @@ const docTemplate = `{
                         "description": ""
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -1475,9 +1899,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -1535,9 +1965,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -1604,9 +2040,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -1659,9 +2101,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -1701,9 +2149,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -1761,9 +2215,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -1798,9 +2258,15 @@ const docTemplate = `{
                         "description": ""
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -1834,9 +2300,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -1894,9 +2366,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -1963,9 +2441,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -2018,9 +2502,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -2080,9 +2570,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -2116,9 +2612,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -2179,9 +2681,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -2241,9 +2749,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "502": {
@@ -2295,9 +2809,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "409": {
@@ -2364,9 +2884,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -2427,9 +2953,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -2494,9 +3026,15 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "missing_authorization or invalid_token",
+                        "description": "missing or refused token or API key, or not_authorized",
                         "schema": {
                             "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "403": {
+                        "description": "permission_denied",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ForbiddenError"
                         }
                     },
                     "404": {
@@ -2799,6 +3337,23 @@ const docTemplate = `{
                 }
             }
         },
+        "access.Level": {
+            "type": "string",
+            "enum": [
+                "read",
+                "write"
+            ],
+            "x-enum-varnames": [
+                "LevelRead",
+                "LevelWrite"
+            ]
+        },
+        "access.Permissions": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/definitions/access.Level"
+            }
+        },
         "enums.MessageRole": {
             "type": "string",
             "enum": [
@@ -2812,7 +3367,29 @@ const docTemplate = `{
                 "MessageRoleSystem"
             ]
         },
+        "errors.BadRequestError": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
         "errors.ConflictError": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "errors.ForbiddenError": {
             "type": "object",
             "properties": {
                 "code": {
@@ -2939,6 +3516,31 @@ const docTemplate = `{
             "properties": {
                 "id": {
                     "type": "string"
+                }
+            }
+        },
+        "requests.CreateAccessGrantRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "description": "ExpiresAt cannot change later; absent means the access never expires.",
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "wallet",
+                        "api_key"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
                 }
             }
         },
@@ -3175,6 +3777,17 @@ const docTemplate = `{
                 }
             }
         },
+        "requests.UpdateAccessGrantRequest": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
+                }
+            }
+        },
         "requests.UpdateConversationRequest": {
             "type": "object",
             "properties": {
@@ -3232,6 +3845,53 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "signature": {
+                    "type": "string"
+                }
+            }
+        },
+        "responses.AccessGrantResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "createdBy": {
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "keyPrefix": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "wallet",
+                        "api_key"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "agent",
+                        "member"
+                    ]
+                },
+                "updatedAt": {
                     "type": "string"
                 }
             }
@@ -3503,6 +4163,56 @@ const docTemplate = `{
                 }
             }
         },
+        "responses.CreateAccessGrantResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "apiKey": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "createdBy": {
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "keyPrefix": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "wallet",
+                        "api_key"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "agent",
+                        "member"
+                    ]
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "responses.EnsInfoResponse": {
             "type": "object",
             "properties": {
@@ -3650,6 +4360,17 @@ const docTemplate = `{
                 },
                 "value": {
                     "type": "string"
+                }
+            }
+        },
+        "responses.ListAccessGrantsResponse": {
+            "type": "object",
+            "properties": {
+                "grants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/responses.AccessGrantResponse"
+                    }
                 }
             }
         },
@@ -3820,6 +4541,35 @@ const docTemplate = `{
                 },
                 "to": {
                     "type": "string"
+                }
+            }
+        },
+        "responses.MyAccessResponse": {
+            "type": "object",
+            "properties": {
+                "callerId": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "wallet",
+                        "api_key"
+                    ]
+                },
+                "minted": {
+                    "type": "boolean"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "agent",
+                        "member"
+                    ]
                 }
             }
         },

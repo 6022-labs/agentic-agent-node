@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table"
 import EmptyState from "@/components/dashboard/empty-state"
 import SessionDialog from "@/components/dashboard/memory/dialogs/session-dialog"
+import { useAccess } from "@/contexts/access-context"
 import { extractErrorMessage } from "@/lib/api-errors"
 import { formatRelativeTime } from "@/lib/format"
 import type { Conversation } from "@/models/conversation"
@@ -28,6 +29,7 @@ import { listConversations } from "@/queries/api/conversations.queries"
 const ELEMENTS_PER_PAGE = 10
 
 export default function SessionsTable() {
+  const canWrite = useAccess().can("memory", "write")
   const [loading, setLoading] = React.useState(true)
   const [conversations, setConversations] = React.useState<Conversation[]>([])
   const [page, setPage] = React.useState(1)
@@ -66,12 +68,14 @@ export default function SessionsTable() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button size="sm" onClick={openCreate}>
-          <Plus />
-          New session
-        </Button>
-      </div>
+      {canWrite ? (
+        <div className="flex justify-end">
+          <Button size="sm" onClick={openCreate}>
+            <Plus />
+            New session
+          </Button>
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="space-y-2">
@@ -112,14 +116,16 @@ export default function SessionsTable() {
                   {formatRelativeTime(conversation.updatedAt)}
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    title="Edit"
-                    onClick={() => openEdit(conversation)}
-                  >
-                    <Pencil />
-                  </Button>
+                  {canWrite ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Edit"
+                      onClick={() => openEdit(conversation)}
+                    >
+                      <Pencil />
+                    </Button>
+                  ) : null}
                 </TableCell>
               </TableRow>
             ))}

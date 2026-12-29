@@ -1,8 +1,10 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases"
@@ -32,6 +34,22 @@ func WhenDeletingPaymentReceivePolicyBeforeEach(t *testing.T) *WhenDeletingPayme
 func TestWhenDeletingPaymentReceivePolicy(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDeletingPaymentReceivePolicyBeforeEach(t)
+
+			err := suite.sut.Execute(common_tests.ContextLackingPermission(access.ScopePayments, access.LevelWrite))
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime call fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -48,7 +66,7 @@ func TestWhenDeletingPaymentReceivePolicy(t *testing.T) {
 			suite := WhenDeletingPaymentReceivePolicyBeforeEach(t)
 			initSuite(suite)
 
-			err := suite.sut.Execute(context.Background())
+			err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite))
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -73,7 +91,7 @@ func TestWhenDeletingPaymentReceivePolicy(t *testing.T) {
 			suite := WhenDeletingPaymentReceivePolicyBeforeEach(t)
 			initSuite(suite)
 
-			err := suite.sut.Execute(context.Background())
+			err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite))
 
 			var conflictErr *apperrors.ConflictError
 			assert.ErrorAs(t, err, &conflictErr)
@@ -96,7 +114,7 @@ func TestWhenDeletingPaymentReceivePolicy(t *testing.T) {
 			suite := WhenDeletingPaymentReceivePolicyBeforeEach(t)
 			initSuite(suite)
 
-			err := suite.sut.Execute(context.Background())
+			err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite))
 
 			assert.NoError(t, err)
 		})

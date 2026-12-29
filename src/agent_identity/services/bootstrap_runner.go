@@ -20,6 +20,7 @@ type BootstrapRunner struct {
 	agentRepository          repositories.AgentRepositoryInterface
 	agentAddressRepository   repositories.AgentAddressRepositoryInterface
 	walletCredentialsStorage identity_interfaces.WalletCredentialsStorageInterface
+	accessSynchronizer       identity_interfaces.AccessSynchronizerInterface
 	agentChainRecoverer      identity_interfaces.AgentChainRecovererInterface
 	ensPublisher             identity_interfaces.EnsPublisherInterface
 	bootstrapMetrics         metrics_interfaces.BootstrapMetricsInterface
@@ -30,6 +31,7 @@ func NewBootstrapRunner(
 	agentRepository repositories.AgentRepositoryInterface,
 	agentAddressRepository repositories.AgentAddressRepositoryInterface,
 	walletCredentialsStorage identity_interfaces.WalletCredentialsStorageInterface,
+	accessSynchronizer identity_interfaces.AccessSynchronizerInterface,
 	agentChainRecoverer identity_interfaces.AgentChainRecovererInterface,
 	ensPublisher identity_interfaces.EnsPublisherInterface,
 	bootstrapMetrics metrics_interfaces.BootstrapMetricsInterface,
@@ -39,6 +41,7 @@ func NewBootstrapRunner(
 		agentRepository:          agentRepository,
 		agentAddressRepository:   agentAddressRepository,
 		walletCredentialsStorage: walletCredentialsStorage,
+		accessSynchronizer:       accessSynchronizer,
 		agentChainRecoverer:      agentChainRecoverer,
 		ensPublisher:             ensPublisher,
 		bootstrapMetrics:         bootstrapMetrics,
@@ -74,6 +77,13 @@ func (r *BootstrapRunner) Run(ctx context.Context) (err error) {
 		}); err != nil {
 			r.logger.Error(fmt.Sprintf("persist %s address failed: %v", addressType, err))
 			return err
+		}
+		// Callers are EVM wallets, so only that address gets access.
+		if addressType == enums.AddressTypeEvm {
+			if err := r.accessSynchronizer.SyncAgentWallet(ctx, agent.Id, cred.Address); err != nil {
+				r.logger.Error(fmt.Sprintf("grant agent wallet access failed: %v", err))
+				return err
+			}
 		}
 		r.logger.Info("wallet ready", zap.String("type", addressType.String()), zap.String("address", cred.Address))
 	}

@@ -35,7 +35,8 @@ func (c *PaymentTokenController) RegisterAuthenticatedRoutes(app fiber.Router) {
 // @Param request query requests.GetPaymentTokenRequest true "CAIP-2 network and ERC-20 address"
 // @Success 200 {object} responses.PaymentTokenResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/payment-tokens [get]

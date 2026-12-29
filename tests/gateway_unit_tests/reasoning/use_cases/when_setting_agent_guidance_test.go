@@ -1,8 +1,10 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
@@ -33,6 +35,25 @@ func WhenSettingAgentGuidanceBeforeEach(t *testing.T) *WhenSettingAgentGuidanceT
 func TestWhenSettingAgentGuidance(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettingAgentGuidanceBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeIdentity, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime answers 404", func(t *testing.T) {
 		t.Parallel()
 
@@ -47,7 +68,10 @@ func TestWhenSettingAgentGuidance(t *testing.T) {
 			suite := WhenSettingAgentGuidanceBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.SetAgentGuidanceRequest{Content: "x"})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelWrite),
+				&requests.SetAgentGuidanceRequest{Content: "x"},
+			)
 
 			assert.Same(t, runtimeErr, err)
 		})
@@ -67,7 +91,10 @@ func TestWhenSettingAgentGuidance(t *testing.T) {
 			suite := WhenSettingAgentGuidanceBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.SetAgentGuidanceRequest{Content: "x"})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelWrite),
+				&requests.SetAgentGuidanceRequest{Content: "x"},
+			)
 
 			assert.Same(t, runtimeErr, err)
 		})
@@ -89,7 +116,7 @@ func TestWhenSettingAgentGuidance(t *testing.T) {
 			initSuite(suite)
 
 			resp, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelWrite),
 				&requests.SetAgentGuidanceRequest{Content: "be concise"},
 			)
 

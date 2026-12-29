@@ -34,6 +34,7 @@ import {
   getRaribleUrl,
   getScannerAddressUrl,
 } from "@/configs/networks"
+import { useAccess } from "@/contexts/access-context"
 import { useAgentIdentity } from "@/contexts/agent-identity-context"
 import {
   checkAgentEns,
@@ -50,6 +51,10 @@ const statusVariant = (status: string) => {
 
 export default function IdentitySection() {
   const { registration: draft, loading, refresh } = useAgentIdentity()
+  const { access, can } = useAccess()
+  const canWrite = can("identity", "write")
+  // Only a token holder's transaction can move the NFT.
+  const isOwner = access?.role === "owner"
   const [refreshing, setRefreshing] = React.useState(false)
   const [wizardOpen, setWizardOpen] = React.useState(false)
   const [wizardStep, setWizardStep] = React.useState<WizardStepNumber>(1)
@@ -88,10 +93,10 @@ export default function IdentitySection() {
   const autoReconciledRef = React.useRef(false)
   React.useEffect(() => {
     if (autoReconciledRef.current) return
-    if (draft?.mintStatus !== "submitted") return
+    if (!canWrite || draft?.mintStatus !== "submitted") return
     autoReconciledRef.current = true
     reconcileStatus().catch(() => {})
-  }, [draft?.mintStatus, reconcileStatus])
+  }, [canWrite, draft?.mintStatus, reconcileStatus])
 
   if (loading && !draft) {
     return (
@@ -135,10 +140,12 @@ export default function IdentitySection() {
             title="No on-chain identity yet"
             description="Describe the agent, mint it as an NFT and publish its ENS records in a short guided setup."
             action={
-              <Button onClick={() => openWizard(1)}>
-                <BadgePlus />
-                Set up identity
-              </Button>
+              canWrite ? (
+                <Button onClick={() => openWizard(1)}>
+                  <BadgePlus />
+                  Set up identity
+                </Button>
+              ) : undefined
             }
           />
         </CardContent>
@@ -173,22 +180,24 @@ export default function IdentitySection() {
             </CardDescription>
           </div>
           <div className="flex items-center gap-1">
-            {isMinted && draft.tokenId != null ? (
+            {isOwner && isMinted && draft.tokenId != null ? (
               <TransferIdentityDialog
                 collectionAddress={draft.collectionAddress}
                 collectionTokenId={String(draft.tokenId)}
                 agentName={draft.ensDomain || draft.name}
               />
             ) : null}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={refreshStatus}
-              disabled={refreshing}
-            >
-              <RefreshCw className={refreshing ? "animate-spin" : ""} />
-              Refresh
-            </Button>
+            {canWrite ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={refreshStatus}
+                disabled={refreshing}
+              >
+                <RefreshCw className={refreshing ? "animate-spin" : ""} />
+                Refresh
+              </Button>
+            ) : null}
           </div>
         </div>
       </CardHeader>
@@ -259,7 +268,7 @@ export default function IdentitySection() {
                 <Badge variant={statusVariant(draft.ensStatus)}>
                   {draft.ensStatus}
                 </Badge>
-                {!isComplete ? (
+                {canWrite && !isComplete ? (
                   <span className="ml-auto flex items-center gap-2">
                     {!isMinted ? (
                       <Button

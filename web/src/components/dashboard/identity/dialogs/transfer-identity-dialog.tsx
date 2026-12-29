@@ -55,9 +55,10 @@ export default function TransferIdentityDialog({
         wallet
       )
       setOpen(false)
-      toast.success("Ownership transferred — this wallet no longer has access.")
-      // The gateway only issues a JWT to the current owner, so this session is
-      // dead: drop it rather than leave a console open on a foreign agent.
+      toast.success(
+        "Ownership transferred. This wallet is no longer the owner."
+      )
+      // The owner's access moved with the token, so drop this session with it.
       signOut()
       return {}
     } catch (error) {
@@ -89,10 +90,10 @@ export default function TransferIdentityDialog({
         <div className="flex items-start gap-2 rounded-md bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-500">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <span>
-            Sign-in to this console is restricted to the identity NFT owner.
-            Once the transfer confirms, this wallet is signed out and can no
-            longer sign in — only the new owner can configure this agent, and
-            only they can transfer it back.
+            Once the transfer confirms, this wallet loses the owner's access and
+            is signed out; only the new owner can transfer it back. Every other
+            wallet and API key on the Access page keeps its access: remove those
+            the new owner should not inherit first.
           </span>
         </div>
 

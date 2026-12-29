@@ -8,7 +8,7 @@ import (
 
 const ConfigEndpoint = "/config"
 
-// ConfigController serves the public node config the owner UI boots from —
+// ConfigController serves the public node config the console boots from —
 // unauthenticated because the UI needs the chain id before wallet login.
 type ConfigController struct {
 	getConfig   *use_cases.GetConfig

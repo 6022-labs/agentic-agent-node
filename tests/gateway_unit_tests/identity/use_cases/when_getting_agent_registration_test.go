@@ -3,6 +3,9 @@ package use_cases_test
 import (
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/use_cases"
@@ -30,6 +33,22 @@ func WhenGettingAgentRegistrationBeforeEach(t *testing.T) *WhenGettingAgentRegis
 func TestWhenGettingAgentRegistration(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGettingAgentRegistrationBeforeEach(t)
+
+			_, err := suite.sut.Execute(common_tests.ContextLackingPermission(access.ScopeIdentity, access.LevelRead))
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime call fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -44,7 +63,7 @@ func TestWhenGettingAgentRegistration(t *testing.T) {
 			suite := WhenGettingAgentRegistrationBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(t.Context())
+			_, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelRead))
 
 			assert.Same(t, runtimeErr, err)
 		})
@@ -68,7 +87,7 @@ func TestWhenGettingAgentRegistration(t *testing.T) {
 			suite := WhenGettingAgentRegistrationBeforeEach(t)
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(t.Context())
+			resp, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelRead))
 
 			assert.NoError(t, err)
 			assert.Equal(t, "alice", resp.Name)

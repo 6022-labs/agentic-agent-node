@@ -3,6 +3,8 @@ package use_cases
 import (
 	"context"
 	"errors"
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	access_helpers "github.com/6022-labs/agentic-agent-node/src/gateway/access/helpers"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
@@ -23,6 +25,9 @@ func (u *UpdateSelfTool) Execute(
 	ctx context.Context,
 	request *requests.UpdateSelfToolRequest,
 ) (*responses.SelfToolResponse, error) {
+	if err := access_helpers.RequirePermission(ctx, access.ScopeTools, access.LevelWrite); err != nil {
+		return nil, err
+	}
 	if err := request.ValidateAndSanitize(); err != nil {
 		return nil, err
 	}

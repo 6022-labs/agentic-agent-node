@@ -103,6 +103,18 @@ definitions:
       returnImmediately:
         type: boolean
     type: object
+  access.Level:
+    enum:
+    - read
+    - write
+    type: string
+    x-enum-varnames:
+    - LevelRead
+    - LevelWrite
+  access.Permissions:
+    additionalProperties:
+      $ref: '#/definitions/access.Level'
+    type: object
   enums.MessageRole:
     enum:
     - user
@@ -113,7 +125,21 @@ definitions:
     - MessageRoleUser
     - MessageRoleAssistant
     - MessageRoleSystem
+  errors.BadRequestError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
   errors.ConflictError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  errors.ForbiddenError:
     properties:
       code:
         type: string
@@ -195,6 +221,24 @@ definitions:
     properties:
       id:
         type: string
+    type: object
+  requests.CreateAccessGrantRequest:
+    properties:
+      address:
+        type: string
+      expiresAt:
+        description: ExpiresAt cannot change later; absent means the access never
+          expires.
+        type: string
+      kind:
+        enum:
+        - wallet
+        - api_key
+        type: string
+      name:
+        type: string
+      permissions:
+        $ref: '#/definitions/access.Permissions'
     type: object
   requests.CreateConversationRequest:
     properties:
@@ -347,6 +391,13 @@ definitions:
       provider:
         type: string
     type: object
+  requests.UpdateAccessGrantRequest:
+    properties:
+      name:
+        type: string
+      permissions:
+        $ref: '#/definitions/access.Permissions'
+    type: object
   requests.UpdateConversationRequest:
     properties:
       name:
@@ -384,6 +435,38 @@ definitions:
       address:
         type: string
       signature:
+        type: string
+    type: object
+  responses.AccessGrantResponse:
+    properties:
+      address:
+        type: string
+      createdAt:
+        type: string
+      createdBy:
+        type: string
+      expiresAt:
+        type: string
+      id:
+        type: string
+      keyPrefix:
+        type: string
+      kind:
+        enum:
+        - wallet
+        - api_key
+        type: string
+      name:
+        type: string
+      permissions:
+        $ref: '#/definitions/access.Permissions'
+      role:
+        enum:
+        - owner
+        - agent
+        - member
+        type: string
+      updatedAt:
         type: string
     type: object
   responses.Agent6022Endpoints:
@@ -559,6 +642,40 @@ definitions:
       updatedAt:
         type: string
     type: object
+  responses.CreateAccessGrantResponse:
+    properties:
+      address:
+        type: string
+      apiKey:
+        type: string
+      createdAt:
+        type: string
+      createdBy:
+        type: string
+      expiresAt:
+        type: string
+      id:
+        type: string
+      keyPrefix:
+        type: string
+      kind:
+        enum:
+        - wallet
+        - api_key
+        type: string
+      name:
+        type: string
+      permissions:
+        $ref: '#/definitions/access.Permissions'
+      role:
+        enum:
+        - owner
+        - agent
+        - member
+        type: string
+      updatedAt:
+        type: string
+    type: object
   responses.EnsInfoResponse:
     properties:
       collectionAddress:
@@ -655,6 +772,13 @@ definitions:
         type: string
       value:
         type: string
+    type: object
+  responses.ListAccessGrantsResponse:
+    properties:
+      grants:
+        items:
+          $ref: '#/definitions/responses.AccessGrantResponse'
+        type: array
     type: object
   responses.ListConversationMessagesResponse:
     properties:
@@ -764,6 +888,26 @@ definitions:
       ownerIsModerator:
         type: boolean
       to:
+        type: string
+    type: object
+  responses.MyAccessResponse:
+    properties:
+      callerId:
+        type: string
+      kind:
+        enum:
+        - wallet
+        - api_key
+        type: string
+      minted:
+        type: boolean
+      permissions:
+        $ref: '#/definitions/access.Permissions'
+      role:
+        enum:
+        - owner
+        - agent
+        - member
         type: string
     type: object
   responses.OutputContent:
@@ -1152,6 +1296,194 @@ paths:
       summary: A2A JSON-RPC endpoint
       tags:
       - A2A
+  /access/grants:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.ListAccessGrantsResponse'
+        "401":
+          description: missing or refused token or API key, or not_authorized
+          schema:
+            $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
+        "502":
+          description: runtime_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      security:
+      - BearerAuth: []
+      summary: List access grants
+      tags:
+      - Access
+    post:
+      consumes:
+      - application/json
+      description: apiKey is returned this once and cannot be read again.
+      parameters:
+      - description: Access grant
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/requests.CreateAccessGrantRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/responses.CreateAccessGrantResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/errors.ValidationError'
+        "401":
+          description: missing or refused token or API key, or not_authorized
+          schema:
+            $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
+        "409":
+          description: agent_not_minted or access_grant_exists
+          schema:
+            $ref: '#/definitions/errors.ConflictError'
+        "502":
+          description: runtime_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      security:
+      - BearerAuth: []
+      summary: Create access grant
+      tags:
+      - Access
+  /access/grants/{id}:
+    delete:
+      parameters:
+      - description: access grant id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "401":
+          description: missing or refused token or API key, or not_authorized
+          schema:
+            $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
+        "404":
+          description: access_grant_not_found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "409":
+          description: system_grant
+          schema:
+            $ref: '#/definitions/errors.ConflictError'
+        "502":
+          description: runtime_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      security:
+      - BearerAuth: []
+      summary: Delete access grant
+      tags:
+      - Access
+    put:
+      consumes:
+      - application/json
+      description: Replaces the name and permissions. The expiry set at creation cannot
+        change.
+      parameters:
+      - description: access grant id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Access grant
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/requests.UpdateAccessGrantRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.AccessGrantResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/errors.ValidationError'
+        "401":
+          description: missing or refused token or API key, or not_authorized
+          schema:
+            $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
+        "404":
+          description: access_grant_not_found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "409":
+          description: system_grant or access_expired
+          schema:
+            $ref: '#/definitions/errors.ConflictError'
+        "502":
+          description: runtime_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      security:
+      - BearerAuth: []
+      summary: Update access grant
+      tags:
+      - Access
+  /access/me:
+    get:
+      description: Needs no permission. Before mint any signed-in wallet has every
+        permission and role is empty.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.MyAccessResponse'
+        "401":
+          description: missing or refused token or API key, or not_authorized
+          schema:
+            $ref: '#/definitions/errors.UnauthorizedError'
+        "502":
+          description: runtime_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      security:
+      - BearerAuth: []
+      summary: Get my access
+      tags:
+      - Access
   /agent/collections:
     get:
       parameters:
@@ -1171,9 +1503,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -1193,9 +1529,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.AgentGuidanceResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -1227,9 +1567,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -1249,9 +1593,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.AgentRegistrationResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: draft_not_found
           schema:
@@ -1306,9 +1654,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization, invalid_token or missing_owner
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: registration_changed
           schema:
@@ -1332,9 +1684,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.EnsInfoResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: draft_not_found
           schema:
@@ -1362,9 +1718,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.RegistrationStatusResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: not_minted
           schema:
@@ -1388,9 +1748,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.MintInfoResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: draft_not_found
           schema:
@@ -1418,9 +1782,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.RegistrationStatusResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: draft_not_found
           schema:
@@ -1444,9 +1812,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.RegistrationStatusResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: draft_not_found
           schema:
@@ -1474,9 +1846,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.AgentSoulResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: identity_not_found
           schema:
@@ -1551,9 +1927,9 @@ paths:
       - application/json
       description: |-
         Spends the refresh token (valid jwt.refresh_idle_ttl after issue, at most jwt.refresh_ttl
-        after sign-in), re-checks NFT ownership, issues a HS256 JWT and the next refresh token.
+        after sign-in), re-checks the wallet has access, issues a HS256 JWT and the next refresh token.
         401 codes: refresh_token_missing, refresh_token_invalid, session_revoked,
-        refresh_token_reused, not_authorized
+        refresh_token_reused, not_authorized, access_expired
       parameters:
       - description: Refresh token
         in: body
@@ -1581,7 +1957,7 @@ paths:
           schema:
             $ref: '#/definitions/errors.InternalError'
         "502":
-          description: identity_not_found
+          description: runtime_unavailable
           schema:
             $ref: '#/definitions/errors.UnavailableError'
       summary: Auth refresh
@@ -1592,8 +1968,9 @@ paths:
       consumes:
       - application/json
       description: |-
-        Rebuilds the EIP-4361 message, verifies the EIP-191 signature, checks NFT ownership,
+        Rebuilds the EIP-4361 message, verifies the EIP-191 signature, checks the wallet has access,
         issues a HS256 JWT and a refresh token.
+        401 codes: challenge_not_found, signature_mismatch, not_authorized, access_expired
       parameters:
       - description: Address + signature
         in: body
@@ -1613,7 +1990,7 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: challenge_not_found, signature_mismatch or not_authorized
+          description: see the description
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
         "500":
@@ -1621,7 +1998,7 @@ paths:
           schema:
             $ref: '#/definitions/errors.InternalError'
         "502":
-          description: identity_not_found
+          description: runtime_unavailable
           schema:
             $ref: '#/definitions/errors.UnavailableError'
       summary: Auth verify
@@ -1651,9 +2028,13 @@ paths:
         "204":
           description: ""
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -1672,9 +2053,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.GetLlmConfigResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: not_configured
           schema:
@@ -1710,9 +2095,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -1743,9 +2132,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -1765,9 +2158,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.ListMcpConnectionsResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -1799,9 +2196,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: mcp_connection_name_taken
           schema:
@@ -1833,9 +2234,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -1872,9 +2277,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: mcp_connection_not_found
           schema:
@@ -1915,9 +2324,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: mcp_connection_not_found
           schema:
@@ -1939,9 +2352,13 @@ paths:
         "204":
           description: ""
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -1960,9 +2377,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.GetPaymentReceivePolicyResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: agent_not_minted
           schema:
@@ -1986,9 +2407,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.ListPaymentReceiveRulesResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: agent_not_minted
           schema:
@@ -2024,9 +2449,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: agent_not_minted or asset_already_has_rule
           schema:
@@ -2056,9 +2485,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: rule_not_found
           schema:
@@ -2099,9 +2532,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: rule_not_found
           schema:
@@ -2127,9 +2564,13 @@ paths:
         "204":
           description: ""
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -2148,9 +2589,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.GetPaymentSpendPolicyResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: agent_not_minted
           schema:
@@ -2186,9 +2631,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: agent_not_minted
           schema:
@@ -2212,9 +2661,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.ListPaymentSpendRulesResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: agent_not_minted
           schema:
@@ -2250,9 +2703,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: agent_not_minted or asset_already_has_rule
           schema:
@@ -2282,9 +2739,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: rule_not_found
           schema:
@@ -2325,9 +2786,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: rule_not_found
           schema:
@@ -2368,9 +2833,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -2390,9 +2859,13 @@ paths:
           schema:
             $ref: '#/definitions/responses.ListSelfToolsResponse'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -2430,9 +2903,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: self_tool_not_found
           schema:
@@ -2469,9 +2946,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "502":
           description: runtime_unavailable
           schema:
@@ -2503,9 +2984,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "409":
           description: conversation_name_taken or agent_not_minted
           schema:
@@ -2547,9 +3032,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: conversation_not_found
           schema:
@@ -2587,9 +3076,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: conversation_not_found
           schema:
@@ -2630,9 +3123,13 @@ paths:
           schema:
             $ref: '#/definitions/errors.ValidationError'
         "401":
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
           schema:
             $ref: '#/definitions/errors.UnauthorizedError'
+        "403":
+          description: permission_denied
+          schema:
+            $ref: '#/definitions/errors.ForbiddenError'
         "404":
           description: conversation_not_found
           schema:

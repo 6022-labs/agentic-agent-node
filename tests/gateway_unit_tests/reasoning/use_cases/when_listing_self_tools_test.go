@@ -1,8 +1,10 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
@@ -35,6 +37,22 @@ func WhenListingSelfToolsBeforeEach(t *testing.T) *WhenListingSelfToolsTestingSu
 func TestWhenListingSelfTools(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListingSelfToolsBeforeEach(t)
+
+			_, err := suite.sut.Execute(common_tests.ContextLackingPermission(access.ScopeTools, access.LevelRead))
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime answers 404", func(t *testing.T) {
 		t.Parallel()
 
@@ -49,7 +67,7 @@ func TestWhenListingSelfTools(t *testing.T) {
 			suite := WhenListingSelfToolsBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background())
+			_, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeTools, access.LevelRead))
 
 			assert.Same(t, runtimeErr, err)
 		})
@@ -69,7 +87,7 @@ func TestWhenListingSelfTools(t *testing.T) {
 			suite := WhenListingSelfToolsBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background())
+			_, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeTools, access.LevelRead))
 
 			assert.Same(t, runtimeErr, err)
 		})
@@ -93,7 +111,7 @@ func TestWhenListingSelfTools(t *testing.T) {
 			suite := WhenListingSelfToolsBeforeEach(t)
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(context.Background())
+			resp, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeTools, access.LevelRead))
 
 			assert.NoError(t, err)
 			assert.Len(t, resp.Tools, 2)

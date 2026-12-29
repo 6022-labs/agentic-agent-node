@@ -24,6 +24,7 @@ type WhenRunningBootstrapTestingSuite struct {
 	mockAgentRepository          *repository_mocks.MockAgentRepositoryInterface
 	mockAgentAddressRepository   *repository_mocks.MockAgentAddressRepositoryInterface
 	mockWalletCredentialsStorage *interface_mocks.MockWalletCredentialsStorageInterface
+	mockAccessSynchronizer       *interface_mocks.MockAccessSynchronizerInterface
 	mockAgentChainRecoverer      *interface_mocks.MockAgentChainRecovererInterface
 	mockEnsPublisher             *interface_mocks.MockEnsPublisherInterface
 }
@@ -34,6 +35,7 @@ func WhenRunningBootstrapBeforeEach(t *testing.T) *WhenRunningBootstrapTestingSu
 	mockAgentRepository := repository_mocks.NewMockAgentRepositoryInterface(mockController)
 	mockAgentAddressRepository := repository_mocks.NewMockAgentAddressRepositoryInterface(mockController)
 	mockWalletCredentialsStorage := interface_mocks.NewMockWalletCredentialsStorageInterface(mockController)
+	mockAccessSynchronizer := interface_mocks.NewMockAccessSynchronizerInterface(mockController)
 	mockAgentChainRecoverer := interface_mocks.NewMockAgentChainRecovererInterface(mockController)
 	mockEnsPublisher := interface_mocks.NewMockEnsPublisherInterface(mockController)
 
@@ -46,6 +48,7 @@ func WhenRunningBootstrapBeforeEach(t *testing.T) *WhenRunningBootstrapTestingSu
 		mockAgentRepository,
 		mockAgentAddressRepository,
 		mockWalletCredentialsStorage,
+		mockAccessSynchronizer,
 		mockAgentChainRecoverer,
 		mockEnsPublisher,
 		mockBootstrapMetrics,
@@ -56,6 +59,7 @@ func WhenRunningBootstrapBeforeEach(t *testing.T) *WhenRunningBootstrapTestingSu
 		mockAgentRepository:          mockAgentRepository,
 		mockAgentAddressRepository:   mockAgentAddressRepository,
 		mockWalletCredentialsStorage: mockWalletCredentialsStorage,
+		mockAccessSynchronizer:       mockAccessSynchronizer,
 		mockAgentChainRecoverer:      mockAgentChainRecoverer,
 		mockEnsPublisher:             mockEnsPublisher,
 	}
@@ -88,6 +92,10 @@ func expectWalletsReady(suite *WhenRunningBootstrapTestingSuite) {
 		Return(cred, nil).
 		AnyTimes()
 	suite.mockAgentAddressRepository.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	suite.mockAccessSynchronizer.EXPECT().
+		SyncAgentWallet(gomock.Any(), gomock.Any(), "addr").
+		Return(nil).
+		Times(1)
 }
 
 func TestWhenRunningBootstrap(t *testing.T) {
@@ -124,6 +132,35 @@ func TestWhenRunningBootstrap(t *testing.T) {
 			err := suite.sut.Run(context.Background())
 
 			assert.ErrorContains(t, err, "vault down")
+		})
+	})
+
+	t.Run("Given granting the agent wallet access fails", func(t *testing.T) {
+		t.Parallel()
+
+		syncErr := errors.New("db down")
+
+		initSuite := func(suite *WhenRunningBootstrapTestingSuite) {
+			suite.mockAgentRepository.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
+			suite.mockWalletCredentialsStorage.EXPECT().
+				GetOrGenerateForId(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(&identity_interfaces.WalletCredentials{PrivateKeyHex: "pk", Address: "addr"}, nil).
+				AnyTimes()
+			suite.mockAgentAddressRepository.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+			suite.mockAccessSynchronizer.EXPECT().
+				SyncAgentWallet(gomock.Any(), gomock.Any(), "addr").
+				Return(syncErr)
+		}
+
+		t.Run("Should propagate the error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenRunningBootstrapBeforeEach(t)
+			initSuite(suite)
+
+			err := suite.sut.Run(context.Background())
+
+			assert.ErrorIs(t, err, syncErr)
 		})
 	})
 

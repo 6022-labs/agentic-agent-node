@@ -48,7 +48,7 @@ func (c *McpController) handlePost(ctx fiber.Ctx) error {
 	return c.httpHandler(ctx)
 }
 
-// withCallerContext hands tools the fiber context, which carries the caller the JWT middleware proved.
+// withCallerContext hands tools the fiber context, which carries the caller the authentication middleware proved.
 func (c *McpController) withCallerContext(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if fiberCtx, ok := adaptor.LocalContextFromHTTPRequest(request); ok {

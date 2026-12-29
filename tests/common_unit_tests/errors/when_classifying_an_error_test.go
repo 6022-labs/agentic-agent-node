@@ -68,6 +68,24 @@ func TestWhenClassifyingAnError(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a ForbiddenError", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should classify it as 403", func(t *testing.T) {
+			t.Parallel()
+
+			sourceErr := apperrors.NewForbiddenError("permission_denied", "no access")
+
+			classified := apperrors.NewClassifiedError(sourceErr)
+
+			assert.Equal(t, http.StatusForbidden, classified.Status)
+			assert.Equal(t, "permission_denied", classified.Code)
+			assert.Equal(t, sourceErr, classified.Body)
+			assert.NoError(t, classified.Cause)
+			assert.False(t, classified.Failed())
+		})
+	})
+
 	t.Run("Given a PaymentRequiredError", func(t *testing.T) {
 		t.Parallel()
 

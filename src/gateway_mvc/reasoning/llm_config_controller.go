@@ -54,7 +54,8 @@ func (c *LlmConfigController) RegisterAuthenticatedRoutes(app fiber.Router) {
 // @Param request body requests.SetLlmConfigRequest true "LLM config"
 // @Success 204 ""
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/llm/validate [post]
@@ -74,7 +75,8 @@ func (c *LlmConfigController) Validate(ctx fiber.Ctx) error {
 // @Tags Config
 // @Produce json
 // @Success 200 {object} responses.GetLlmConfigResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 404 {object} errors.NotFoundError "not_configured"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -95,7 +97,8 @@ func (c *LlmConfigController) Get(ctx fiber.Ctx) error {
 // @Param request body requests.SetLlmConfigRequest true "LLM config"
 // @Success 200 {object} responses.GetLlmConfigResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/llm [post]
@@ -116,7 +119,8 @@ func (c *LlmConfigController) Set(ctx fiber.Ctx) error {
 // @Tags Config
 // @Produce json
 // @Success 204 ""
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/llm [delete]

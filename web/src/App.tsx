@@ -10,6 +10,7 @@ import { networkByChainId } from "@/configs/networks"
 import AppKitThemeSync from "@/components/appkit-theme-sync"
 import LoginPage from "@/pages/login"
 import DashboardLayout from "@/components/dashboard/dashboard-layout"
+import DashboardAccessPage from "@/pages/dashboard-access"
 import DashboardIdentityPage from "@/pages/dashboard-identity"
 import DashboardLlmPage from "@/pages/dashboard-llm"
 import DashboardMcpPage from "@/pages/dashboard-mcp"
@@ -69,6 +70,7 @@ function App() {
           <Route path="mcp" element={<DashboardMcpPage />} />
           <Route path="memory" element={<DashboardMemoryPage />} />
           <Route path="payments" element={<DashboardPaymentsPage />} />
+          <Route path="access" element={<DashboardAccessPage />} />
           <Route path="playground" element={<DashboardPlaygroundPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/login" replace />} />

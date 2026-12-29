@@ -9,7 +9,11 @@ import { decodeJwt, getAccessToken } from "@/lib/session-tokens"
 import { config as envConfig } from "./env"
 
 // Codes the API returns for an access token it no longer accepts; other 401s are not about the session.
-const SESSION_REJECTED_CODES = new Set(["invalid_token"])
+const SESSION_REJECTED_CODES = new Set([
+  "invalid_token",
+  "not_authorized",
+  "access_expired",
+])
 
 export const initAxiosDefaults = () => {
   // Point at the agent-node gateway through the env config so the /api

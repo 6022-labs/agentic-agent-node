@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases"
@@ -36,6 +39,22 @@ func WhenValidatingLlmConfigBeforeEach(t *testing.T) *WhenValidatingLlmConfigTes
 func TestWhenValidatingLlmConfig(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenValidatingLlmConfigBeforeEach(t)
+
+			err := suite.sut.Execute(common_tests.ContextLackingPermission(access.ScopeLlm, access.LevelWrite), nil)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given an invalid request", func(t *testing.T) {
 		t.Parallel()
 
@@ -44,7 +63,10 @@ func TestWhenValidatingLlmConfig(t *testing.T) {
 
 			suite := WhenValidatingLlmConfigBeforeEach(t)
 
-			err := suite.sut.Execute(context.Background(), &requests.SetLlmConfigRequest{})
+			err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeLlm, access.LevelWrite),
+				&requests.SetLlmConfigRequest{},
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -66,7 +88,7 @@ func TestWhenValidatingLlmConfig(t *testing.T) {
 			initSuite(suite)
 
 			err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeLlm, access.LevelWrite),
 				&requests.SetLlmConfigRequest{Provider: "openai", Model: "gpt-4o"},
 			)
 
@@ -92,7 +114,7 @@ func TestWhenValidatingLlmConfig(t *testing.T) {
 			initSuite(suite)
 
 			err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeLlm, access.LevelWrite),
 				&requests.SetLlmConfigRequest{Provider: "openai", Model: "gpt-4o"},
 			)
 
@@ -122,12 +144,15 @@ func TestWhenValidatingLlmConfig(t *testing.T) {
 			suite := WhenValidatingLlmConfigBeforeEach(t)
 			initSuite(suite)
 
-			err := suite.sut.Execute(context.Background(), &requests.SetLlmConfigRequest{
-				Provider: "openai",
-				Model:    "gpt-4o",
-				ApiKey:   "sk-secret",
-				BaseUrl:  "  ",
-			})
+			err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeLlm, access.LevelWrite),
+				&requests.SetLlmConfigRequest{
+					Provider: "openai",
+					Model:    "gpt-4o",
+					ApiKey:   "sk-secret",
+					BaseUrl:  "  ",
+				},
+			)
 
 			assert.NoError(t, err)
 		})

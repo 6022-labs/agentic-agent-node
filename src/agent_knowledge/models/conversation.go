@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// Conversation is a transcript head; a nil CallerId marks a legacy head only the owner sees.
+// Conversation is a transcript head; a nil CallerId marks a legacy head only memory access shows.
 type Conversation struct {
 	Id       string    `gorm:"primaryKey;size:128"`
 	AgentId  uuid.UUID `gorm:"not null;size:36;index;uniqueIndex:uq_conversations_agent_caller_name,priority:1"`

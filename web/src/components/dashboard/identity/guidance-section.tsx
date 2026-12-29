@@ -13,6 +13,7 @@ import {
 import { DocsLink } from "@/components/dashboard/docs-link"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
+import { useAccess } from "@/contexts/access-context"
 import {
   getAgentGuidance,
   setAgentGuidance,
@@ -21,6 +22,7 @@ import { extractErrorMessage } from "@/lib/api-errors"
 
 // Guidance = the owner-editable layer of the system prompt (soul stays immutable).
 export default function GuidanceSection() {
+  const canWrite = useAccess().can("identity", "write")
   const [loading, setLoading] = React.useState(true)
   const [content, setContent] = React.useState("")
   const [savedContent, setSavedContent] = React.useState("")
@@ -83,15 +85,21 @@ export default function GuidanceSection() {
         <Textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
+          readOnly={!canWrite}
           placeholder="e.g. Always answer concisely. Prefer French. Never discuss competitors."
           className="min-h-32 font-mono text-sm"
         />
-        <div className="flex justify-end">
-          <Button onClick={save} disabled={saving || content === savedContent}>
-            {saving ? <Loader2 className="animate-spin" /> : null}
-            Save
-          </Button>
-        </div>
+        {canWrite ? (
+          <div className="flex justify-end">
+            <Button
+              onClick={save}
+              disabled={saving || content === savedContent}
+            >
+              {saving ? <Loader2 className="animate-spin" /> : null}
+              Save
+            </Button>
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   )

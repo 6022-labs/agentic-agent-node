@@ -33,9 +33,8 @@ func NewListConversationsTool(
 
 func (t *ListConversationsTool) Register(server *mcp.Server) {
 	mcp.AddTool(server, &mcp.Tool{
-		Name: ListConversationsToolName,
-		Description: "List the signed-in wallet's conversations, most recent first (all of them for the agent " +
-			"owner).",
+		Name:        ListConversationsToolName,
+		Description: "List every caller's conversations with the agent, most recent first.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, t.handle)
 }

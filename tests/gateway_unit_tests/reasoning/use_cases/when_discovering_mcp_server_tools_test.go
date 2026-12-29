@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases"
@@ -38,6 +41,25 @@ func WhenDiscoveringMcpServerToolsBeforeEach(t *testing.T) *WhenDiscoveringMcpSe
 func TestWhenDiscoveringMcpServerTools(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDiscoveringMcpServerToolsBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeTools, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given an invalid request", func(t *testing.T) {
 		t.Parallel()
 
@@ -46,7 +68,10 @@ func TestWhenDiscoveringMcpServerTools(t *testing.T) {
 
 			suite := WhenDiscoveringMcpServerToolsBeforeEach(t)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.DiscoverMcpServerToolsRequest{})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				&requests.DiscoverMcpServerToolsRequest{},
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -77,12 +102,15 @@ func TestWhenDiscoveringMcpServerTools(t *testing.T) {
 			suite := WhenDiscoveringMcpServerToolsBeforeEach(t)
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(context.Background(), &requests.DiscoverMcpServerToolsRequest{
-				Url: lo.ToPtr("https://mcp.github.example"),
-				McpHeaderAuthRequest: requests.McpHeaderAuthRequest{
-					HeaderAuth: map[string]string{"Authorization": "Bearer abc", "X-Api-Key": "k"},
+			resp, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				&requests.DiscoverMcpServerToolsRequest{
+					Url: lo.ToPtr("https://mcp.github.example"),
+					McpHeaderAuthRequest: requests.McpHeaderAuthRequest{
+						HeaderAuth: map[string]string{"Authorization": "Bearer abc", "X-Api-Key": "k"},
+					},
 				},
-			})
+			)
 
 			assert.NoError(t, err)
 			assert.Len(t, resp.Tools, 1)
@@ -112,13 +140,16 @@ func TestWhenDiscoveringMcpServerTools(t *testing.T) {
 			suite := WhenDiscoveringMcpServerToolsBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.DiscoverMcpServerToolsRequest{
-				Url: lo.ToPtr("https://mcp.github.example"),
-				McpHeaderAuthRequest: requests.McpHeaderAuthRequest{
-					HeaderAuth: map[string]string{"Authorization": ""},
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				&requests.DiscoverMcpServerToolsRequest{
+					Url: lo.ToPtr("https://mcp.github.example"),
+					McpHeaderAuthRequest: requests.McpHeaderAuthRequest{
+						HeaderAuth: map[string]string{"Authorization": ""},
+					},
+					ConnectionId: &id,
 				},
-				ConnectionId: &id,
-			})
+			)
 
 			assert.NoError(t, err)
 		})
@@ -144,7 +175,7 @@ func TestWhenDiscoveringMcpServerTools(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
 				&requests.DiscoverMcpServerToolsRequest{ConnectionId: &id},
 			)
 

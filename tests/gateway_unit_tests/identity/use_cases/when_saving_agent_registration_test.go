@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/google/uuid"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/models"
@@ -35,8 +38,30 @@ func WhenSavingAgentRegistrationBeforeEach(t *testing.T) *WhenSavingAgentRegistr
 func TestWhenSavingAgentRegistration(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSavingAgentRegistrationBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeIdentity, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	owner := strings.ToLower(common_tests.RandomEthAddress().Hex())
-	ownerCtx := helpers.ContextWithCallerId(context.Background(), owner)
+	ownerCtx := helpers.ContextWithCallerId(
+		common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelWrite),
+		owner,
+	)
 	validRequest := func() *requests.SaveAgentRegistrationRequest {
 		return &requests.SaveAgentRegistrationRequest{
 			ChainIdRequest:    requests.ChainIdRequest{ChainId: "80002"},
@@ -62,36 +87,32 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 		})
 	})
 
-	t.Run("Given no caller id", func(t *testing.T) {
+	t.Run("Given the caller is an API key", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("Should return Unauthorized without touching dependencies", func(t *testing.T) {
+		initSuite := func(suite *WhenSavingAgentRegistrationTestingSuite) {
+			namesNoOwner := gomock.Cond(func(payload *models.ExternalSaveAgentRegistrationPayload) bool {
+				return payload.Owner == ""
+			})
+			suite.mockClient.EXPECT().
+				Save(gomock.Any(), namesNoOwner).
+				Return(&models.ExternalAgentRegistrationPayload{Name: "Alice"}, nil).
+				Times(1)
+		}
+
+		t.Run("Should forward no owner", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenSavingAgentRegistrationBeforeEach(t)
-
-			_, err := suite.sut.Execute(context.Background(), validRequest())
-
-			var unauthorizedErr *apperrors.UnauthorizedError
-			assert.ErrorAs(t, err, &unauthorizedErr)
-			assert.Equal(t, "missing_owner", unauthorizedErr.Code)
-		})
-	})
-
-	t.Run("Given a caller id that is not a wallet address", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("Should return Unauthorized without touching dependencies", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenSavingAgentRegistrationBeforeEach(t)
-			ctx := helpers.ContextWithCallerId(context.Background(), "apikey:7f3c")
+			initSuite(suite)
+			ctx := helpers.ContextWithCallerId(
+				common_tests.ContextWithPermission(access.ScopeIdentity, access.LevelWrite),
+				"api-key:"+uuid.NewString(),
+			)
 
 			_, err := suite.sut.Execute(ctx, validRequest())
 
-			var unauthorizedErr *apperrors.UnauthorizedError
-			assert.ErrorAs(t, err, &unauthorizedErr)
-			assert.Equal(t, "invalid_owner", unauthorizedErr.Code)
+			assert.NoError(t, err)
 		})
 	})
 

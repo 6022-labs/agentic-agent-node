@@ -135,6 +135,10 @@ func TestWhenWritingAJsonRpcError(t *testing.T) {
 				apperrors.NewUnauthorizedError("missing_caller_id", "who"),
 				apperrors.JsonRpcInvalidRequest,
 			},
+			"forbidden": {
+				apperrors.NewForbiddenError("permission_denied", "no"),
+				apperrors.JsonRpcInvalidRequest,
+			},
 			"unavailable": {
 				apperrors.NewUnavailableError("runtime_unavailable", "down", nil),
 				apperrors.JsonRpcInternalError,

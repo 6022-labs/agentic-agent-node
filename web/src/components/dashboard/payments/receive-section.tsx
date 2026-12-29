@@ -20,12 +20,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useAccess } from "@/contexts/access-context"
 import { useAgentIdentity } from "@/contexts/agent-identity-context"
 import ConfirmDialog from "@/components/dashboard/confirm-dialog"
 import EmptyState from "@/components/dashboard/empty-state"
 import PaymentReceiveRuleDialog from "@/components/dashboard/payments/dialogs/payment-receive-rule-dialog"
 import TokenCell from "@/components/dashboard/payments/token-cell"
-import SectionLoadState from "@/components/dashboard/payments/section-load-state"
+import SectionLoadState from "@/components/dashboard/section-load-state"
 import {
   isAssetTaken,
   isNotMintedError,
@@ -89,6 +90,7 @@ const FORM_FIELDS: Array<keyof PaymentReceiveRuleFormSchemaType> = [
 
 export default function PaymentReceivePolicySection() {
   const { loading: identityLoading, isMinted } = useAgentIdentity()
+  const canWrite = useAccess().can("payments", "write")
   const [policy, setPolicy] = React.useState<PaymentReceivePolicy | null>(null)
   const [rules, setRules] = React.useState<PaymentReceiveRule[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -275,12 +277,14 @@ export default function PaymentReceivePolicySection() {
         >
           {policy ? (
             <>
-              <div className="flex items-center justify-end gap-2">
-                <PaymentReceiveRuleDialog
-                  agentWalletAddress={policy.agentWalletAddress}
-                  onSave={onSaveRule()}
-                />
-              </div>
+              {canWrite ? (
+                <div className="flex items-center justify-end gap-2">
+                  <PaymentReceiveRuleDialog
+                    agentWalletAddress={policy.agentWalletAddress}
+                    onSave={onSaveRule()}
+                  />
+                </div>
+              ) : null}
               {rules.length === 0 ? (
                 <EmptyState
                   icon={Coins}
@@ -361,26 +365,30 @@ export default function PaymentReceivePolicySection() {
                             )}
                           </TableCell>
                           <TableCell className="text-right">
-                            <PaymentReceiveRuleDialog
-                              agentWalletAddress={policy.agentWalletAddress}
-                              initialRule={rule}
-                              onSave={onSaveRule(rule)}
-                            />
-                            <ConfirmDialog
-                              title="Remove this pricing rule?"
-                              description="Callers lose every price of this token — they fall back to other tokens or get refused."
-                              confirmLabel="Remove"
-                              onConfirm={() => onRemoveRule(rule)}
-                            >
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Remove pricing rule ${rule.name}`}
-                                disabled={mutating}
-                              >
-                                <Trash2 />
-                              </Button>
-                            </ConfirmDialog>
+                            {canWrite ? (
+                              <>
+                                <PaymentReceiveRuleDialog
+                                  agentWalletAddress={policy.agentWalletAddress}
+                                  initialRule={rule}
+                                  onSave={onSaveRule(rule)}
+                                />
+                                <ConfirmDialog
+                                  title="Remove this pricing rule?"
+                                  description="Callers lose every price of this token — they fall back to other tokens or get refused."
+                                  confirmLabel="Remove"
+                                  onConfirm={() => onRemoveRule(rule)}
+                                >
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={`Remove pricing rule ${rule.name}`}
+                                    disabled={mutating}
+                                  >
+                                    <Trash2 />
+                                  </Button>
+                                </ConfirmDialog>
+                              </>
+                            ) : null}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -392,7 +400,7 @@ export default function PaymentReceivePolicySection() {
           ) : null}
         </SectionLoadState>
       </CardContent>
-      {notMinted ? null : (
+      {notMinted || !canWrite ? null : (
         <CardFooter className="justify-end">
           <ConfirmDialog
             title="Reset the receive policy?"

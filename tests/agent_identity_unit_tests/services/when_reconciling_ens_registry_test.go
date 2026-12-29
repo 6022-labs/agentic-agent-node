@@ -21,6 +21,7 @@ type WhenReconcilingEnsRegistryTestingSuite struct {
 	mockAgentCollectionRequester         *interface_mocks.MockAgentCollectionRequesterInterface
 	mockAgentRepository                  *repository_mocks.MockAgentRepositoryInterface
 	mockAgentRegistrationStateRepository *repository_mocks.MockAgentRegistrationStateRepositoryInterface
+	mockAccessSynchronizer               *interface_mocks.MockAccessSynchronizerInterface
 }
 
 func WhenReconcilingEnsRegistryBeforeEach(t *testing.T) *WhenReconcilingEnsRegistryTestingSuite {
@@ -32,10 +33,14 @@ func WhenReconcilingEnsRegistryBeforeEach(t *testing.T) *WhenReconcilingEnsRegis
 		mockController,
 	)
 
+	mockAccessSynchronizer := interface_mocks.NewMockAccessSynchronizerInterface(mockController)
+
 	sut := services.NewRegistrationReconciler(
 		mockAgentRepository,
 		mockAgentCollectionRequester,
 		mockAgentRegistrationStateRepository,
+		mockAccessSynchronizer,
+		newMockUnitOfWorkFactory(mockController),
 	)
 
 	return &WhenReconcilingEnsRegistryTestingSuite{
@@ -43,6 +48,7 @@ func WhenReconcilingEnsRegistryBeforeEach(t *testing.T) *WhenReconcilingEnsRegis
 		mockAgentCollectionRequester:         mockAgentCollectionRequester,
 		mockAgentRepository:                  mockAgentRepository,
 		mockAgentRegistrationStateRepository: mockAgentRegistrationStateRepository,
+		mockAccessSynchronizer:               mockAccessSynchronizer,
 	}
 }
 

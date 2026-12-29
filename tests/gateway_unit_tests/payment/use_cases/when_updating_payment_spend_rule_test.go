@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases"
@@ -36,6 +39,25 @@ func WhenUpdatingPaymentSpendRuleBeforeEach(t *testing.T) *WhenUpdatingPaymentSp
 func TestWhenUpdatingPaymentSpendRule(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingPaymentSpendRuleBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopePayments, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	ruleId := uuid.New()
 
 	t.Run("Given the runtime accepts the updated rule", func(t *testing.T) {
@@ -59,7 +81,7 @@ func TestWhenUpdatingPaymentSpendRule(t *testing.T) {
 			initSuite(suite)
 
 			rule, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
 				&requests.UpdatePaymentSpendRuleRequest{
 					Id: ruleId,
 					SavePaymentSpendRuleRequest: requests.SavePaymentSpendRuleRequest{
@@ -91,7 +113,10 @@ func TestWhenUpdatingPaymentSpendRule(t *testing.T) {
 			suite := WhenUpdatingPaymentSpendRuleBeforeEach(t)
 			initSuite(suite)
 
-			rule, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentSpendRuleRequest{Id: ruleId})
+			rule, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentSpendRuleRequest{Id: ruleId},
+			)
 
 			assert.Nil(t, rule)
 			var notFoundErr *apperrors.NotFoundError

@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases"
@@ -36,6 +39,25 @@ func WhenUpdatingPaymentReceiveRuleBeforeEach(t *testing.T) *WhenUpdatingPayment
 func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingPaymentReceiveRuleBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopePayments, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	ruleId := uuid.New()
 
 	t.Run("Given the runtime call fails", func(t *testing.T) {
@@ -53,7 +75,10 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenUpdatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentReceiveRuleRequest{Id: ruleId})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentReceiveRuleRequest{Id: ruleId},
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -76,7 +101,10 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenUpdatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentReceiveRuleRequest{Id: ruleId})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentReceiveRuleRequest{Id: ruleId},
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -100,7 +128,10 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenUpdatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			rule, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentReceiveRuleRequest{Id: ruleId})
+			rule, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentReceiveRuleRequest{Id: ruleId},
+			)
 
 			assert.Nil(t, rule)
 			var notFoundErr *apperrors.NotFoundError
@@ -123,7 +154,10 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenUpdatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentReceiveRuleRequest{Id: ruleId})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentReceiveRuleRequest{Id: ruleId},
+			)
 
 			var conflictErr *apperrors.ConflictError
 			assert.ErrorAs(t, err, &conflictErr)
@@ -146,7 +180,10 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 			suite := WhenUpdatingPaymentReceiveRuleBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentReceiveRuleRequest{Id: ruleId})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentReceiveRuleRequest{Id: ruleId},
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -185,7 +222,7 @@ func TestWhenUpdatingPaymentReceiveRule(t *testing.T) {
 			initSuite(suite)
 
 			rule, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
 				&requests.UpdatePaymentReceiveRuleRequest{
 					Id: ruleId,
 					SavePaymentReceiveRuleRequest: requests.SavePaymentReceiveRuleRequest{

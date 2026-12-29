@@ -17,17 +17,20 @@ type UpdateConversation struct {
 	conversationRepository repositories.ConversationRepositoryInterface
 	conversationLabeler    interfaces.ConversationLabelerInterface
 	agentResolver          identity_interfaces.AgentResolverInterface
+	memoryAccessChecker    interfaces.MemoryAccessCheckerInterface
 }
 
 func NewUpdateConversation(
 	conversationRepository repositories.ConversationRepositoryInterface,
 	conversationLabeler interfaces.ConversationLabelerInterface,
 	agentResolver identity_interfaces.AgentResolverInterface,
+	memoryAccessChecker interfaces.MemoryAccessCheckerInterface,
 ) *UpdateConversation {
 	return &UpdateConversation{
 		conversationRepository: conversationRepository,
 		conversationLabeler:    conversationLabeler,
 		agentResolver:          agentResolver,
+		memoryAccessChecker:    memoryAccessChecker,
 	}
 }
 
@@ -52,8 +55,12 @@ func (u *UpdateConversation) Execute(
 		return nil, errors.NewInternalError("update_failed", errors.ErrAgentNotInitialized)
 	}
 
+	all, err := u.memoryAccessChecker.CanWriteAll(ctx, callerId)
+	if err != nil {
+		return nil, errors.NewInternalError("update_failed", err)
+	}
 	scope := &callerId
-	if agent.IsOwnedBy(callerId) {
+	if all {
 		scope = nil
 	}
 	conversation, err := u.conversationRepository.GetByIdAndAgentIdAndCallerId(

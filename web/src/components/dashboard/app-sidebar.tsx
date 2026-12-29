@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom"
 import { useAppKit } from "@reown/appkit/react"
 
 import { truncateEthAddress } from "@/lib/utils"
+import { useAccess } from "@/contexts/access-context"
 import { useAuth } from "@/contexts/auth-context"
 import { useSignOut } from "@/hooks/use-sign-out"
 import { useAgentIdentity } from "@/contexts/agent-identity-context"
@@ -37,12 +38,16 @@ function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
   const location = useLocation()
   const { setOpenMobile } = useSidebar()
 
+  const { can } = useAccess()
+  const visible = items.filter((item) => !item.scope || can(item.scope, "read"))
+  if (visible.length === 0) return null
+
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
-          {items.map((item) => (
+          {visible.map((item) => (
             <SidebarMenuItem key={item.path}>
               <SidebarMenuButton
                 asChild
@@ -80,11 +85,8 @@ export function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild tooltip="Identity">
-              <Link
-                to="/dashboard/identity"
-                onClick={() => setOpenMobile(false)}
-              >
+            <SidebarMenuButton size="lg" asChild tooltip="Agent console">
+              <Link to="/dashboard" onClick={() => setOpenMobile(false)}>
                 <img
                   src="/logo-192x192.png"
                   alt="Logo"

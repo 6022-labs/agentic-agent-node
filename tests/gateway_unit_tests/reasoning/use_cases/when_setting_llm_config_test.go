@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
@@ -46,6 +49,22 @@ func generateValidSetLlmConfigRequest() *requests.SetLlmConfigRequest {
 func TestWhenSettingLlmConfig(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettingLlmConfigBeforeEach(t)
+
+			_, err := suite.sut.Execute(common_tests.ContextLackingPermission(access.ScopeLlm, access.LevelWrite), nil)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given an invalid request", func(t *testing.T) {
 		t.Parallel()
 
@@ -54,7 +73,10 @@ func TestWhenSettingLlmConfig(t *testing.T) {
 
 			suite := WhenSettingLlmConfigBeforeEach(t)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.SetLlmConfigRequest{})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeLlm, access.LevelWrite),
+				&requests.SetLlmConfigRequest{},
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -92,7 +114,10 @@ func TestWhenSettingLlmConfig(t *testing.T) {
 				request := generateValidSetLlmConfigRequest()
 				initSuite(suite)
 
-				resp, err := suite.sut.Execute(context.Background(), request)
+				resp, err := suite.sut.Execute(
+					common_tests.ContextWithPermission(access.ScopeLlm, access.LevelWrite),
+					request,
+				)
 
 				assert.NoError(t, err)
 				assert.Equal(t, "openai", resp.Provider)
@@ -124,7 +149,7 @@ func TestWhenSettingLlmConfig(t *testing.T) {
 			request.BaseUrl = "   "
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request)
+			_, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopeLlm, access.LevelWrite), request)
 
 			assert.NoError(t, err)
 		})

@@ -108,7 +108,7 @@ external → nginx → gateway_host (wallet auth) → runtime_host (loopback onl
 ```
 
 - **`gateway_host`** — the only backend exposed to users: wallet auth
-  (challenge nonce → EIP-191 `personal_sign` → JWT), config endpoints, `/responses`;
+  (challenge nonce → EIP-191 `personal_sign` → JWT) or API key, config endpoints, `/responses`;
   it proxies to the runtime over loopback.
 - **`runtime_host`** — bound to 127.0.0.1, never exposed: the inference loop,
   knowledge, payment, identity, and blockchain config, plus wallet bootstrap.

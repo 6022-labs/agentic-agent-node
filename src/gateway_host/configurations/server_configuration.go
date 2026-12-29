@@ -1,6 +1,7 @@
 package configurations
 
 import (
+	access_middlewares "github.com/6022-labs/agentic-agent-node/src/gateway_mvc/access/middlewares"
 	"time"
 
 	"github.com/6022-labs/agentic-agent-node/src/common/mvc"
@@ -84,7 +85,7 @@ type registerRoutesParams struct {
 	RateLimitSettings *core_settings.RateLimitSettings
 	CorsSettings      *core_settings.CorsSettings
 	AgentTelemetry    *middlewares.AgentTelemetryContextMiddleware
-	JwtAuth           *middlewares.JwtAuthMiddleware
+	Authentication    *access_middlewares.AuthenticationMiddleware
 	RequestMetrics    *mvc_middlewares.ApiRequestMetricsMiddleware
 	Controllers       []mvc_interfaces.AuthAwareControllerInterface `group:"gateway_controllers"`
 }
@@ -123,7 +124,7 @@ func registerRoutes(p registerRoutesParams) {
 		controller.RegisterUnauthenticatedRoutes(p.App)
 	}
 
-	authenticated := p.App.Group("", p.JwtAuth.Handle)
+	authenticated := p.App.Group("", p.Authentication.Handle)
 	for _, controller := range p.Controllers {
 		controller.RegisterAuthenticatedRoutes(authenticated)
 	}

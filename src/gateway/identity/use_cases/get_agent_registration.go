@@ -2,6 +2,8 @@ package use_cases
 
 import (
 	"context"
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	access_helpers "github.com/6022-labs/agentic-agent-node/src/gateway/access/helpers"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/models"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/identity/services/interfaces"
@@ -18,6 +20,9 @@ func NewGetAgentRegistration(client gateway_interfaces.AgentRegistrationClientIn
 }
 
 func (u *GetAgentRegistration) Execute(ctx context.Context) (*responses.AgentRegistrationResponse, error) {
+	if err := access_helpers.RequirePermission(ctx, access.ScopeIdentity, access.LevelRead); err != nil {
+		return nil, err
+	}
 	payload, err := u.client.Get(ctx)
 	if err != nil {
 		return nil, err

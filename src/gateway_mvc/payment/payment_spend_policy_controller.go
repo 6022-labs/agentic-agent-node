@@ -44,7 +44,8 @@ func (c *PaymentSpendPolicyController) RegisterAuthenticatedRoutes(app fiber.Rou
 // @Tags Config
 // @Produce json
 // @Success 200 {object} responses.GetPaymentSpendPolicyResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 409 {object} errors.ConflictError "agent_not_minted"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -65,7 +66,8 @@ func (c *PaymentSpendPolicyController) Get(ctx fiber.Ctx) error {
 // @Param request body requests.UpdatePaymentSpendPolicyRequest true "spend policy"
 // @Success 200 {object} responses.GetPaymentSpendPolicyResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 409 {object} errors.ConflictError "agent_not_minted"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -87,7 +89,8 @@ func (c *PaymentSpendPolicyController) Update(ctx fiber.Ctx) error {
 // @Tags Config
 // @Produce json
 // @Success 204 ""
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/payment-spend-policy [delete]

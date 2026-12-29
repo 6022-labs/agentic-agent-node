@@ -1,6 +1,7 @@
 package schema
 
 import (
+	agent_access_models "github.com/6022-labs/agentic-agent-node/src/agent_access/models"
 	agent_identity_models "github.com/6022-labs/agentic-agent-node/src/agent_identity/models"
 	agent_knowledge_models "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models"
 	agent_payment_models "github.com/6022-labs/agentic-agent-node/src/agent_payment/models"
@@ -8,6 +9,13 @@ import (
 )
 
 // Loader-only wrappers adding the agent_id -> agents.id FK without coupling models to agent_identity (import cycle).
+type accessGrantWithCrossDomainFK struct {
+	agent_access_models.AccessGrant
+	Agent agent_identity_models.Agent `gorm:"foreignKey:AgentId;references:Id;constraint:OnDelete:CASCADE"`
+}
+
+func (model accessGrantWithCrossDomainFK) TableName() string { return model.AccessGrant.TableName() }
+
 type conversationWithCrossDomainFK struct {
 	agent_knowledge_models.Conversation
 	Agent agent_identity_models.Agent `gorm:"foreignKey:AgentId;references:Id;constraint:OnDelete:CASCADE"`

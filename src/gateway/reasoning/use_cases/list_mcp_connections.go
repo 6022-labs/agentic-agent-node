@@ -2,6 +2,8 @@ package use_cases
 
 import (
 	"context"
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	access_helpers "github.com/6022-labs/agentic-agent-node/src/gateway/access/helpers"
 
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/use_cases/responses"
@@ -16,6 +18,9 @@ func NewListMcpConnections(client gateway_interfaces.MCPConfigClientInterface) *
 }
 
 func (u *ListMcpConnections) Execute(ctx context.Context) (*responses.ListMcpConnectionsResponse, error) {
+	if err := access_helpers.RequirePermission(ctx, access.ScopeTools, access.LevelRead); err != nil {
+		return nil, err
+	}
 	payload, err := u.client.List(ctx)
 	if err != nil {
 		return nil, err

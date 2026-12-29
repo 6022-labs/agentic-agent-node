@@ -110,12 +110,19 @@ func (u *SaveAgentRegistration) Execute(
 		return nil, errors.NewUnavailableError("wallet_not_ready", "node wallet has not been bootstrapped yet", nil)
 	}
 
+	if err := u.refuseMintedMove(existing, req.ChainId, collection); err != nil {
+		return nil, err
+	}
+
 	collectionName, err := u.agentCollectionRequester.CollectionName(req.ChainId, collection)
 	if err != nil {
 		return nil, errors.NewUnavailableError("collection_check_failed", "failed to check the collection", err)
 	}
 
-	owner := req.Owner
+	owner, creator, err := u.resolveOwnership(existing, req.Owner)
+	if err != nil {
+		return nil, err
+	}
 
 	agent := &models.Agent{
 		ChainId:           lo.ToPtr(req.ChainId),
@@ -123,11 +130,11 @@ func (u *SaveAgentRegistration) Execute(
 		Name:              lo.ToPtr(req.Name),
 		CloneOf:           req.CloneOf,
 		EnsDomain:         lo.ToPtr(u.ensDomainBuilder.Build(req.Name, collectionName, req.ChainId)),
-		Creator:           &owner,
-		Owner:             &owner,
+		Creator:           creator,
+		Owner:             owner,
 		Attributes:        req.Attributes,
 	}
-	// Preserve an already-minted identity if the owner re-edits the form.
+	// Preserve an already-minted identity when the form is edited again.
 	agent.CollectionTokenId = existing.CollectionTokenId
 	agent.ProposalId = existing.ProposalId
 
@@ -136,7 +143,7 @@ func (u *SaveAgentRegistration) Execute(
 		return nil, errors.NewInternalError("agent_addresses_lookup_failed", err)
 	}
 
-	agent.Images, err = u.resolveImages(agent, existing, addresses, common.HexToAddress(owner), req.Image)
+	agent.Images, err = u.resolveImages(agent, existing, addresses, common.HexToAddress(lo.FromPtr(creator)), req.Image)
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +204,35 @@ func (u *SaveAgentRegistration) saveUnlessMinted(
 		return nil, errors.NewInternalError("agent_save_failed", err)
 	}
 	return saved, nil
+}
+
+// refuseMintedMove pins a minted agent to its NFT: the owner's access follows whoever holds that token.
+func (u *SaveAgentRegistration) refuseMintedMove(
+	existing *models.Agent,
+	chainId string,
+	collection common.Address,
+) error {
+	if existing.CollectionTokenId == nil {
+		return nil
+	}
+	if lo.FromPtr(existing.ChainId) != chainId {
+		return errors.NewValidationError("chainId", "cannot change once the agent is minted")
+	}
+	if common.HexToAddress(existing.CollectionAddress) != collection {
+		return errors.NewValidationError("collectionAddress", "cannot change once the agent is minted")
+	}
+	return nil
+}
+
+// resolveOwnership names the caller owner of a draft; once minted only the chain says who owns the agent.
+func (u *SaveAgentRegistration) resolveOwnership(existing *models.Agent, caller string) (*string, *string, error) {
+	if existing.CollectionTokenId != nil {
+		return existing.Owner, existing.Creator, nil
+	}
+	if caller == "" {
+		return nil, nil, errors.NewValidationError("owner", "is required before the agent is minted")
+	}
+	return &caller, &caller, nil
 }
 
 func (u *SaveAgentRegistration) resolveImages(

@@ -22,11 +22,12 @@ import {
 } from "@/components/ui/table"
 import ConfirmDialog from "@/components/dashboard/confirm-dialog"
 import EmptyState from "@/components/dashboard/empty-state"
+import { useAccess } from "@/contexts/access-context"
 import { useAgentIdentity } from "@/contexts/agent-identity-context"
 import PaymentSpendRuleDialog from "@/components/dashboard/payments/dialogs/payment-spend-rule-dialog"
 import TokenCell from "@/components/dashboard/payments/token-cell"
 import PatternListEditor from "@/components/dashboard/payments/pattern-list-editor"
-import SectionLoadState from "@/components/dashboard/payments/section-load-state"
+import SectionLoadState from "@/components/dashboard/section-load-state"
 import {
   isAssetTaken,
   isNotMintedError,
@@ -177,6 +178,7 @@ function AmountLabel({
 
 export default function PaymentSpendPolicySection() {
   const { loading: identityLoading, isMinted } = useAgentIdentity()
+  const canWrite = useAccess().can("payments", "write")
   const [policy, setPolicy] = React.useState<PaymentSpendPolicy | null>(null)
   const [rules, setRules] = React.useState<PaymentSpendRule[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -407,6 +409,7 @@ export default function PaymentSpendPolicySection() {
                 patterns={payees}
                 onChange={savePayees}
                 disabled={mutating}
+                readOnly={!canWrite}
                 allowAnyone
                 anyoneWarning="The agent will be able to pay any address its rules allow."
                 lastRemovalWarning="The agent won't be able to pay anyone until a payee is added again."
@@ -420,9 +423,11 @@ export default function PaymentSpendPolicySection() {
                 }
               />
             </div>
-            <div className="flex items-center justify-end gap-2">
-              <PaymentSpendRuleDialog onSave={onSaveRule()} />
-            </div>
+            {canWrite ? (
+              <div className="flex items-center justify-end gap-2">
+                <PaymentSpendRuleDialog onSave={onSaveRule()} />
+              </div>
+            ) : null}
             {rules.length === 0 ? (
               <EmptyState
                 icon={Wallet}
@@ -500,17 +505,19 @@ export default function PaymentSpendPolicySection() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="flex items-center justify-end gap-1">
-                            <PaymentSpendRuleDialog
-                              initialRule={rule}
-                              onSave={onSaveRule(rule)}
-                            />
-                            <RemoveRuleButton
-                              rule={rule}
-                              disabled={mutating}
-                              onConfirm={() => onDeleteRule(rule)}
-                            />
-                          </div>
+                          {canWrite ? (
+                            <div className="flex items-center justify-end gap-1">
+                              <PaymentSpendRuleDialog
+                                initialRule={rule}
+                                onSave={onSaveRule(rule)}
+                              />
+                              <RemoveRuleButton
+                                rule={rule}
+                                disabled={mutating}
+                                onConfirm={() => onDeleteRule(rule)}
+                              />
+                            </div>
+                          ) : null}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -521,7 +528,7 @@ export default function PaymentSpendPolicySection() {
           </>
         </SectionLoadState>
       </CardContent>
-      {policy && isMinted ? (
+      {canWrite && policy && isMinted ? (
         <CardFooter className="justify-end">
           <ConfirmDialog
             title="Reset the spend policy?"

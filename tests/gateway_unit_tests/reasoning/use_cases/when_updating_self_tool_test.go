@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/services/interfaces"
@@ -39,6 +42,25 @@ func WhenUpdatingSelfToolBeforeEach(t *testing.T) *WhenUpdatingSelfToolTestingSu
 func TestWhenUpdatingSelfTool(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingSelfToolBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeTools, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given an invalid request", func(t *testing.T) {
 		t.Parallel()
 
@@ -47,7 +69,10 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 
 			suite := WhenUpdatingSelfToolBeforeEach(t)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdateSelfToolRequest{Id: uuid.New()})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				&requests.UpdateSelfToolRequest{Id: uuid.New()},
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -71,7 +96,7 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
 				&requests.UpdateSelfToolRequest{Id: id, Enabled: lo.ToPtr(true)},
 			)
 
@@ -97,7 +122,7 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
 				&requests.UpdateSelfToolRequest{Id: id, Enabled: lo.ToPtr(true)},
 			)
 
@@ -123,7 +148,7 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
 				&requests.UpdateSelfToolRequest{Id: id, Enabled: lo.ToPtr(true)},
 			)
 
@@ -149,7 +174,7 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
 				&requests.UpdateSelfToolRequest{Id: id, Enabled: lo.ToPtr(true)},
 			)
 
@@ -183,7 +208,7 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 			initSuite(suite)
 
 			resp, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
 				&requests.UpdateSelfToolRequest{Id: id, Enabled: lo.ToPtr(false)},
 			)
 

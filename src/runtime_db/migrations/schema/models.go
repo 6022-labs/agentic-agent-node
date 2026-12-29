@@ -11,6 +11,8 @@ import (
 // Models lists every table-backed model, parents before children.
 func Models() []any {
 	return []any{
+		&accessGrantWithCrossDomainFK{},
+
 		&mcpConnectionWithCrossDomainFK{},
 		&llmConnectionWithCrossDomainFK{},
 		&agentGuidanceWithCrossDomainFK{},

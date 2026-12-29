@@ -6,7 +6,8 @@ import (
 	"time"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
-	common_interfaces "github.com/6022-labs/agentic-agent-node/src/common/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/gateway/access/models"
+	access_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/access/services/interfaces"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/core/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/core/use_cases/responses"
@@ -25,7 +26,7 @@ var (
 type RefreshAuth struct {
 	refreshTokenManager gateway_interfaces.RefreshTokenManagerInterface
 	refreshSessionStore gateway_interfaces.RefreshSessionStoreInterface
-	authorizer          common_interfaces.AuthorizerInterface
+	accessClient        access_interfaces.AccessClientInterface
 	jwtIssuer           gateway_interfaces.JwtIssuerInterface
 	now                 func() time.Time
 }
@@ -33,13 +34,13 @@ type RefreshAuth struct {
 func NewRefreshAuth(
 	refreshTokenManager gateway_interfaces.RefreshTokenManagerInterface,
 	refreshSessionStore gateway_interfaces.RefreshSessionStoreInterface,
-	authorizer common_interfaces.AuthorizerInterface,
+	accessClient access_interfaces.AccessClientInterface,
 	jwtIssuer gateway_interfaces.JwtIssuerInterface,
 ) *RefreshAuth {
 	return &RefreshAuth{
 		refreshTokenManager: refreshTokenManager,
 		refreshSessionStore: refreshSessionStore,
-		authorizer:          authorizer,
+		accessClient:        accessClient,
 		jwtIssuer:           jwtIssuer,
 		now:                 time.Now,
 	}
@@ -56,23 +57,18 @@ func (u *RefreshAuth) Execute(
 	if err != nil {
 		return nil, apperrors.NewUnauthorizedError("refresh_token_invalid", ErrRefreshTokenInvalid.Error())
 	}
-	// Authorize before spending so a transient failure never burns the token.
-	authorized, err := u.authorizer.IsAuthorized(ctx, claims.Address)
+	// Resolved before spending so a transient failure never burns the token.
+	_, err = u.accessClient.GetCallerAccess(ctx, &models.ExternalGetCallerAccessPayload{
+		Address: claims.Address.Hex(),
+	})
 	if err != nil {
-		if errors.Is(err, apperrors.ErrIdentityNotFound) {
-			return nil, apperrors.NewUnavailableError(
-				"identity_not_found",
-				apperrors.ErrIdentityNotFound.Error(),
-				err,
-			)
+		var unauthorizedError *apperrors.UnauthorizedError
+		if errors.As(err, &unauthorizedError) {
+			u.refreshSessionStore.Revoke(claims.SessionId, claims.SessionExpiresAt)
 		}
-		return nil, apperrors.NewInternalError("refresh_failed", err)
+		return nil, err
 	}
-	if !authorized {
-		u.refreshSessionStore.Revoke(claims.SessionId, claims.SessionExpiresAt)
-		return nil, apperrors.NewUnauthorizedError("not_authorized", ErrAddressNotAuthorized.Error())
-	}
-	// Checked after the slow authorizer call so a concurrent logout is not missed.
+	// Checked after the access check so a concurrent logout is not missed.
 	if u.refreshSessionStore.IsRevoked(claims.SessionId) {
 		return nil, apperrors.NewUnauthorizedError("session_revoked", ErrSessionRevoked.Error())
 	}

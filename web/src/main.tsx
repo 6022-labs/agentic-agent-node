@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
 import ConfigGate from "@/components/config-gate.tsx"
 import { initAxiosDefaults } from "@/configs/axios.ts"
+import { AccessProvider } from "@/contexts/access-context.tsx"
 import { AuthProvider } from "@/contexts/auth-context.tsx"
 import { WalletProvider } from "@/contexts/wallet-provider-context.tsx"
 import { AgentIdentityProvider } from "@/contexts/agent-identity-context.tsx"
@@ -30,9 +31,11 @@ createRoot(document.getElementById("root")!).render(
             <Toaster />
             <AuthProvider>
               <WalletProvider>
-                <AgentIdentityProvider>
-                  <App />
-                </AgentIdentityProvider>
+                <AccessProvider>
+                  <AgentIdentityProvider>
+                    <App />
+                  </AgentIdentityProvider>
+                </AccessProvider>
               </WalletProvider>
             </AuthProvider>
           </BrowserRouter>
