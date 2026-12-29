@@ -50,6 +50,24 @@ func TestWhenMappingRuntimeError(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the runtime answers 403", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should map it to a forbidden error with the runtime code", func(t *testing.T) {
+			t.Parallel()
+
+			err := helpers.MapRuntimeError(&helpers.RuntimeStatusError{
+				StatusCode: http.StatusForbidden,
+				Code:       "permission_denied",
+				Message:    "this needs write access to memory",
+			})
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime answers 402", func(t *testing.T) {
 		t.Parallel()
 

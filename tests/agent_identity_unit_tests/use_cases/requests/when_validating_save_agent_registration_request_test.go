@@ -64,6 +64,19 @@ func TestWhenValidatingSaveAgentRegistrationRequest(t *testing.T) {
 		})
 	})
 
+	t.Run("Given no owner", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should pass validation", func(t *testing.T) {
+			t.Parallel()
+
+			req := generateSaveAgentRegistrationRequest(t)
+			req.Owner = ""
+
+			assert.NoError(t, req.ValidateAndSanitize())
+		})
+	})
+
 	t.Run("Given a blank name", func(t *testing.T) {
 		t.Parallel()
 

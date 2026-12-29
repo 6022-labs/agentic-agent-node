@@ -3,17 +3,17 @@ package use_cases_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	access_models "github.com/6022-labs/agentic-agent-node/src/gateway/access/models"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/core/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/core/use_cases/requests"
-	common_mocks "github.com/6022-labs/agentic-agent-node/tests/common_mocks/interfaces_mocks"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+	access_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/access_mocks/services_mocks/interfaces_mocks"
 	gateway_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/core_mocks/services_mocks/interfaces_mocks"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/assert"
@@ -26,7 +26,7 @@ type WhenVerifyingAuthTestingSuite struct {
 	mockNonceStore          *gateway_mocks.MockNonceStoreInterface
 	mockSiweMessageBuilder  *gateway_mocks.MockSiweMessageBuilderInterface
 	mockSignatureVerifier   *gateway_mocks.MockSignatureVerifierInterface
-	mockAuthorizer          *common_mocks.MockAuthorizerInterface
+	mockAccessClient        *access_mocks.MockAccessClientInterface
 	mockJwtIssuer           *gateway_mocks.MockJwtIssuerInterface
 	mockRefreshTokenManager *gateway_mocks.MockRefreshTokenManagerInterface
 }
@@ -37,7 +37,7 @@ func WhenVerifyingAuthBeforeEach(t *testing.T) *WhenVerifyingAuthTestingSuite {
 	mockNonceStore := gateway_mocks.NewMockNonceStoreInterface(mockController)
 	mockSiweMessageBuilder := gateway_mocks.NewMockSiweMessageBuilderInterface(mockController)
 	mockSignatureVerifier := gateway_mocks.NewMockSignatureVerifierInterface(mockController)
-	mockAuthorizer := common_mocks.NewMockAuthorizerInterface(mockController)
+	mockAccessClient := access_mocks.NewMockAccessClientInterface(mockController)
 	mockJwtIssuer := gateway_mocks.NewMockJwtIssuerInterface(mockController)
 	mockRefreshTokenManager := gateway_mocks.NewMockRefreshTokenManagerInterface(mockController)
 
@@ -45,7 +45,7 @@ func WhenVerifyingAuthBeforeEach(t *testing.T) *WhenVerifyingAuthTestingSuite {
 		mockNonceStore,
 		mockSiweMessageBuilder,
 		mockSignatureVerifier,
-		mockAuthorizer,
+		mockAccessClient,
 		mockJwtIssuer,
 		mockRefreshTokenManager,
 	)
@@ -56,7 +56,7 @@ func WhenVerifyingAuthBeforeEach(t *testing.T) *WhenVerifyingAuthTestingSuite {
 		mockNonceStore:          mockNonceStore,
 		mockSiweMessageBuilder:  mockSiweMessageBuilder,
 		mockSignatureVerifier:   mockSignatureVerifier,
-		mockAuthorizer:          mockAuthorizer,
+		mockAccessClient:        mockAccessClient,
 		mockJwtIssuer:           mockJwtIssuer,
 		mockRefreshTokenManager: mockRefreshTokenManager,
 	}
@@ -75,6 +75,7 @@ func TestWhenVerifyingAuth(t *testing.T) {
 	t.Parallel()
 
 	address := common_tests.RandomEthAddress()
+	accessPayload := &access_models.ExternalGetCallerAccessPayload{Address: address.Hex()}
 	entry := &gateway_interfaces.ChallengeEntry{
 		Nonce:     "nonce-xyz",
 		ChainId:   80002,
@@ -180,19 +181,19 @@ func TestWhenVerifyingAuth(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the authorizer reports identity-not-found", func(t *testing.T) {
+	t.Run("Given the runtime call fails", func(t *testing.T) {
 		t.Parallel()
+
+		runtimeErr := apperrors.NewUnavailableError("runtime_unavailable", "failed to reach the runtime", nil)
 
 		initSuite := func(suite *WhenVerifyingAuthTestingSuite) {
 			suite.mockNonceStore.EXPECT().Consume(address).Return(entry)
 			expectSiweMessage(suite)
 			suite.mockSignatureVerifier.EXPECT().Recover(siweMessage, testSignature).Return(address, nil)
-			suite.mockAuthorizer.EXPECT().
-				IsAuthorized(gomock.Any(), address).
-				Return(false, fmt.Errorf("%w: https://rpc.example/secret-key", apperrors.ErrIdentityNotFound))
+			suite.mockAccessClient.EXPECT().GetCallerAccess(gomock.Any(), accessPayload).Return(nil, runtimeErr)
 		}
 
-		t.Run("Should return Unavailable with identity_not_found", func(t *testing.T) {
+		t.Run("Should surface the UnavailableError unchanged", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenVerifyingAuthBeforeEach(t)
@@ -201,50 +202,19 @@ func TestWhenVerifyingAuth(t *testing.T) {
 
 			_, err := suite.sut.Execute(context.Background(), request)
 
-			var unavailableErr *apperrors.UnavailableError
-			assert.ErrorAs(t, err, &unavailableErr)
-			assert.Equal(t, "identity_not_found", unavailableErr.Code)
-			assert.Equal(t, apperrors.ErrIdentityNotFound.Error(), unavailableErr.Message)
-			assert.ErrorIs(t, err, apperrors.ErrIdentityNotFound)
+			assert.Same(t, runtimeErr, err)
 		})
 	})
 
-	t.Run("Given the authorizer fails", func(t *testing.T) {
-		t.Parallel()
-
-		dependencyErr := errors.New("rpc down")
-
-		initSuite := func(suite *WhenVerifyingAuthTestingSuite) {
-			suite.mockNonceStore.EXPECT().Consume(address).Return(entry)
-			expectSiweMessage(suite)
-			suite.mockSignatureVerifier.EXPECT().Recover(siweMessage, testSignature).Return(address, nil)
-			suite.mockAuthorizer.EXPECT().IsAuthorized(gomock.Any(), address).Return(false, dependencyErr)
-		}
-
-		t.Run("Should return an InternalError", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenVerifyingAuthBeforeEach(t)
-			request := generateValidVerifyAuthRequest(address)
-			initSuite(suite)
-
-			_, err := suite.sut.Execute(context.Background(), request)
-
-			var internalErr *apperrors.InternalError
-			assert.ErrorAs(t, err, &internalErr)
-			assert.Equal(t, apperrors.InternalErrorMessage, internalErr.Message)
-			assert.ErrorIs(t, err, dependencyErr)
-		})
-	})
-
-	t.Run("Given the authorizer rejects the address", func(t *testing.T) {
+	t.Run("Given the wallet has no access", func(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenVerifyingAuthTestingSuite) {
 			suite.mockNonceStore.EXPECT().Consume(address).Return(entry)
 			expectSiweMessage(suite)
 			suite.mockSignatureVerifier.EXPECT().Recover(siweMessage, testSignature).Return(address, nil)
-			suite.mockAuthorizer.EXPECT().IsAuthorized(gomock.Any(), address).Return(false, nil)
+			suite.mockAccessClient.EXPECT().GetCallerAccess(gomock.Any(), accessPayload).
+				Return(nil, apperrors.NewUnauthorizedError("not_authorized", "this wallet has no access to the agent"))
 		}
 
 		t.Run("Should return Unauthorized with not_authorized", func(t *testing.T) {
@@ -271,7 +241,9 @@ func TestWhenVerifyingAuth(t *testing.T) {
 			suite.mockNonceStore.EXPECT().Consume(address).Return(entry)
 			expectSiweMessage(suite)
 			suite.mockSignatureVerifier.EXPECT().Recover(siweMessage, testSignature).Return(address, nil)
-			suite.mockAuthorizer.EXPECT().IsAuthorized(gomock.Any(), address).Return(true, nil)
+			suite.mockAccessClient.EXPECT().
+				GetCallerAccess(gomock.Any(), accessPayload).
+				Return(&access_models.ExternalCallerAccessPayload{}, nil)
 			suite.mockRefreshTokenManager.EXPECT().Issue(address).Return(nil, dependencyErr)
 		}
 
@@ -306,7 +278,9 @@ func TestWhenVerifyingAuth(t *testing.T) {
 			suite.mockNonceStore.EXPECT().Consume(address).Return(entry)
 			expectSiweMessage(suite)
 			suite.mockSignatureVerifier.EXPECT().Recover(siweMessage, testSignature).Return(address, nil)
-			suite.mockAuthorizer.EXPECT().IsAuthorized(gomock.Any(), address).Return(true, nil)
+			suite.mockAccessClient.EXPECT().
+				GetCallerAccess(gomock.Any(), accessPayload).
+				Return(&access_models.ExternalCallerAccessPayload{}, nil)
 			suite.mockRefreshTokenManager.EXPECT().Issue(address).Return(refreshToken, nil)
 			suite.mockJwtIssuer.EXPECT().
 				Issue(address, "session-1", refreshToken.SessionExpiresAt).
@@ -343,7 +317,9 @@ func TestWhenVerifyingAuth(t *testing.T) {
 			suite.mockNonceStore.EXPECT().Consume(address).Return(entry)
 			expectSiweMessage(suite)
 			suite.mockSignatureVerifier.EXPECT().Recover(siweMessage, testSignature).Return(address, nil)
-			suite.mockAuthorizer.EXPECT().IsAuthorized(gomock.Any(), address).Return(true, nil)
+			suite.mockAccessClient.EXPECT().
+				GetCallerAccess(gomock.Any(), accessPayload).
+				Return(&access_models.ExternalCallerAccessPayload{}, nil)
 			suite.mockRefreshTokenManager.EXPECT().Issue(address).Return(refreshToken, nil)
 			suite.mockJwtIssuer.EXPECT().
 				Issue(address, "session-1", refreshToken.SessionExpiresAt).

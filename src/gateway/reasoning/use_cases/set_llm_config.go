@@ -2,6 +2,8 @@ package use_cases
 
 import (
 	"context"
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	access_helpers "github.com/6022-labs/agentic-agent-node/src/gateway/access/helpers"
 	"strings"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
@@ -23,6 +25,9 @@ func (u *SetLlmConfig) Execute(
 	ctx context.Context,
 	request *requests.SetLlmConfigRequest,
 ) (*responses.GetLlmConfigResponse, error) {
+	if err := access_helpers.RequirePermission(ctx, access.ScopeLlm, access.LevelWrite); err != nil {
+		return nil, err
+	}
 	if err := request.ValidateAndSanitize(); err != nil {
 		return nil, err
 	}

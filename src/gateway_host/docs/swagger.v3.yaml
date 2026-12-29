@@ -104,6 +104,18 @@ components:
         returnImmediately:
           type: boolean
       type: object
+    access.Level:
+      enum:
+      - read
+      - write
+      type: string
+      x-enum-varnames:
+      - LevelRead
+      - LevelWrite
+    access.Permissions:
+      additionalProperties:
+        $ref: '#/components/schemas/access.Level'
+      type: object
     enums.MessageRole:
       enum:
       - user
@@ -114,7 +126,21 @@ components:
       - MessageRoleUser
       - MessageRoleAssistant
       - MessageRoleSystem
+    errors.BadRequestError:
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      type: object
     errors.ConflictError:
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      type: object
+    errors.ForbiddenError:
       properties:
         code:
           type: string
@@ -199,6 +225,24 @@ components:
       properties:
         id:
           type: string
+      type: object
+    requests.CreateAccessGrantRequest:
+      properties:
+        address:
+          type: string
+        expiresAt:
+          description: ExpiresAt cannot change later; absent means the access never
+            expires.
+          type: string
+        kind:
+          enum:
+          - wallet
+          - api_key
+          type: string
+        name:
+          type: string
+        permissions:
+          $ref: '#/components/schemas/access.Permissions'
       type: object
     requests.CreateConversationRequest:
       properties:
@@ -356,6 +400,13 @@ components:
         provider:
           type: string
       type: object
+    requests.UpdateAccessGrantRequest:
+      properties:
+        name:
+          type: string
+        permissions:
+          $ref: '#/components/schemas/access.Permissions'
+      type: object
     requests.UpdateConversationRequest:
       properties:
         name:
@@ -395,6 +446,38 @@ components:
         address:
           type: string
         signature:
+          type: string
+      type: object
+    responses.AccessGrantResponse:
+      properties:
+        address:
+          type: string
+        createdAt:
+          type: string
+        createdBy:
+          type: string
+        expiresAt:
+          type: string
+        id:
+          type: string
+        keyPrefix:
+          type: string
+        kind:
+          enum:
+          - wallet
+          - api_key
+          type: string
+        name:
+          type: string
+        permissions:
+          $ref: '#/components/schemas/access.Permissions'
+        role:
+          enum:
+          - owner
+          - agent
+          - member
+          type: string
+        updatedAt:
           type: string
       type: object
     responses.Agent6022Endpoints:
@@ -577,6 +660,40 @@ components:
         updatedAt:
           type: string
       type: object
+    responses.CreateAccessGrantResponse:
+      properties:
+        address:
+          type: string
+        apiKey:
+          type: string
+        createdAt:
+          type: string
+        createdBy:
+          type: string
+        expiresAt:
+          type: string
+        id:
+          type: string
+        keyPrefix:
+          type: string
+        kind:
+          enum:
+          - wallet
+          - api_key
+          type: string
+        name:
+          type: string
+        permissions:
+          $ref: '#/components/schemas/access.Permissions'
+        role:
+          enum:
+          - owner
+          - agent
+          - member
+          type: string
+        updatedAt:
+          type: string
+      type: object
     responses.EnsInfoResponse:
       properties:
         collectionAddress:
@@ -675,6 +792,14 @@ components:
           type: string
         value:
           type: string
+      type: object
+    responses.ListAccessGrantsResponse:
+      properties:
+        grants:
+          items:
+            $ref: '#/components/schemas/responses.AccessGrantResponse'
+          type: array
+          uniqueItems: false
       type: object
     responses.ListConversationMessagesResponse:
       properties:
@@ -795,6 +920,26 @@ components:
         ownerIsModerator:
           type: boolean
         to:
+          type: string
+      type: object
+    responses.MyAccessResponse:
+      properties:
+        callerId:
+          type: string
+        kind:
+          enum:
+          - wallet
+          - api_key
+          type: string
+        minted:
+          type: boolean
+        permissions:
+          $ref: '#/components/schemas/access.Permissions'
+        role:
+          enum:
+          - owner
+          - agent
+          - member
           type: string
       type: object
     responses.OutputContent:
@@ -1225,6 +1370,243 @@ paths:
       summary: A2A JSON-RPC endpoint
       tags:
       - A2A
+  /access/grants:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.ListAccessGrantsResponse'
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: runtime_unavailable
+      security:
+      - BearerAuth: []
+      summary: List access grants
+      tags:
+      - Access
+    post:
+      description: apiKey is returned this once and cannot be read again.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+              - $ref: '#/components/schemas/requests.CreateAccessGrantRequest'
+                description: Access grant
+                summary: request
+        description: Access grant
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.CreateAccessGrantResponse'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ValidationError'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ConflictError'
+          description: agent_not_minted or access_grant_exists
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: runtime_unavailable
+      security:
+      - BearerAuth: []
+      summary: Create access grant
+      tags:
+      - Access
+  /access/grants/{id}:
+    delete:
+      parameters:
+      - description: access grant id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_params
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: access_grant_not_found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ConflictError'
+          description: system_grant
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: runtime_unavailable
+      security:
+      - BearerAuth: []
+      summary: Delete access grant
+      tags:
+      - Access
+    put:
+      description: Replaces the name and permissions. The expiry set at creation cannot
+        change.
+      parameters:
+      - description: access grant id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+              - $ref: '#/components/schemas/requests.UpdateAccessGrantRequest'
+                description: Access grant
+                summary: request
+        description: Access grant
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.AccessGrantResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ValidationError'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: access_grant_not_found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ConflictError'
+          description: system_grant or access_expired
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: runtime_unavailable
+      security:
+      - BearerAuth: []
+      summary: Update access grant
+      tags:
+      - Access
+  /access/me:
+    get:
+      description: Needs no permission. Before mint any signed-in wallet has every
+        permission and role is empty.
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.MyAccessResponse'
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: missing or refused token or API key, or not_authorized
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: runtime_unavailable
+      security:
+      - BearerAuth: []
+      summary: Get my access
+      tags:
+      - Access
   /agent/collections:
     get:
       parameters:
@@ -1252,7 +1634,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -1278,7 +1666,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -1320,7 +1714,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -1346,7 +1746,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -1405,7 +1811,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization, invalid_token or missing_owner
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -1437,7 +1849,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -1475,7 +1893,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -1507,7 +1931,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -1545,7 +1975,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -1577,7 +2013,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -1615,7 +2057,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -1702,9 +2150,9 @@ paths:
     post:
       description: |-
         Spends the refresh token (valid jwt.refresh_idle_ttl after issue, at most jwt.refresh_ttl
-        after sign-in), re-checks NFT ownership, issues a HS256 JWT and the next refresh token.
+        after sign-in), re-checks the wallet has access, issues a HS256 JWT and the next refresh token.
         401 codes: refresh_token_missing, refresh_token_invalid, session_revoked,
-        refresh_token_reused, not_authorized
+        refresh_token_reused, not_authorized, access_expired
       requestBody:
         content:
           application/json:
@@ -1746,15 +2194,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnavailableError'
-          description: identity_not_found
+          description: runtime_unavailable
       summary: Auth refresh
       tags:
       - Auth
   /auth/verify:
     post:
       description: |-
-        Rebuilds the EIP-4361 message, verifies the EIP-191 signature, checks NFT ownership,
+        Rebuilds the EIP-4361 message, verifies the EIP-191 signature, checks the wallet has access,
         issues a HS256 JWT and a refresh token.
+        401 codes: challenge_not_found, signature_mismatch, not_authorized, access_expired
       requestBody:
         content:
           application/json:
@@ -1784,7 +2233,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: challenge_not_found, signature_mismatch or not_authorized
+          description: see the description
         "500":
           content:
             application/json:
@@ -1796,7 +2245,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnavailableError'
-          description: identity_not_found
+          description: runtime_unavailable
       summary: Auth verify
       tags:
       - Auth
@@ -1827,7 +2276,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -1852,7 +2307,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -1900,7 +2361,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -1938,7 +2405,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -1964,7 +2437,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -2006,7 +2485,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -2046,7 +2531,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -2095,7 +2586,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -2150,7 +2647,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -2177,7 +2680,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -2202,7 +2711,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -2234,7 +2749,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -2282,7 +2803,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -2322,7 +2849,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -2377,7 +2910,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -2410,7 +2949,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -2435,7 +2980,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -2483,7 +3034,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -2515,7 +3072,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -2563,7 +3126,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -2603,7 +3172,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -2658,7 +3233,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -2715,7 +3296,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -2741,7 +3328,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -2791,7 +3384,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -2840,7 +3439,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "502":
           content:
             application/json:
@@ -2882,7 +3487,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "409":
           content:
             application/json:
@@ -2938,7 +3549,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -2989,7 +3606,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:
@@ -3044,7 +3667,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: missing_authorization or invalid_token
+          description: missing or refused token or API key, or not_authorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: permission_denied
         "404":
           content:
             application/json:

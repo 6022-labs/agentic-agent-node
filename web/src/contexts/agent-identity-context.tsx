@@ -2,7 +2,7 @@
 import React from "react"
 import axios from "axios"
 
-import { useAuth } from "@/contexts/auth-context"
+import { useAccess } from "@/contexts/access-context"
 import {
   hasStartedRegistration,
   type AgentRegistration,
@@ -32,15 +32,17 @@ const AgentIdentityContext = React.createContext<AgentIdentityContextType>({
 export const AgentIdentityProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { jwt } = useAuth()
+  const { access, can, refresh: refreshAccess } = useAccess()
+  const accessLoaded = access !== null
+  const canRead = can("identity", "read")
   const [registration, setRegistration] =
     React.useState<AgentRegistration | null>(null)
-  const [loading, setLoading] = React.useState(!!jwt)
+  const [loading, setLoading] = React.useState(true)
 
-  const refresh = React.useCallback(async () => {
-    if (!jwt) {
+  const load = React.useCallback(async () => {
+    if (!canRead) {
       setRegistration(null)
-      setLoading(false)
+      setLoading(!accessLoaded)
       return
     }
     setLoading(true)
@@ -54,13 +56,19 @@ export const AgentIdentityProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       setLoading(false)
     }
-  }, [jwt])
+  }, [accessLoaded, canRead])
 
   React.useEffect(() => {
-    void refresh()
-  }, [refresh])
+    void load()
+  }, [load])
 
-  const isMinted = registration?.mintStatus === "confirmed"
+  // A confirmed mint also changes who has access.
+  const refresh = React.useCallback(async () => {
+    await Promise.all([load(), refreshAccess()])
+  }, [load, refreshAccess])
+
+  // The registration needs identity access; the minted flag does not.
+  const isMinted = !!access?.minted || registration?.mintStatus === "confirmed"
   const ensDomain =
     isMinted && registration?.ensDomain ? registration.ensDomain : null
 
@@ -74,7 +82,7 @@ export const AgentIdentityProvider: React.FC<{ children: React.ReactNode }> = ({
       value={{
         registration,
         loading,
-        isMinted: !!isMinted,
+        isMinted,
         ensDomain,
         refresh,
         setRegistration,

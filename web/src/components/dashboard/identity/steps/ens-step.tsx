@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { getEnsAppUrl } from "@/configs/networks"
 import { useWallet } from "@/contexts/wallet-provider-context"
+import { useAccess } from "@/contexts/access-context"
 import { useAgentIdentity } from "@/contexts/agent-identity-context"
 import type { AgentRegistration } from "@/models/agent-registration"
 import { TRANSACTION_STATUS } from "@/models/enums/transaction-status"
@@ -39,6 +40,9 @@ type Props = {
 export default function EnsStep({ draft, onClose }: Props) {
   const { wallet } = useWallet()
   const { refresh } = useAgentIdentity()
+  const { access } = useAccess()
+  // The ENS registry only accepts the owner or the agent wallet.
+  const canPublish = access?.role === "owner" || access?.role === "agent"
   const [method, setMethod] = React.useState<EnsMethod>("self")
   const [amount, setAmount] = React.useState("0.01")
   const [busy, setBusy] = React.useState(false)
@@ -165,22 +169,24 @@ export default function EnsStep({ draft, onClose }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <MethodCard
-          icon={Coins}
-          title="Self-register"
-          description="Fund the agent wallet if needed; the node publishes ENS itself."
-          selected={method === "self"}
-          onClick={() => setMethod("self")}
-        />
-        <MethodCard
-          icon={Wallet}
-          title="Browser wallet"
-          description="Sign the ENS records transaction from your own wallet."
-          selected={method === "browser"}
-          onClick={() => setMethod("browser")}
-        />
-      </div>
+      {canPublish ? (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <MethodCard
+            icon={Coins}
+            title="Self-register"
+            description="Fund the agent wallet if needed; the node publishes ENS itself."
+            selected={method === "self"}
+            onClick={() => setMethod("self")}
+          />
+          <MethodCard
+            icon={Wallet}
+            title="Browser wallet"
+            description="Sign the ENS records transaction from your own wallet."
+            selected={method === "browser"}
+            onClick={() => setMethod("browser")}
+          />
+        </div>
+      ) : null}
 
       {method === "self" ? (
         <div className="space-y-4">

@@ -15,10 +15,14 @@ import { extractErrorMessage } from "@/lib/api-errors"
 import { getX402PaymentHeader, maxTimeoutSecondsFrom } from "@/lib/x402"
 import { findFreeRule } from "@/models/payment-receive-policy"
 import { newId } from "@/lib/utils"
+import { useAccess } from "@/contexts/access-context"
 import { useWallet } from "@/contexts/wallet-provider-context"
 
 export function usePlaygroundChat() {
   const { wallet, address } = useWallet()
+  const { can } = useAccess()
+  const canReadMemory = can("memory", "read")
+  const canReadPayments = can("payments", "read")
   const [messages, setMessages] = React.useState<ChatMessage[]>([])
   const [sending, setSending] = React.useState(false)
   const [conversations, setConversations] = React.useState<Conversation[]>([])
@@ -26,13 +30,14 @@ export function usePlaygroundChat() {
   const [loadingHistory, setLoadingHistory] = React.useState(false)
 
   const loadConversations = React.useCallback(async () => {
+    if (!canReadMemory) return
     try {
       const { data } = await listConversations(1, 100)
       setConversations(data.conversations ?? [])
     } catch {
       // History is best-effort; the playground still works without it.
     }
-  }, [])
+  }, [canReadMemory])
 
   React.useEffect(() => {
     void loadConversations()
@@ -105,6 +110,13 @@ export function usePlaygroundChat() {
             cause: error,
           })
         }
+        // Without the rules there is no free price to sign for.
+        if (!canReadPayments) {
+          throw new Error(
+            "No free access for this wallet. Ask for a zero-price payment rule for it",
+            { cause: error }
+          )
+        }
         const { rules } = await listPaymentReceiveRules()
         const freeRule = findFreeRule(rules, address)
         if (!freeRule) {
@@ -145,7 +157,16 @@ export function usePlaygroundChat() {
       void loadConversations()
       return true
     } catch (error) {
-      toast.error(extractErrorMessage(error, "The agent failed to respond"))
+      // Memory read opens every session, but only memory write continues another wallet's.
+      const belongsToAnother =
+        axios.isAxiosError(error) &&
+        (error.response?.data as { code?: unknown } | undefined)?.code ===
+          "conversation_unavailable"
+      toast.error(
+        belongsToAnother
+          ? "This session belongs to another wallet. Start a new chat, or ask for write access to Memory."
+          : extractErrorMessage(error, "The agent failed to respond")
+      )
       setMessages((prev) => prev.filter((m) => m.id !== userMessage.id))
       return false
     } finally {
@@ -156,6 +177,7 @@ export function usePlaygroundChat() {
   return {
     messages,
     sending,
+    canReadMemory,
     conversations,
     conversationId,
     loadingHistory,

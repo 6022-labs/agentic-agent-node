@@ -6,6 +6,7 @@ import (
 	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/repositories"
+	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/use_cases/responses"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
@@ -17,21 +18,24 @@ type ListConversations struct {
 	conversationRepository        repositories.ConversationRepositoryInterface
 	conversationMessageRepository repositories.ConversationMessageRepositoryInterface
 	agentResolver                 identity_interfaces.AgentResolverInterface
+	memoryAccessChecker           interfaces.MemoryAccessCheckerInterface
 }
 
 func NewListConversations(
 	conversationRepository repositories.ConversationRepositoryInterface,
 	conversationMessageRepository repositories.ConversationMessageRepositoryInterface,
 	agentResolver identity_interfaces.AgentResolverInterface,
+	memoryAccessChecker interfaces.MemoryAccessCheckerInterface,
 ) *ListConversations {
 	return &ListConversations{
 		conversationRepository:        conversationRepository,
 		conversationMessageRepository: conversationMessageRepository,
 		agentResolver:                 agentResolver,
+		memoryAccessChecker:           memoryAccessChecker,
 	}
 }
 
-// Execute pages sessions newest first with message counts; the agent owner sees every caller's.
+// Execute pages sessions newest first with message counts; memory access shows every caller's.
 func (u *ListConversations) Execute(
 	ctx context.Context,
 	request *requests.ListConversationsRequest,
@@ -56,8 +60,12 @@ func (u *ListConversations) Execute(
 		}, nil
 	}
 
+	all, err := u.memoryAccessChecker.CanReadAll(ctx, callerId)
+	if err != nil {
+		return nil, errors.NewInternalError("list_failed", err)
+	}
 	scope := &callerId
-	if agent.IsOwnedBy(callerId) {
+	if all {
 		scope = nil
 	}
 

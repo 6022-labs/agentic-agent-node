@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
@@ -50,6 +53,25 @@ func generateValidGatewayCreateMcpConnectionRequest() *requests.CreateMcpConnect
 func TestWhenCreatingMcpConnection(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingMcpConnectionBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeTools, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given an invalid request", func(t *testing.T) {
 		t.Parallel()
 
@@ -58,7 +80,10 @@ func TestWhenCreatingMcpConnection(t *testing.T) {
 
 			suite := WhenCreatingMcpConnectionBeforeEach(t)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.CreateMcpConnectionRequest{})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				&requests.CreateMcpConnectionRequest{},
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -92,7 +117,10 @@ func TestWhenCreatingMcpConnection(t *testing.T) {
 			request.HeaderAuth["X-Api-Key"] = "k"
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(context.Background(), request)
+			resp, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				request,
+			)
 
 			assert.NoError(t, err)
 			assert.Equal(t, []string{"Authorization", "X-Api-Key"}, resp.HeaderAuthKeys)
@@ -119,7 +147,10 @@ func TestWhenCreatingMcpConnection(t *testing.T) {
 			request.HeaderAuth = nil
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request)
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				request,
+			)
 
 			assert.NoError(t, err)
 		})

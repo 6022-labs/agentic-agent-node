@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/models"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/reasoning/services/interfaces"
@@ -50,6 +53,25 @@ func generateValidUpdateMcpConnectionRequest(id uuid.UUID) *requests.UpdateMcpCo
 func TestWhenUpdatingMcpConnection(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingMcpConnectionBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeTools, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given an invalid request", func(t *testing.T) {
 		t.Parallel()
 
@@ -58,7 +80,10 @@ func TestWhenUpdatingMcpConnection(t *testing.T) {
 
 			suite := WhenUpdatingMcpConnectionBeforeEach(t)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdateMcpConnectionRequest{Id: uuid.New()})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				&requests.UpdateMcpConnectionRequest{Id: uuid.New()},
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -80,7 +105,10 @@ func TestWhenUpdatingMcpConnection(t *testing.T) {
 			suite := WhenUpdatingMcpConnectionBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), generateValidUpdateMcpConnectionRequest(id))
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				generateValidUpdateMcpConnectionRequest(id),
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -103,7 +131,10 @@ func TestWhenUpdatingMcpConnection(t *testing.T) {
 			suite := WhenUpdatingMcpConnectionBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), generateValidUpdateMcpConnectionRequest(id))
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				generateValidUpdateMcpConnectionRequest(id),
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -127,7 +158,10 @@ func TestWhenUpdatingMcpConnection(t *testing.T) {
 			suite := WhenUpdatingMcpConnectionBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), generateValidUpdateMcpConnectionRequest(id))
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				generateValidUpdateMcpConnectionRequest(id),
+			)
 
 			assert.ErrorIs(t, err, gateway_interfaces.ErrMCPConnectionNotFound)
 		})
@@ -148,7 +182,10 @@ func TestWhenUpdatingMcpConnection(t *testing.T) {
 			suite := WhenUpdatingMcpConnectionBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), generateValidUpdateMcpConnectionRequest(id))
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				generateValidUpdateMcpConnectionRequest(id),
+			)
 
 			var conflictErr *apperrors.ConflictError
 			assert.ErrorAs(t, err, &conflictErr)
@@ -171,7 +208,10 @@ func TestWhenUpdatingMcpConnection(t *testing.T) {
 			suite := WhenUpdatingMcpConnectionBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), generateValidUpdateMcpConnectionRequest(id))
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				generateValidUpdateMcpConnectionRequest(id),
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -200,7 +240,10 @@ func TestWhenUpdatingMcpConnection(t *testing.T) {
 			suite := WhenUpdatingMcpConnectionBeforeEach(t)
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(context.Background(), generateValidUpdateMcpConnectionRequest(id))
+			resp, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				generateValidUpdateMcpConnectionRequest(id),
+			)
 
 			assert.NoError(t, err)
 			assert.Equal(t, id.String(), resp.Id)
@@ -228,7 +271,10 @@ func TestWhenUpdatingMcpConnection(t *testing.T) {
 
 			request := generateValidUpdateMcpConnectionRequest(id)
 			request.HeaderAuth = nil
-			_, err := suite.sut.Execute(context.Background(), request)
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeTools, access.LevelWrite),
+				request,
+			)
 
 			assert.NoError(t, err)
 		})

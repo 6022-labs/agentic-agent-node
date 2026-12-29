@@ -28,6 +28,8 @@ type Props = {
     patterns: string[]
   ) => Promise<string | null> | string | null | void
   disabled?: boolean
+  // readOnly shows the list without any control to change it.
+  readOnly?: boolean
   // allowAnyone offers a button replacing the list with ANY_PATTERN; without it ".*" is refused.
   allowAnyone?: boolean
   // anyoneWarning, when set, is confirmed before anyone replaces a non-empty list.
@@ -47,6 +49,7 @@ export default function PatternListEditor({
   patterns,
   onChange,
   disabled = false,
+  readOnly = false,
   allowAnyone = false,
   anyoneWarning,
   lastRemovalWarning,
@@ -111,7 +114,7 @@ export default function PatternListEditor({
             <p className="text-xs text-muted-foreground">{description}</p>
           ) : null}
         </div>
-        {!allowAnyone || isAnyone ? null : anyoneWarning &&
+        {readOnly || !allowAnyone || isAnyone ? null : anyoneWarning &&
           patterns.length > 0 ? (
           <ConfirmDialog
             title={`Replace ${patterns.length} ${patterns.length === 1 ? noun : `${noun}s`} with anyone?`}
@@ -161,7 +164,8 @@ export default function PatternListEditor({
                         ? truncateEthAddress(pattern)
                         : pattern}
                   </span>
-                  {lastRemovalWarning && patterns.length === 1 ? (
+                  {readOnly ? null : lastRemovalWarning &&
+                    patterns.length === 1 ? (
                     <ConfirmDialog
                       title={`Remove the last ${noun}?`}
                       description={lastRemovalWarning}
@@ -180,7 +184,7 @@ export default function PatternListEditor({
         </div>
       )}
       {/* ".*" already covers everyone, so nothing else can be added beside it. */}
-      {isAnyone ? null : (
+      {readOnly || isAnyone ? null : (
         <div className="flex items-center gap-2">
           <Input
             className="font-mono text-xs"

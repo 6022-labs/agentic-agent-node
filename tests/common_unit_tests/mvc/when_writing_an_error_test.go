@@ -145,6 +145,38 @@ func TestWhenWritingAnError(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a ForbiddenError", func(t *testing.T) {
+		t.Parallel()
+
+		sourceErr := apperrors.NewForbiddenError("permission_denied", "nope")
+
+		t.Run("Should respond 403 with the code and message", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenWritingAnErrorBeforeEach(t)
+
+			status, body := suite.write(t, sourceErr)
+
+			assert.Equal(t, http.StatusForbidden, status)
+			assert.JSONEq(t, `{"code":"permission_denied","message":"nope"}`, body)
+		})
+
+		t.Run("Should log a warning with the code", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenWritingAnErrorBeforeEach(t)
+
+			suite.write(t, sourceErr)
+
+			logs := suite.logs.All()
+			assert.Len(t, logs, 1)
+			assert.Equal(t, zapcore.WarnLevel, logs[0].Level)
+			assert.Equal(t, "request rejected", logs[0].Message)
+			fields := logs[0].ContextMap()
+			assert.Equal(t, "permission_denied", fields["code"])
+		})
+	})
+
 	t.Run("Given a PaymentRequiredError", func(t *testing.T) {
 		t.Parallel()
 

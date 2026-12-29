@@ -96,6 +96,8 @@ func (w *ErrorWriter) toJsonRpc(err error) (*errors.JsonRpcError, map[string]str
 			w.reason(e.Code),
 			e.Message,
 		), nil, nil
+	case *errors.ForbiddenError:
+		return errors.NewJsonRpcError(errors.JsonRpcInvalidRequest, appDomain, w.reason(e.Code), e.Message), nil, nil
 	case *errors.NotFoundError:
 		return errors.NewJsonRpcError(
 			errors.JsonRpcInvalidParams,

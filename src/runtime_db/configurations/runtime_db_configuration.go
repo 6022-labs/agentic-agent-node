@@ -1,6 +1,7 @@
 package configurations
 
 import (
+	access_repositories "github.com/6022-labs/agentic-agent-node/src/agent_access/repositories"
 	identity_repositories "github.com/6022-labs/agentic-agent-node/src/agent_identity/repositories"
 	job_repositories "github.com/6022-labs/agentic-agent-node/src/agent_job/repositories"
 	knowledge_repositories "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/repositories"
@@ -33,6 +34,12 @@ func AddRuntimeDbConfiguration(container *dig.Container) {
 		panic(err)
 	}
 	if err := container.Provide(newDatabaseClient); err != nil {
+		panic(err)
+	}
+	if err := container.Provide(
+		repositories.NewAccessGrantRepository,
+		dig.As(new(access_repositories.AccessGrantRepositoryInterface)),
+	); err != nil {
 		panic(err)
 	}
 	if err := container.Provide(

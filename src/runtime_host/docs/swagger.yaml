@@ -103,6 +103,26 @@ definitions:
       returnImmediately:
         type: boolean
     type: object
+  access.Level:
+    enum:
+    - read
+    - write
+    type: string
+    x-enum-varnames:
+    - LevelRead
+    - LevelWrite
+  access.Permissions:
+    additionalProperties:
+      $ref: '#/definitions/access.Level'
+    type: object
+  enums.AccessGrantKind:
+    enum:
+    - wallet
+    - api_key
+    type: string
+    x-enum-varnames:
+    - AccessGrantKindWallet
+    - AccessGrantKindApiKey
   enums.AssetTransferMethod:
     enum:
     - eip3009
@@ -153,6 +173,13 @@ definitions:
     - PaymentReceiveAccessOutcomeFree
     - PaymentReceiveAccessOutcomePayable
     - PaymentReceiveAccessOutcomePaymentRequired
+  errors.BadRequestError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
   errors.ConflictError:
     properties:
       code:
@@ -223,11 +250,6 @@ definitions:
       paymentSignature:
         type: string
     type: object
-  requests.AuthorizeRequest:
-    properties:
-      address:
-        type: string
-    type: object
   requests.ConversationMessageInput:
     properties:
       content:
@@ -241,6 +263,25 @@ definitions:
     properties:
       id:
         type: string
+    type: object
+  requests.CreateAccessGrantRequest:
+    properties:
+      address:
+        type: string
+      expiresAt:
+        description: ExpiresAt cannot change later; absent means the access never
+          expires.
+        type: string
+      kind:
+        allOf:
+        - $ref: '#/definitions/enums.AccessGrantKind'
+        enum:
+        - wallet
+        - api_key
+      name:
+        type: string
+      permissions:
+        $ref: '#/definitions/access.Permissions'
     type: object
   requests.CreateConversationRequest:
     properties:
@@ -304,6 +345,13 @@ definitions:
           type: string
         type: object
       url:
+        type: string
+    type: object
+  requests.GetCallerAccessRequest:
+    properties:
+      address:
+        type: string
+      apiKey:
         type: string
     type: object
   requests.HandleA2AMessageRequest:
@@ -423,6 +471,13 @@ definitions:
       requirements:
         type: object
     type: object
+  requests.UpdateAccessGrantRequest:
+    properties:
+      name:
+        type: string
+      permissions:
+        $ref: '#/definitions/access.Permissions'
+    type: object
   requests.UpdateConversationRequest:
     properties:
       name:
@@ -454,6 +509,38 @@ definitions:
     properties:
       enabled:
         type: boolean
+    type: object
+  responses.AccessGrantResponse:
+    properties:
+      address:
+        type: string
+      createdAt:
+        type: string
+      createdBy:
+        type: string
+      expiresAt:
+        type: string
+      id:
+        type: string
+      keyPrefix:
+        type: string
+      kind:
+        enum:
+        - wallet
+        - api_key
+        type: string
+      name:
+        type: string
+      permissions:
+        $ref: '#/definitions/access.Permissions'
+      role:
+        enum:
+        - owner
+        - agent
+        - member
+        type: string
+      updatedAt:
+        type: string
     type: object
   responses.AgentCardSignatureResponse:
     properties:
@@ -565,11 +652,6 @@ definitions:
         - $ref: '#/definitions/responses.PaymentReceivePaymentResponse'
         description: Payment is set only when the outcome is payable.
     type: object
-  responses.AuthorizeResponse:
-    properties:
-      authorized:
-        type: boolean
-    type: object
   responses.BlockchainConfigResponse:
     properties:
       evmChains:
@@ -608,6 +690,40 @@ definitions:
       messageCount:
         type: integer
       name:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  responses.CreateAccessGrantResponse:
+    properties:
+      address:
+        type: string
+      apiKey:
+        type: string
+      createdAt:
+        type: string
+      createdBy:
+        type: string
+      expiresAt:
+        type: string
+      id:
+        type: string
+      keyPrefix:
+        type: string
+      kind:
+        enum:
+        - wallet
+        - api_key
+        type: string
+      name:
+        type: string
+      permissions:
+        $ref: '#/definitions/access.Permissions'
+      role:
+        enum:
+        - owner
+        - agent
+        - member
         type: string
       updatedAt:
         type: string
@@ -680,6 +796,26 @@ definitions:
       tokenId:
         type: integer
     type: object
+  responses.GetCallerAccessResponse:
+    properties:
+      callerId:
+        type: string
+      kind:
+        enum:
+        - wallet
+        - api_key
+        type: string
+      minted:
+        type: boolean
+      permissions:
+        $ref: '#/definitions/access.Permissions'
+      role:
+        enum:
+        - owner
+        - agent
+        - member
+        type: string
+    type: object
   responses.HandleA2AMessageResponse:
     properties:
       paymentReceipt:
@@ -719,6 +855,13 @@ definitions:
         $ref: '#/definitions/enums.LLMConnectionSetupStatus'
       updatedAt:
         type: string
+    type: object
+  responses.ListAccessGrantsResponse:
+    properties:
+      grants:
+        items:
+          $ref: '#/definitions/responses.AccessGrantResponse'
+        type: array
     type: object
   responses.ListConversationMessagesResponse:
     properties:
@@ -1087,6 +1230,167 @@ paths:
       summary: Internal A2A JSON-RPC call
       tags:
       - Internal
+  /internal/access/caller:
+    post:
+      consumes:
+      - application/json
+      description: Before mint any wallet has every permission.
+      parameters:
+      - description: Wallet address or API key
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/requests.GetCallerAccessRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.GetCallerAccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/errors.ValidationError'
+        "401":
+          description: not_authorized, invalid_api_key or access_expired
+          schema:
+            $ref: '#/definitions/errors.UnauthorizedError'
+        "500":
+          description: access_lookup_failed
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Internal get caller access
+      tags:
+      - Internal
+  /internal/access/grants:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.ListAccessGrantsResponse'
+        "500":
+          description: list_failed
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Internal list access grants
+      tags:
+      - Internal
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Access grant
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/requests.CreateAccessGrantRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/responses.CreateAccessGrantResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/errors.ValidationError'
+        "401":
+          description: missing_caller_id
+          schema:
+            $ref: '#/definitions/errors.UnauthorizedError'
+        "409":
+          description: agent_not_minted or access_grant_exists
+          schema:
+            $ref: '#/definitions/errors.ConflictError'
+        "500":
+          description: create_failed
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      security:
+      - CallerId: []
+      summary: Internal create access grant
+      tags:
+      - Internal
+  /internal/access/grants/{id}:
+    delete:
+      parameters:
+      - description: access grant id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No content
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "404":
+          description: access_grant_not_found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "409":
+          description: system_grant
+          schema:
+            $ref: '#/definitions/errors.ConflictError'
+        "500":
+          description: access_lookup_failed or delete_failed
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Internal delete access grant
+      tags:
+      - Internal
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: access grant id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Access grant
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/requests.UpdateAccessGrantRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.AccessGrantResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/errors.ValidationError'
+        "404":
+          description: access_grant_not_found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "409":
+          description: system_grant or access_expired
+          schema:
+            $ref: '#/definitions/errors.ConflictError'
+        "500":
+          description: access_lookup_failed or update_failed
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Internal update access grant
+      tags:
+      - Internal
   /internal/agent/collections:
     get:
       parameters:
@@ -1390,37 +1694,6 @@ paths:
           schema:
             $ref: '#/definitions/errors.InternalError'
       summary: Get agent soul
-      tags:
-      - Internal
-  /internal/authorize:
-    post:
-      consumes:
-      - application/json
-      description: Resolves the identity, fetches OwnerOf(tokenId), compares to the
-        supplied address. Used by /auth/verify.
-      parameters:
-      - description: Address to check
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/requests.AuthorizeRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/responses.AuthorizeResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/errors.ValidationError'
-        "500":
-          description: authorize_failed
-          schema:
-            $ref: '#/definitions/errors.InternalError'
-      summary: Internal authorize
       tags:
       - Internal
   /internal/config/blockchain:

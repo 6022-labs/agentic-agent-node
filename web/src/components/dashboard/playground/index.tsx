@@ -45,6 +45,7 @@ export default function PlaygroundSection() {
   const {
     messages,
     sending,
+    canReadMemory,
     conversations,
     conversationId,
     loadingHistory,
@@ -105,29 +106,31 @@ export default function PlaygroundSection() {
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Select
-              value={selectedValue}
-              onValueChange={openConversation}
-              disabled={loadingHistory || conversations.length === 0}
-            >
-              <SelectTrigger className="w-[260px]">
-                <SelectValue
-                  placeholder={
-                    conversations.length === 0 ? "No history" : "History"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {conversations.map((conversation) => (
-                  <SelectItem
-                    key={conversation.conversationId}
-                    value={conversation.conversationId}
-                  >
-                    {conversationOption(conversation)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {canReadMemory ? (
+              <Select
+                value={selectedValue}
+                onValueChange={openConversation}
+                disabled={loadingHistory || conversations.length === 0}
+              >
+                <SelectTrigger className="w-[260px]">
+                  <SelectValue
+                    placeholder={
+                      conversations.length === 0 ? "No history" : "History"
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {conversations.map((conversation) => (
+                    <SelectItem
+                      key={conversation.conversationId}
+                      value={conversation.conversationId}
+                    >
+                      {conversationOption(conversation)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
             <Button
               variant="ghost"
               size="sm"

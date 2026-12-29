@@ -1,13 +1,17 @@
 package configurations
 
 import (
+	agent_access_configurations "github.com/6022-labs/agentic-agent-node/src/agent_access/configurations"
+	agent_access_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_access_mvc/configurations"
 	agent_identity_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity/configurations"
+	agent_identity_access_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity_access/configurations"
 	agent_identity_blockchain_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity_blockchain/configurations"
 	agent_identity_http_ipfs_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity_http_ipfs/configurations"
 	agent_identity_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_identity_mvc/configurations"
 	agent_job_configurations "github.com/6022-labs/agentic-agent-node/src/agent_job/configurations"
 	agent_job_reasoning_configurations "github.com/6022-labs/agentic-agent-node/src/agent_job_reasoning/configurations"
 	agent_knowledge_configurations "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/configurations"
+	agent_knowledge_access_configurations "github.com/6022-labs/agentic-agent-node/src/agent_knowledge_access/configurations"
 	agent_knowledge_mvc_configurations "github.com/6022-labs/agentic-agent-node/src/agent_knowledge_mvc/configurations"
 	agent_payment_configurations "github.com/6022-labs/agentic-agent-node/src/agent_payment/configurations"
 	agent_payment_blockchain_configurations "github.com/6022-labs/agentic-agent-node/src/agent_payment_blockchain/configurations"
@@ -70,6 +74,10 @@ func ConfigureDI(config *koanf.Koanf) *dig.Container {
 	agent_reasoning_self_tools_configurations.AddAgentReasoningSelfToolsConfiguration(container)
 	agent_job_configurations.AddAgentJobConfiguration(container)
 	agent_job_reasoning_configurations.AddAgentJobReasoningConfiguration(container)
+	agent_access_configurations.AddAgentAccessConfiguration(container)
+	agent_access_mvc_configurations.AddAgentAccessMvcConfiguration(container)
+	agent_identity_access_configurations.AddAgentIdentityAccessConfiguration(container)
+	agent_knowledge_access_configurations.AddAgentKnowledgeAccessConfiguration(container)
 
 	return container
 }

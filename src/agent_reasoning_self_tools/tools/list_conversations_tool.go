@@ -10,7 +10,7 @@ import (
 	"github.com/samber/lo"
 )
 
-// ListConversationsTool lists the caller's sessions (all of them for the agent owner).
+// ListConversationsTool lists the caller's sessions (all of them with memory read access).
 type ListConversationsTool struct {
 	listConversationsExecutor tool_interfaces.ListConversationsExecutorInterface
 }
@@ -24,7 +24,7 @@ func NewListConversationsTool(
 func (t *ListConversationsTool) Definition() *models.Tool {
 	return &models.Tool{
 		Name: "list_conversations",
-		Description: "List the caller's memory sessions (all of them for the agent owner): id, name, message " +
+		Description: "List the caller's memory sessions (all of them with memory read access): id, name, message " +
 			"count, last activity, most recent first. Quote a session's conversationId verbatim whenever you are asked " +
 			"which session a conversation belongs to.",
 		InputScheme: utils.ObjectScheme(map[string]models.ToolInputSchemeProperty{

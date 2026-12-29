@@ -12,7 +12,7 @@ type EvmChainConfig struct {
 	FacilitatorNetwork        *string `json:"facilitatorNetwork"`
 }
 
-// ConfigResponse is the public node config the owner UI boots from.
+// ConfigResponse is the public node config the console boots from.
 type ConfigResponse struct {
 	EvmChains               map[string]EvmChainConfig `json:"evmChains"`
 	IpfsGatewayUrlTemplates []string                  `json:"ipfsGatewayUrlTemplates"`

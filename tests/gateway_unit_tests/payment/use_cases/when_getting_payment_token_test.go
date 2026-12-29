@@ -1,8 +1,10 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
@@ -34,6 +36,25 @@ func WhenGettingPaymentTokenBeforeEach(t *testing.T) *WhenGettingPaymentTokenTes
 func TestWhenGettingPaymentToken(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGettingPaymentTokenBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopePayments, access.LevelRead),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	const network = "eip155:80002"
 	const asset = "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582"
 
@@ -52,7 +73,7 @@ func TestWhenGettingPaymentToken(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelRead),
 				&requests.GetPaymentTokenRequest{Network: network, Asset: asset},
 			)
 
@@ -78,7 +99,7 @@ func TestWhenGettingPaymentToken(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelRead),
 				&requests.GetPaymentTokenRequest{Network: network, Asset: asset},
 			)
 
@@ -109,7 +130,7 @@ func TestWhenGettingPaymentToken(t *testing.T) {
 			initSuite(suite)
 
 			resp, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelRead),
 				&requests.GetPaymentTokenRequest{Network: network, Asset: asset},
 			)
 

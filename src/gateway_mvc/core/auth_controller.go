@@ -78,17 +78,18 @@ func (c *AuthController) Challenge(ctx fiber.Ctx) error {
 
 // Verify exchanges a signed SIWE message for a JWT.
 // @Summary Auth verify
-// @Description Rebuilds the EIP-4361 message, verifies the EIP-191 signature, checks NFT ownership,
+// @Description Rebuilds the EIP-4361 message, verifies the EIP-191 signature, checks the wallet has access,
 // @Description issues a HS256 JWT and a refresh token.
+// @Description 401 codes: challenge_not_found, signature_mismatch, not_authorized, access_expired
 // @Tags Auth
 // @Accept json
 // @Produce json
 // @Param request body requests.VerifyAuthRequest true "Address + signature"
 // @Success 200 {object} responses.VerifyAuthResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "challenge_not_found, signature_mismatch or not_authorized"
+// @Failure 401 {object} errors.UnauthorizedError "see the description"
 // @Failure 500 {object} errors.InternalError "verify_failed"
-// @Failure 502 {object} errors.UnavailableError "identity_not_found"
+// @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Router /auth/verify [post]
 func (c *AuthController) Verify(ctx fiber.Ctx) error {
 	body := new(requests.VerifyAuthRequest)
@@ -107,9 +108,9 @@ func (c *AuthController) Verify(ctx fiber.Ctx) error {
 // Refresh spends a refresh token and returns a fresh access JWT plus the rotated refresh token.
 // @Summary Auth refresh
 // @Description Spends the refresh token (valid jwt.refresh_idle_ttl after issue, at most jwt.refresh_ttl
-// @Description after sign-in), re-checks NFT ownership, issues a HS256 JWT and the next refresh token.
+// @Description after sign-in), re-checks the wallet has access, issues a HS256 JWT and the next refresh token.
 // @Description 401 codes: refresh_token_missing, refresh_token_invalid, session_revoked,
-// @Description refresh_token_reused, not_authorized
+// @Description refresh_token_reused, not_authorized, access_expired
 // @Tags Auth
 // @Accept json
 // @Produce json
@@ -118,7 +119,7 @@ func (c *AuthController) Verify(ctx fiber.Ctx) error {
 // @Failure 400 {object} errors.ValidationError
 // @Failure 401 {object} errors.UnauthorizedError "codes listed in the description"
 // @Failure 500 {object} errors.InternalError "refresh_failed"
-// @Failure 502 {object} errors.UnavailableError "identity_not_found"
+// @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Router /auth/refresh [post]
 func (c *AuthController) Refresh(ctx fiber.Ctx) error {
 	request := new(requests.RefreshTokenRequest)

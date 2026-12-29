@@ -1,9 +1,12 @@
 package use_cases_test
 
 import (
-	"context"
 	"encoding/json"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases"
@@ -35,6 +38,25 @@ func WhenCreatingPaymentSpendRuleBeforeEach(t *testing.T) *WhenCreatingPaymentSp
 func TestWhenCreatingPaymentSpendRule(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingPaymentSpendRuleBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopePayments, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given a rule to create", func(t *testing.T) {
 		t.Parallel()
 
@@ -61,16 +83,19 @@ func TestWhenCreatingPaymentSpendRule(t *testing.T) {
 			suite := WhenCreatingPaymentSpendRuleBeforeEach(t)
 			initSuite(suite)
 
-			rule, err := suite.sut.Execute(context.Background(), &requests.SavePaymentSpendRuleRequest{
-				Name:                "Only base, small",
-				MaxAmountPerPayment: lo.ToPtr("1000"),
-				Windows: []requests.SavePaymentSpendRuleWindowRequest{
-					{WindowSeconds: 86400, MaxAmount: "50000"},
-					{WindowSeconds: 604800, MaxAmount: "200000"},
+			rule, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.SavePaymentSpendRuleRequest{
+					Name:                "Only base, small",
+					MaxAmountPerPayment: lo.ToPtr("1000"),
+					Windows: []requests.SavePaymentSpendRuleWindowRequest{
+						{WindowSeconds: 86400, MaxAmount: "50000"},
+						{WindowSeconds: 604800, MaxAmount: "200000"},
+					},
+					Method: "x402",
+					Config: json.RawMessage(`{"network":"eip155:8453"}`),
 				},
-				Method: "x402",
-				Config: json.RawMessage(`{"network":"eip155:8453"}`),
-			})
+			)
 
 			assert.NoError(t, err)
 			assert.Equal(t, "rule-id", rule.Id)
@@ -93,7 +118,10 @@ func TestWhenCreatingPaymentSpendRule(t *testing.T) {
 			suite := WhenCreatingPaymentSpendRuleBeforeEach(t)
 			initSuite(suite)
 
-			rule, err := suite.sut.Execute(context.Background(), &requests.SavePaymentSpendRuleRequest{})
+			rule, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.SavePaymentSpendRuleRequest{},
+			)
 
 			assert.Nil(t, rule)
 			assert.ErrorIs(t, err, assert.AnError)

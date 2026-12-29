@@ -320,7 +320,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Authorizations",
+      "title": "Access checks by outcome",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -340,7 +340,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (outcome) (rate(identity_authorization_total{deployment_environment_name=~\"$environment\", service_name=~\"$service\", agent_node_id=~\"$node\", agent_ens_domain=~\"$ens\"}[5m]))",
+          "expr": "sum by (outcome) (rate(access_resolution_total{deployment_environment_name=~\"$environment\", service_name=~\"$service\", agent_node_id=~\"$node\", agent_ens_domain=~\"$ens\"}[5m]))",
           "legendFormat": "{{outcome}}"
         }
       ]

@@ -5,7 +5,8 @@ import (
 	"errors"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
-	common_interfaces "github.com/6022-labs/agentic-agent-node/src/common/interfaces"
+	"github.com/6022-labs/agentic-agent-node/src/gateway/access/models"
+	access_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/access/services/interfaces"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/core/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/core/use_cases/responses"
@@ -15,16 +16,15 @@ import (
 // Sentinel errors let tests assert on the domain reason; transport adapters
 // only care about the outcome (Unauthorized, Unavailable, ...).
 var (
-	ErrChallengeNotFound    = errors.New("challenge not found or expired")
-	ErrSignatureMismatch    = errors.New("signature does not match address")
-	ErrAddressNotAuthorized = errors.New("address is not authorized")
+	ErrChallengeNotFound = errors.New("challenge not found or expired")
+	ErrSignatureMismatch = errors.New("signature does not match address")
 )
 
 type VerifyAuth struct {
 	nonceStore          gateway_interfaces.NonceStoreInterface
 	siweMessageBuilder  gateway_interfaces.SiweMessageBuilderInterface
 	signatureVerifier   gateway_interfaces.SignatureVerifierInterface
-	authorizer          common_interfaces.AuthorizerInterface
+	accessClient        access_interfaces.AccessClientInterface
 	jwtIssuer           gateway_interfaces.JwtIssuerInterface
 	refreshTokenManager gateway_interfaces.RefreshTokenManagerInterface
 }
@@ -33,7 +33,7 @@ func NewVerifyAuth(
 	nonceStore gateway_interfaces.NonceStoreInterface,
 	siweMessageBuilder gateway_interfaces.SiweMessageBuilderInterface,
 	signatureVerifier gateway_interfaces.SignatureVerifierInterface,
-	authorizer common_interfaces.AuthorizerInterface,
+	accessClient access_interfaces.AccessClientInterface,
 	jwtIssuer gateway_interfaces.JwtIssuerInterface,
 	refreshTokenManager gateway_interfaces.RefreshTokenManagerInterface,
 ) *VerifyAuth {
@@ -41,7 +41,7 @@ func NewVerifyAuth(
 		nonceStore:          nonceStore,
 		siweMessageBuilder:  siweMessageBuilder,
 		signatureVerifier:   signatureVerifier,
-		authorizer:          authorizer,
+		accessClient:        accessClient,
 		jwtIssuer:           jwtIssuer,
 		refreshTokenManager: refreshTokenManager,
 	}
@@ -70,19 +70,10 @@ func (u *VerifyAuth) Execute(
 		return nil, apperrors.NewUnauthorizedError("signature_mismatch", ErrSignatureMismatch.Error())
 	}
 
-	authorized, err := u.authorizer.IsAuthorized(ctx, claimed)
-	if err != nil {
-		if errors.Is(err, apperrors.ErrIdentityNotFound) {
-			return nil, apperrors.NewUnavailableError(
-				"identity_not_found",
-				apperrors.ErrIdentityNotFound.Error(),
-				err,
-			)
-		}
-		return nil, apperrors.NewInternalError("verify_failed", err)
-	}
-	if !authorized {
-		return nil, apperrors.NewUnauthorizedError("not_authorized", ErrAddressNotAuthorized.Error())
+	if _, err := u.accessClient.GetCallerAccess(ctx, &models.ExternalGetCallerAccessPayload{
+		Address: claimed.Hex(),
+	}); err != nil {
+		return nil, err
 	}
 
 	refreshToken, err := u.refreshTokenManager.Issue(claimed)

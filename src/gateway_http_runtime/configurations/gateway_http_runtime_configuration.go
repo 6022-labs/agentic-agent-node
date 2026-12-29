@@ -1,9 +1,10 @@
 package configurations
 
 import (
+	access_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/access/services/interfaces"
+	access_services "github.com/6022-labs/agentic-agent-node/src/gateway_http_runtime/services/access"
 	"net/http"
 
-	common_interfaces "github.com/6022-labs/agentic-agent-node/src/common/interfaces"
 	common_metrics "github.com/6022-labs/agentic-agent-node/src/common/metrics"
 	core_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/core/services/interfaces"
 	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/identity/services/interfaces"
@@ -41,7 +42,7 @@ func newRuntimeClient(s *settings.RuntimeClientSettings) (clients.ClientWithResp
 }
 
 // AddGatewayHttpRuntimeConfiguration wires the shared runtime client plus each
-// per-domain set of HTTP client adapters (core, identity, knowledge, payment, reasoning).
+// per-domain set of HTTP client adapters (access, core, identity, knowledge, payment, reasoning).
 func AddGatewayHttpRuntimeConfiguration(container *dig.Container) {
 	if err := container.Provide(settings.NewRuntimeClientSettings); err != nil {
 		panic(err)
@@ -50,6 +51,7 @@ func AddGatewayHttpRuntimeConfiguration(container *dig.Container) {
 		panic(err)
 	}
 
+	addAccessConfiguration(container)
 	addCoreConfiguration(container)
 	addIdentityConfiguration(container)
 	addKnowledgeConfiguration(container)
@@ -57,13 +59,16 @@ func AddGatewayHttpRuntimeConfiguration(container *dig.Container) {
 	addReasoningConfiguration(container)
 }
 
-func addCoreConfiguration(container *dig.Container) {
+func addAccessConfiguration(container *dig.Container) {
 	if err := container.Provide(
-		core_services.NewHttpAuthorizer,
-		dig.As(new(common_interfaces.AuthorizerInterface)),
+		access_services.NewHttpAccessClient,
+		dig.As(new(access_interfaces.AccessClientInterface)),
 	); err != nil {
 		panic(err)
 	}
+}
+
+func addCoreConfiguration(container *dig.Container) {
 	if err := container.Provide(
 		core_services.NewHttpBlockchainConfigClient,
 		dig.As(new(core_interfaces.BlockchainConfigClientInterface)),

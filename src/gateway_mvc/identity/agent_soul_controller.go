@@ -28,7 +28,8 @@ func (c *AgentSoulController) RegisterAuthenticatedRoutes(app fiber.Router) {
 // @Tags Identity
 // @Produce json
 // @Success 200 {object} responses.AgentSoulResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 404 {object} errors.NotFoundError "identity_not_found"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth

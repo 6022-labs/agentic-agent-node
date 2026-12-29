@@ -2,6 +2,8 @@ package use_cases
 
 import (
 	"context"
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	access_helpers "github.com/6022-labs/agentic-agent-node/src/gateway/access/helpers"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/models"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/identity/services/interfaces"
@@ -17,6 +19,9 @@ func NewGetAgentMintInfo(client gateway_interfaces.AgentRegistrationClientInterf
 }
 
 func (u *GetAgentMintInfo) Execute(ctx context.Context) (*responses.MintInfoResponse, error) {
+	if err := access_helpers.RequirePermission(ctx, access.ScopeIdentity, access.LevelRead); err != nil {
+		return nil, err
+	}
 	payload, err := u.client.MintInfo(ctx)
 	if err != nil {
 		return nil, err

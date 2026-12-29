@@ -37,7 +37,8 @@ func (c *AgentCollectionsController) RegisterAuthenticatedRoutes(app fiber.Route
 // @Param request query requests.ListAgentCollectionsRequest true "Chain id, e.g. 80002"
 // @Success 200 {object} responses.AgentCollectionsResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /agent/collections [get]

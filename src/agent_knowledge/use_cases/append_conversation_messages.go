@@ -20,6 +20,7 @@ type AppendConversationMessages struct {
 	messageAppender        interfaces.MessageAppenderInterface
 	conversationRepository repositories.ConversationRepositoryInterface
 	agentResolver          identity_interfaces.AgentResolverInterface
+	memoryAccessChecker    interfaces.MemoryAccessCheckerInterface
 	knowledgeMetrics       metrics_interfaces.KnowledgeMetricsInterface
 }
 
@@ -27,12 +28,14 @@ func NewAppendConversationMessages(
 	messageAppender interfaces.MessageAppenderInterface,
 	conversationRepository repositories.ConversationRepositoryInterface,
 	agentResolver identity_interfaces.AgentResolverInterface,
+	memoryAccessChecker interfaces.MemoryAccessCheckerInterface,
 	knowledgeMetrics metrics_interfaces.KnowledgeMetricsInterface,
 ) *AppendConversationMessages {
 	return &AppendConversationMessages{
 		messageAppender:        messageAppender,
 		conversationRepository: conversationRepository,
 		agentResolver:          agentResolver,
+		memoryAccessChecker:    memoryAccessChecker,
 		knowledgeMetrics:       knowledgeMetrics,
 	}
 }
@@ -74,9 +77,13 @@ func (u *AppendConversationMessages) Execute(
 		u.knowledgeMetrics.RecordConversationStarted(ctx)
 	}
 
-	// The owner may seed any session; anyone else only their own.
+	// Memory write access seeds any session; anyone else only their own.
+	all, err := u.memoryAccessChecker.CanWriteAll(ctx, callerId)
+	if err != nil {
+		return nil, errors.NewInternalError("append_failed", err)
+	}
 	scope := &callerId
-	if agent.IsOwnedBy(callerId) {
+	if all {
 		scope = nil
 	}
 	conversation, err := u.conversationRepository.GetByIdAndAgentIdAndCallerId(

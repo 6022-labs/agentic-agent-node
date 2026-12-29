@@ -17,8 +17,7 @@ const (
 	AgentRegistrationSelfEndpoint      = "/agent/registration/self"
 )
 
-// AgentRegistrationController is the owner-facing mint + ENS registration API.
-// The connected wallet (= owner) is taken from the JWT-authenticated session.
+// AgentRegistrationController is the mint + ENS registration API.
 type AgentRegistrationController struct {
 	saveAgentRegistration *use_cases.SaveAgentRegistration
 	getAgentRegistration  *use_cases.GetAgentRegistration
@@ -76,7 +75,8 @@ func (c *AgentRegistrationController) RegisterAuthenticatedRoutes(app fiber.Rout
 // @Param image formData file true "Base image to frame"
 // @Success 200 {object} responses.AgentRegistrationResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization, invalid_token or missing_owner"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 409 {object} errors.ConflictError "registration_changed"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -101,7 +101,8 @@ func (c *AgentRegistrationController) Save(ctx fiber.Ctx) error {
 // @Tags AgentRegistration
 // @Produce json
 // @Success 200 {object} responses.AgentRegistrationResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 404 {object} errors.NotFoundError "draft_not_found"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -119,7 +120,8 @@ func (c *AgentRegistrationController) Get(ctx fiber.Ctx) error {
 // @Tags AgentRegistration
 // @Produce json
 // @Success 200 {object} responses.MintInfoResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 404 {object} errors.NotFoundError "draft_not_found"
 // @Failure 409 {object} errors.ConflictError "owner_missing"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
@@ -138,7 +140,8 @@ func (c *AgentRegistrationController) MintInfo(ctx fiber.Ctx) error {
 // @Tags AgentRegistration
 // @Produce json
 // @Success 200 {object} responses.RegistrationStatusResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 404 {object} errors.NotFoundError "draft_not_found"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -156,7 +159,8 @@ func (c *AgentRegistrationController) CheckMint(ctx fiber.Ctx) error {
 // @Tags AgentRegistration
 // @Produce json
 // @Success 200 {object} responses.EnsInfoResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 404 {object} errors.NotFoundError "draft_not_found"
 // @Failure 409 {object} errors.ConflictError "not_minted"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
@@ -175,7 +179,8 @@ func (c *AgentRegistrationController) EnsInfo(ctx fiber.Ctx) error {
 // @Tags AgentRegistration
 // @Produce json
 // @Success 200 {object} responses.RegistrationStatusResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 409 {object} errors.ConflictError "not_minted"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -193,7 +198,8 @@ func (c *AgentRegistrationController) CheckEns(ctx fiber.Ctx) error {
 // @Tags AgentRegistration
 // @Produce json
 // @Success 200 {object} responses.RegistrationStatusResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 404 {object} errors.NotFoundError "draft_not_found"
 // @Failure 409 {object} errors.ConflictError "owner_missing"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"

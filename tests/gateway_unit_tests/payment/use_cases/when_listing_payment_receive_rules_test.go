@@ -1,8 +1,10 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
@@ -33,6 +35,22 @@ func WhenListingPaymentReceiveRulesBeforeEach(t *testing.T) *WhenListingPaymentR
 func TestWhenListingPaymentReceiveRules(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListingPaymentReceiveRulesBeforeEach(t)
+
+			_, err := suite.sut.Execute(common_tests.ContextLackingPermission(access.ScopePayments, access.LevelRead))
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime call fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -48,7 +66,7 @@ func TestWhenListingPaymentReceiveRules(t *testing.T) {
 			suite := WhenListingPaymentReceiveRulesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background())
+			_, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopePayments, access.LevelRead))
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -72,7 +90,7 @@ func TestWhenListingPaymentReceiveRules(t *testing.T) {
 			suite := WhenListingPaymentReceiveRulesBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.Execute(context.Background())
+			result, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopePayments, access.LevelRead))
 
 			assert.Nil(t, result)
 			var conflictErr *apperrors.ConflictError
@@ -97,7 +115,7 @@ func TestWhenListingPaymentReceiveRules(t *testing.T) {
 			suite := WhenListingPaymentReceiveRulesBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.Execute(context.Background())
+			result, err := suite.sut.Execute(common_tests.ContextWithPermission(access.ScopePayments, access.LevelRead))
 
 			assert.NoError(t, err)
 			if assert.Len(t, result.Rules, 1) {

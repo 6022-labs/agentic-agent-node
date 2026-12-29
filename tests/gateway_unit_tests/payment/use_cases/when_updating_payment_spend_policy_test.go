@@ -1,8 +1,10 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/models"
@@ -34,6 +36,25 @@ func WhenUpdatingPaymentSpendPolicyBeforeEach(t *testing.T) *WhenUpdatingPayment
 func TestWhenUpdatingPaymentSpendPolicy(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingPaymentSpendPolicyBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopePayments, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	t.Run("Given the runtime accepts the payees", func(t *testing.T) {
 		t.Parallel()
 
@@ -55,9 +76,12 @@ func TestWhenUpdatingPaymentSpendPolicy(t *testing.T) {
 				Return(policy, nil).
 				Times(1)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentSpendPolicyRequest{
-				PayToPatterns: []string{"0xabc.*"},
-			})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentSpendPolicyRequest{
+					PayToPatterns: []string{"0xabc.*"},
+				},
+			)
 
 			assert.NoError(t, err)
 		})
@@ -68,9 +92,12 @@ func TestWhenUpdatingPaymentSpendPolicy(t *testing.T) {
 			suite := WhenUpdatingPaymentSpendPolicyBeforeEach(t)
 			suite.mockPaymentSpendPolicyClient.EXPECT().Update(gomock.Any(), gomock.Any()).Return(policy, nil).Times(1)
 
-			result, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentSpendPolicyRequest{
-				PayToPatterns: []string{"0xabc.*"},
-			})
+			result, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentSpendPolicyRequest{
+					PayToPatterns: []string{"0xabc.*"},
+				},
+			)
 
 			assert.NoError(t, err)
 			assert.Equal(t, "policy-id", result.Id)
@@ -94,9 +121,12 @@ func TestWhenUpdatingPaymentSpendPolicy(t *testing.T) {
 			suite := WhenUpdatingPaymentSpendPolicyBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentSpendPolicyRequest{
-				PayToPatterns: []string{" "},
-			})
+			result, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentSpendPolicyRequest{
+					PayToPatterns: []string{" "},
+				},
+			)
 
 			assert.Nil(t, result)
 			var validationErr *apperrors.ValidationError
@@ -121,7 +151,10 @@ func TestWhenUpdatingPaymentSpendPolicy(t *testing.T) {
 			suite := WhenUpdatingPaymentSpendPolicyBeforeEach(t)
 			initSuite(suite)
 
-			result, err := suite.sut.Execute(context.Background(), &requests.UpdatePaymentSpendPolicyRequest{})
+			result, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+				&requests.UpdatePaymentSpendPolicyRequest{},
+			)
 
 			assert.Nil(t, result)
 			var unavailableErr *apperrors.UnavailableError

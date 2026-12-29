@@ -48,7 +48,8 @@ func (c *PaymentSpendRuleController) RegisterAuthenticatedRoutes(app fiber.Route
 // @Tags Config
 // @Produce json
 // @Success 200 {object} responses.ListPaymentSpendRulesResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 409 {object} errors.ConflictError "agent_not_minted"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -70,7 +71,8 @@ func (c *PaymentSpendRuleController) List(ctx fiber.Ctx) error {
 // @Success 200 {object} responses.PaymentSpendRuleResponse
 // @Failure 400 {object} errors.ValidationError
 // @Failure 409 {object} errors.ConflictError "agent_not_minted or asset_already_has_rule"
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/payment-spend-policy/rules [post]
@@ -97,7 +99,8 @@ func (c *PaymentSpendRuleController) Create(ctx fiber.Ctx) error {
 // @Failure 400 {object} errors.ValidationError
 // @Failure 404 {object} errors.NotFoundError "rule_not_found"
 // @Failure 409 {object} errors.ConflictError "asset_already_has_rule"
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/payment-spend-policy/rules/{id} [put]
@@ -123,7 +126,8 @@ func (c *PaymentSpendRuleController) Update(ctx fiber.Ctx) error {
 // @Success 204 ""
 // @Failure 400 {object} errors.ValidationError
 // @Failure 404 {object} errors.NotFoundError "rule_not_found"
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/payment-spend-policy/rules/{id} [delete]

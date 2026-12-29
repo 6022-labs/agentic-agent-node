@@ -43,6 +43,26 @@ func (m *MockClientInterface) EXPECT() *MockClientInterfaceMockRecorder {
 	return m.recorder
 }
 
+// DeleteInternalAccessGrantsId mocks base method.
+func (m *MockClientInterface) DeleteInternalAccessGrantsId(ctx context.Context, id string, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, id}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "DeleteInternalAccessGrantsId", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteInternalAccessGrantsId indicates an expected call of DeleteInternalAccessGrantsId.
+func (mr *MockClientInterfaceMockRecorder) DeleteInternalAccessGrantsId(ctx, id any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, id}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteInternalAccessGrantsId", reflect.TypeOf((*MockClientInterface)(nil).DeleteInternalAccessGrantsId), varargs...)
+}
+
 // DeleteInternalConfigLlm mocks base method.
 func (m *MockClientInterface) DeleteInternalConfigLlm(ctx context.Context, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
 	m.ctrl.T.Helper()
@@ -161,6 +181,26 @@ func (mr *MockClientInterfaceMockRecorder) DeleteInternalConfigPaymentSpendPolic
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]any{ctx, id}, reqEditors...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteInternalConfigPaymentSpendPolicyRulesId", reflect.TypeOf((*MockClientInterface)(nil).DeleteInternalConfigPaymentSpendPolicyRulesId), varargs...)
+}
+
+// GetInternalAccessGrants mocks base method.
+func (m *MockClientInterface) GetInternalAccessGrants(ctx context.Context, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "GetInternalAccessGrants", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetInternalAccessGrants indicates an expected call of GetInternalAccessGrants.
+func (mr *MockClientInterfaceMockRecorder) GetInternalAccessGrants(ctx any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInternalAccessGrants", reflect.TypeOf((*MockClientInterface)(nil).GetInternalAccessGrants), varargs...)
 }
 
 // GetInternalAgentCollections mocks base method.
@@ -603,6 +643,86 @@ func (mr *MockClientInterfaceMockRecorder) PostInternalA2aWithBody(ctx, params, 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalA2aWithBody", reflect.TypeOf((*MockClientInterface)(nil).PostInternalA2aWithBody), varargs...)
 }
 
+// PostInternalAccessCaller mocks base method.
+func (m *MockClientInterface) PostInternalAccessCaller(ctx context.Context, body clients.PostInternalAccessCallerJSONRequestBody, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PostInternalAccessCaller", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PostInternalAccessCaller indicates an expected call of PostInternalAccessCaller.
+func (mr *MockClientInterfaceMockRecorder) PostInternalAccessCaller(ctx, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalAccessCaller", reflect.TypeOf((*MockClientInterface)(nil).PostInternalAccessCaller), varargs...)
+}
+
+// PostInternalAccessCallerWithBody mocks base method.
+func (m *MockClientInterface) PostInternalAccessCallerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, contentType, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PostInternalAccessCallerWithBody", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PostInternalAccessCallerWithBody indicates an expected call of PostInternalAccessCallerWithBody.
+func (mr *MockClientInterfaceMockRecorder) PostInternalAccessCallerWithBody(ctx, contentType, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, contentType, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalAccessCallerWithBody", reflect.TypeOf((*MockClientInterface)(nil).PostInternalAccessCallerWithBody), varargs...)
+}
+
+// PostInternalAccessGrants mocks base method.
+func (m *MockClientInterface) PostInternalAccessGrants(ctx context.Context, body clients.PostInternalAccessGrantsJSONRequestBody, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PostInternalAccessGrants", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PostInternalAccessGrants indicates an expected call of PostInternalAccessGrants.
+func (mr *MockClientInterfaceMockRecorder) PostInternalAccessGrants(ctx, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalAccessGrants", reflect.TypeOf((*MockClientInterface)(nil).PostInternalAccessGrants), varargs...)
+}
+
+// PostInternalAccessGrantsWithBody mocks base method.
+func (m *MockClientInterface) PostInternalAccessGrantsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, contentType, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PostInternalAccessGrantsWithBody", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PostInternalAccessGrantsWithBody indicates an expected call of PostInternalAccessGrantsWithBody.
+func (mr *MockClientInterfaceMockRecorder) PostInternalAccessGrantsWithBody(ctx, contentType, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, contentType, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalAccessGrantsWithBody", reflect.TypeOf((*MockClientInterface)(nil).PostInternalAccessGrantsWithBody), varargs...)
+}
+
 // PostInternalAgentRegistrationEnsCheck mocks base method.
 func (m *MockClientInterface) PostInternalAgentRegistrationEnsCheck(ctx context.Context, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
 	m.ctrl.T.Helper()
@@ -701,46 +821,6 @@ func (mr *MockClientInterfaceMockRecorder) PostInternalAgentRegistrationWithForm
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]any{ctx, body}, reqEditors...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalAgentRegistrationWithFormdataBody", reflect.TypeOf((*MockClientInterface)(nil).PostInternalAgentRegistrationWithFormdataBody), varargs...)
-}
-
-// PostInternalAuthorize mocks base method.
-func (m *MockClientInterface) PostInternalAuthorize(ctx context.Context, body clients.PostInternalAuthorizeJSONRequestBody, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
-	m.ctrl.T.Helper()
-	varargs := []any{ctx, body}
-	for _, a := range reqEditors {
-		varargs = append(varargs, a)
-	}
-	ret := m.ctrl.Call(m, "PostInternalAuthorize", varargs...)
-	ret0, _ := ret[0].(*http.Response)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// PostInternalAuthorize indicates an expected call of PostInternalAuthorize.
-func (mr *MockClientInterfaceMockRecorder) PostInternalAuthorize(ctx, body any, reqEditors ...any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	varargs := append([]any{ctx, body}, reqEditors...)
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalAuthorize", reflect.TypeOf((*MockClientInterface)(nil).PostInternalAuthorize), varargs...)
-}
-
-// PostInternalAuthorizeWithBody mocks base method.
-func (m *MockClientInterface) PostInternalAuthorizeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
-	m.ctrl.T.Helper()
-	varargs := []any{ctx, contentType, body}
-	for _, a := range reqEditors {
-		varargs = append(varargs, a)
-	}
-	ret := m.ctrl.Call(m, "PostInternalAuthorizeWithBody", varargs...)
-	ret0, _ := ret[0].(*http.Response)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// PostInternalAuthorizeWithBody indicates an expected call of PostInternalAuthorizeWithBody.
-func (mr *MockClientInterfaceMockRecorder) PostInternalAuthorizeWithBody(ctx, contentType, body any, reqEditors ...any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	varargs := append([]any{ctx, contentType, body}, reqEditors...)
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalAuthorizeWithBody", reflect.TypeOf((*MockClientInterface)(nil).PostInternalAuthorizeWithBody), varargs...)
 }
 
 // PostInternalConfigLlm mocks base method.
@@ -1241,6 +1321,46 @@ func (mr *MockClientInterfaceMockRecorder) PostInternalResponsesWithBody(ctx, co
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]any{ctx, contentType, body}, reqEditors...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostInternalResponsesWithBody", reflect.TypeOf((*MockClientInterface)(nil).PostInternalResponsesWithBody), varargs...)
+}
+
+// PutInternalAccessGrantsId mocks base method.
+func (m *MockClientInterface) PutInternalAccessGrantsId(ctx context.Context, id string, body clients.PutInternalAccessGrantsIdJSONRequestBody, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, id, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PutInternalAccessGrantsId", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PutInternalAccessGrantsId indicates an expected call of PutInternalAccessGrantsId.
+func (mr *MockClientInterfaceMockRecorder) PutInternalAccessGrantsId(ctx, id, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, id, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutInternalAccessGrantsId", reflect.TypeOf((*MockClientInterface)(nil).PutInternalAccessGrantsId), varargs...)
+}
+
+// PutInternalAccessGrantsIdWithBody mocks base method.
+func (m *MockClientInterface) PutInternalAccessGrantsIdWithBody(ctx context.Context, id, contentType string, body io.Reader, reqEditors ...clients.RequestEditorFn) (*http.Response, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, id, contentType, body}
+	for _, a := range reqEditors {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "PutInternalAccessGrantsIdWithBody", varargs...)
+	ret0, _ := ret[0].(*http.Response)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PutInternalAccessGrantsIdWithBody indicates an expected call of PutInternalAccessGrantsIdWithBody.
+func (mr *MockClientInterfaceMockRecorder) PutInternalAccessGrantsIdWithBody(ctx, id, contentType, body any, reqEditors ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, id, contentType, body}, reqEditors...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutInternalAccessGrantsIdWithBody", reflect.TypeOf((*MockClientInterface)(nil).PutInternalAccessGrantsIdWithBody), varargs...)
 }
 
 // PutInternalAgentGuidance mocks base method.

@@ -5,6 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/knowledge/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/knowledge/use_cases"
@@ -35,6 +38,25 @@ func WhenUpdatingConversationBeforeEach(t *testing.T) *WhenUpdatingConversationT
 func TestWhenUpdatingConversation(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingConversationBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeMemory, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
 	t.Run("Given an invalid request", func(t *testing.T) {
@@ -45,10 +67,13 @@ func TestWhenUpdatingConversation(t *testing.T) {
 
 			suite := WhenUpdatingConversationBeforeEach(t)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdateConversationRequest{
-				ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "  "},
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
-			})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.UpdateConversationRequest{
+					ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "  "},
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
+				},
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -70,10 +95,13 @@ func TestWhenUpdatingConversation(t *testing.T) {
 			suite := WhenUpdatingConversationBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdateConversationRequest{
-				ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
-			})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.UpdateConversationRequest{
+					ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
+				},
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -96,10 +124,13 @@ func TestWhenUpdatingConversation(t *testing.T) {
 			suite := WhenUpdatingConversationBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdateConversationRequest{
-				ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
-			})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.UpdateConversationRequest{
+					ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
+				},
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -122,10 +153,13 @@ func TestWhenUpdatingConversation(t *testing.T) {
 			suite := WhenUpdatingConversationBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdateConversationRequest{
-				ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
-			})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.UpdateConversationRequest{
+					ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
+				},
+			)
 
 			var unauthorizedErr *apperrors.UnauthorizedError
 			assert.ErrorAs(t, err, &unauthorizedErr)
@@ -148,10 +182,13 @@ func TestWhenUpdatingConversation(t *testing.T) {
 			suite := WhenUpdatingConversationBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdateConversationRequest{
-				ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "ghost"},
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
-			})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.UpdateConversationRequest{
+					ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "ghost"},
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
+				},
+			)
 
 			var notFoundErr *apperrors.NotFoundError
 			assert.ErrorAs(t, err, &notFoundErr)
@@ -174,10 +211,13 @@ func TestWhenUpdatingConversation(t *testing.T) {
 			suite := WhenUpdatingConversationBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdateConversationRequest{
-				ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
-			})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.UpdateConversationRequest{
+					ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
+				},
+			)
 
 			var conflictErr *apperrors.ConflictError
 			assert.ErrorAs(t, err, &conflictErr)
@@ -200,10 +240,13 @@ func TestWhenUpdatingConversation(t *testing.T) {
 			suite := WhenUpdatingConversationBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.UpdateConversationRequest{
-				ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
-			})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.UpdateConversationRequest{
+					ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
+				},
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -238,10 +281,13 @@ func TestWhenUpdatingConversation(t *testing.T) {
 			suite := WhenUpdatingConversationBeforeEach(t)
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(context.Background(), &requests.UpdateConversationRequest{
-				ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
-			})
+			resp, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.UpdateConversationRequest{
+					ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "Solidity audits"},
+				},
+			)
 
 			assert.NoError(t, err)
 			assert.Equal(t, "Solidity audits", *resp.Name)

@@ -9,25 +9,29 @@ import (
 	metrics_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_knowledge/metrics/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/repositories"
+	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services/interfaces"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/google/uuid"
 )
 
-// ConversationResolver keeps sessions private to their caller; the agent owner resumes any.
+// ConversationResolver keeps sessions private to their caller; memory write access resumes any.
 type ConversationResolver struct {
 	conversationRepository repositories.ConversationRepositoryInterface
 	agentResolver          identity_interfaces.AgentResolverInterface
+	memoryAccessChecker    interfaces.MemoryAccessCheckerInterface
 	knowledgeMetrics       metrics_interfaces.KnowledgeMetricsInterface
 }
 
 func NewConversationResolver(
 	conversationRepository repositories.ConversationRepositoryInterface,
 	agentResolver identity_interfaces.AgentResolverInterface,
+	memoryAccessChecker interfaces.MemoryAccessCheckerInterface,
 	knowledgeMetrics metrics_interfaces.KnowledgeMetricsInterface,
 ) *ConversationResolver {
 	return &ConversationResolver{
 		conversationRepository: conversationRepository,
 		agentResolver:          agentResolver,
+		memoryAccessChecker:    memoryAccessChecker,
 		knowledgeMetrics:       knowledgeMetrics,
 	}
 }
@@ -78,7 +82,7 @@ func (r *ConversationResolver) claim(
 	return r.isResumableBy(ctx, agent, conversationId, callerId)
 }
 
-// isResumableBy is false for caller-less heads unless the caller owns the agent.
+// isResumableBy is false for caller-less heads unless the caller may write all memory.
 func (r *ConversationResolver) isResumableBy(
 	ctx context.Context,
 	agent *identity_models.Agent,
@@ -92,8 +96,8 @@ func (r *ConversationResolver) isResumableBy(
 	if conversation == nil || conversation.AgentId != agent.Id {
 		return false, nil
 	}
-	if agent.IsOwnedBy(callerId) {
+	if conversation.CallerId != nil && *conversation.CallerId == callerId {
 		return true, nil
 	}
-	return conversation.CallerId != nil && *conversation.CallerId == callerId, nil
+	return r.memoryAccessChecker.CanWriteAll(ctx, callerId)
 }

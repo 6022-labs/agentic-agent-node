@@ -66,6 +66,254 @@ const docTemplate = `{
                 }
             }
         },
+        "/internal/access/caller": {
+            "post": {
+                "description": "Before mint any wallet has every permission.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Internal"
+                ],
+                "summary": "Internal get caller access",
+                "parameters": [
+                    {
+                        "description": "Wallet address or API key",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requests.GetCallerAccessRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/responses.GetCallerAccessResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ValidationError"
+                        }
+                    },
+                    "401": {
+                        "description": "not_authorized, invalid_api_key or access_expired",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "500": {
+                        "description": "access_lookup_failed",
+                        "schema": {
+                            "$ref": "#/definitions/errors.InternalError"
+                        }
+                    }
+                }
+            }
+        },
+        "/internal/access/grants": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Internal"
+                ],
+                "summary": "Internal list access grants",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/responses.ListAccessGrantsResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "list_failed",
+                        "schema": {
+                            "$ref": "#/definitions/errors.InternalError"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "CallerId": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Internal"
+                ],
+                "summary": "Internal create access grant",
+                "parameters": [
+                    {
+                        "description": "Access grant",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requests.CreateAccessGrantRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/responses.CreateAccessGrantResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ValidationError"
+                        }
+                    },
+                    "401": {
+                        "description": "missing_caller_id",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnauthorizedError"
+                        }
+                    },
+                    "409": {
+                        "description": "agent_not_minted or access_grant_exists",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ConflictError"
+                        }
+                    },
+                    "500": {
+                        "description": "create_failed",
+                        "schema": {
+                            "$ref": "#/definitions/errors.InternalError"
+                        }
+                    }
+                }
+            }
+        },
+        "/internal/access/grants/{id}": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Internal"
+                ],
+                "summary": "Internal update access grant",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "access grant id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Access grant",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requests.UpdateAccessGrantRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/responses.AccessGrantResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ValidationError"
+                        }
+                    },
+                    "404": {
+                        "description": "access_grant_not_found",
+                        "schema": {
+                            "$ref": "#/definitions/errors.NotFoundError"
+                        }
+                    },
+                    "409": {
+                        "description": "system_grant or access_expired",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ConflictError"
+                        }
+                    },
+                    "500": {
+                        "description": "access_lookup_failed or update_failed",
+                        "schema": {
+                            "$ref": "#/definitions/errors.InternalError"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Internal"
+                ],
+                "summary": "Internal delete access grant",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "access grant id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "400": {
+                        "description": "invalid_params",
+                        "schema": {
+                            "$ref": "#/definitions/errors.BadRequestError"
+                        }
+                    },
+                    "404": {
+                        "description": "access_grant_not_found",
+                        "schema": {
+                            "$ref": "#/definitions/errors.NotFoundError"
+                        }
+                    },
+                    "409": {
+                        "description": "system_grant",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ConflictError"
+                        }
+                    },
+                    "500": {
+                        "description": "access_lookup_failed or delete_failed",
+                        "schema": {
+                            "$ref": "#/definitions/errors.InternalError"
+                        }
+                    }
+                }
+            }
+        },
         "/internal/agent/collections": {
             "get": {
                 "produces": [
@@ -520,52 +768,6 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "soul_lookup_failed",
-                        "schema": {
-                            "$ref": "#/definitions/errors.InternalError"
-                        }
-                    }
-                }
-            }
-        },
-        "/internal/authorize": {
-            "post": {
-                "description": "Resolves the identity, fetches OwnerOf(tokenId), compares to the supplied address. Used by /auth/verify.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Internal"
-                ],
-                "summary": "Internal authorize",
-                "parameters": [
-                    {
-                        "description": "Address to check",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/requests.AuthorizeRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/responses.AuthorizeResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/errors.ValidationError"
-                        }
-                    },
-                    "500": {
-                        "description": "authorize_failed",
                         "schema": {
                             "$ref": "#/definitions/errors.InternalError"
                         }
@@ -2388,6 +2590,34 @@ const docTemplate = `{
                 }
             }
         },
+        "access.Level": {
+            "type": "string",
+            "enum": [
+                "read",
+                "write"
+            ],
+            "x-enum-varnames": [
+                "LevelRead",
+                "LevelWrite"
+            ]
+        },
+        "access.Permissions": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/definitions/access.Level"
+            }
+        },
+        "enums.AccessGrantKind": {
+            "type": "string",
+            "enum": [
+                "wallet",
+                "api_key"
+            ],
+            "x-enum-varnames": [
+                "AccessGrantKindWallet",
+                "AccessGrantKindApiKey"
+            ]
+        },
         "enums.AssetTransferMethod": {
             "type": "string",
             "enum": [
@@ -2452,6 +2682,17 @@ const docTemplate = `{
                 "PaymentReceiveAccessOutcomePayable",
                 "PaymentReceiveAccessOutcomePaymentRequired"
             ]
+        },
+        "errors.BadRequestError": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
         },
         "errors.ConflictError": {
             "type": "object",
@@ -2561,14 +2802,6 @@ const docTemplate = `{
                 }
             }
         },
-        "requests.AuthorizeRequest": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "type": "string"
-                }
-            }
-        },
         "requests.ConversationMessageInput": {
             "type": "object",
             "properties": {
@@ -2588,6 +2821,35 @@ const docTemplate = `{
             "properties": {
                 "id": {
                     "type": "string"
+                }
+            }
+        },
+        "requests.CreateAccessGrantRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "description": "ExpiresAt cannot change later; absent means the access never expires.",
+                    "type": "string"
+                },
+                "kind": {
+                    "enum": [
+                        "wallet",
+                        "api_key"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enums.AccessGrantKind"
+                        }
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
                 }
             }
         },
@@ -2687,6 +2949,17 @@ const docTemplate = `{
                     }
                 },
                 "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "requests.GetCallerAccessRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "apiKey": {
                     "type": "string"
                 }
             }
@@ -2875,6 +3148,17 @@ const docTemplate = `{
                 }
             }
         },
+        "requests.UpdateAccessGrantRequest": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
+                }
+            }
+        },
         "requests.UpdateConversationRequest": {
             "type": "object",
             "properties": {
@@ -2922,6 +3206,53 @@ const docTemplate = `{
             "properties": {
                 "enabled": {
                     "type": "boolean"
+                }
+            }
+        },
+        "responses.AccessGrantResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "createdBy": {
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "keyPrefix": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "wallet",
+                        "api_key"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "agent",
+                        "member"
+                    ]
+                },
+                "updatedAt": {
+                    "type": "string"
                 }
             }
         },
@@ -3089,14 +3420,6 @@ const docTemplate = `{
                 }
             }
         },
-        "responses.AuthorizeResponse": {
-            "type": "object",
-            "properties": {
-                "authorized": {
-                    "type": "boolean"
-                }
-            }
-        },
         "responses.BlockchainConfigResponse": {
             "type": "object",
             "properties": {
@@ -3156,6 +3479,56 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "responses.CreateAccessGrantResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "apiKey": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "createdBy": {
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "keyPrefix": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "wallet",
+                        "api_key"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "agent",
+                        "member"
+                    ]
                 },
                 "updatedAt": {
                     "type": "string"
@@ -3264,6 +3637,35 @@ const docTemplate = `{
                 }
             }
         },
+        "responses.GetCallerAccessResponse": {
+            "type": "object",
+            "properties": {
+                "callerId": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "wallet",
+                        "api_key"
+                    ]
+                },
+                "minted": {
+                    "type": "boolean"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/access.Permissions"
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "agent",
+                        "member"
+                    ]
+                }
+            }
+        },
         "responses.HandleA2AMessageResponse": {
             "type": "object",
             "properties": {
@@ -3319,6 +3721,17 @@ const docTemplate = `{
                 },
                 "updatedAt": {
                     "type": "string"
+                }
+            }
+        },
+        "responses.ListAccessGrantsResponse": {
+            "type": "object",
+            "properties": {
+                "grants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/responses.AccessGrantResponse"
+                    }
                 }
             }
         },

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	knowledge_services_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_knowledge_mocks/services_mocks/interfaces_mocks"
+
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/use_cases/requests"
@@ -32,6 +34,7 @@ type WhenListingConversationMessagesTestingSuite struct {
 	mockConversationRepository        *knowledge_mocks.MockConversationRepositoryInterface
 	mockConversationMessageRepository *knowledge_mocks.MockConversationMessageRepositoryInterface
 	mockAgentResolver                 *identity_interfaces_mocks.MockAgentResolverInterface
+	mockMemoryAccessChecker           *knowledge_services_mocks.MockMemoryAccessCheckerInterface
 }
 
 func WhenListingConversationMessagesBeforeEach(t *testing.T) *WhenListingConversationMessagesTestingSuite {
@@ -40,16 +43,19 @@ func WhenListingConversationMessagesBeforeEach(t *testing.T) *WhenListingConvers
 	mockConversationRepository := knowledge_mocks.NewMockConversationRepositoryInterface(mockController)
 	mockConversationMessageRepository := knowledge_mocks.NewMockConversationMessageRepositoryInterface(mockController)
 	mockAgentResolver := identity_interfaces_mocks.NewMockAgentResolverInterface(mockController)
+	mockMemoryAccessChecker := knowledge_services_mocks.NewMockMemoryAccessCheckerInterface(mockController)
 
 	return &WhenListingConversationMessagesTestingSuite{
 		sut: use_cases.NewListConversationMessages(
 			mockConversationRepository,
 			mockConversationMessageRepository,
 			mockAgentResolver,
+			mockMemoryAccessChecker,
 		),
 		mockConversationRepository:        mockConversationRepository,
 		mockConversationMessageRepository: mockConversationMessageRepository,
 		mockAgentResolver:                 mockAgentResolver,
+		mockMemoryAccessChecker:           mockMemoryAccessChecker,
 	}
 }
 
@@ -138,6 +144,32 @@ func TestWhenListingConversationMessages(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the memory access check fails", func(t *testing.T) {
+		t.Parallel()
+
+		agent := model_builders.NewAgentBuilder().Build()
+
+		initSuite := func(suite *WhenListingConversationMessagesTestingSuite) {
+			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().
+				CanReadAll(gomock.Any(), listingMessagesCallerId).
+				Return(false, errors.New("db blew"))
+		}
+
+		t.Run("Should return an InternalError", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListingConversationMessagesBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(listingMessagesCallerCtx, request())
+
+			var internalErr *apperrors.InternalError
+			assert.ErrorAs(t, err, &internalErr)
+			assert.Equal(t, "list_failed", internalErr.Code)
+		})
+	})
+
 	t.Run("Given the conversation lookup fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -145,6 +177,7 @@ func TestWhenListingConversationMessages(t *testing.T) {
 
 		initSuite := func(suite *WhenListingConversationMessagesTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanReadAll(gomock.Any(), listingMessagesCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), conversationId, agent.Id, lo.ToPtr(listingMessagesCallerId)).
 				Return(nil, errors.New("db blew"))
@@ -171,6 +204,7 @@ func TestWhenListingConversationMessages(t *testing.T) {
 
 		initSuite := func(suite *WhenListingConversationMessagesTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanReadAll(gomock.Any(), listingMessagesCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), conversationId, agent.Id, lo.ToPtr(listingMessagesCallerId)).
 				Return(nil, nil)
@@ -197,6 +231,7 @@ func TestWhenListingConversationMessages(t *testing.T) {
 
 		initSuite := func(suite *WhenListingConversationMessagesTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanReadAll(gomock.Any(), listingMessagesCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), conversationId, agent.Id, lo.ToPtr(listingMessagesCallerId)).
 				Return(model_builders.NewConversationBuilder().WithId(conversationId).WithAgentId(agent.Id).Build(), nil)
@@ -219,13 +254,14 @@ func TestWhenListingConversationMessages(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the caller does not own the agent", func(t *testing.T) {
+	t.Run("Given the caller reaches only their own conversations", func(t *testing.T) {
 		t.Parallel()
 
 		agent := model_builders.NewAgentBuilder().Build()
 
 		initSuite := func(suite *WhenListingConversationMessagesTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanReadAll(gomock.Any(), listingMessagesCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), conversationId, agent.Id, lo.ToPtr(listingMessagesCallerId)).
 				Return(model_builders.NewConversationBuilder().
@@ -250,13 +286,14 @@ func TestWhenListingConversationMessages(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the caller owns the agent", func(t *testing.T) {
+	t.Run("Given the caller reaches every caller's conversations", func(t *testing.T) {
 		t.Parallel()
 
-		agent := model_builders.NewAgentBuilder().WithOwner(strings.ToUpper(listingMessagesCallerId)).Build()
+		agent := model_builders.NewAgentBuilder().Build()
 
 		initSuite := func(suite *WhenListingConversationMessagesTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanReadAll(gomock.Any(), listingMessagesCallerId).Return(true, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), conversationId, agent.Id, gomock.Nil()).
 				Return(model_builders.NewConversationBuilder().WithId(conversationId).WithAgentId(agent.Id).Build(), nil)
@@ -290,6 +327,7 @@ func TestWhenListingConversationMessages(t *testing.T) {
 
 		initSuite := func(suite *WhenListingConversationMessagesTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanReadAll(gomock.Any(), listingMessagesCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), conversationId, agent.Id, lo.ToPtr(listingMessagesCallerId)).
 				Return(model_builders.NewConversationBuilder().WithId(conversationId).WithAgentId(agent.Id).Build(), nil)

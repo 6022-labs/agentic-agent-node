@@ -32,6 +32,7 @@ type WhenUpdatingConversationTestingSuite struct {
 	mockConversationRepository *knowledge_mocks.MockConversationRepositoryInterface
 	mockConversationLabeler    *knowledge_services_mocks.MockConversationLabelerInterface
 	mockAgentResolver          *identity_interfaces_mocks.MockAgentResolverInterface
+	mockMemoryAccessChecker    *knowledge_services_mocks.MockMemoryAccessCheckerInterface
 }
 
 func WhenUpdatingConversationBeforeEach(t *testing.T) *WhenUpdatingConversationTestingSuite {
@@ -40,16 +41,19 @@ func WhenUpdatingConversationBeforeEach(t *testing.T) *WhenUpdatingConversationT
 	mockConversationRepository := knowledge_mocks.NewMockConversationRepositoryInterface(mockController)
 	mockConversationLabeler := knowledge_services_mocks.NewMockConversationLabelerInterface(mockController)
 	mockAgentResolver := identity_interfaces_mocks.NewMockAgentResolverInterface(mockController)
+	mockMemoryAccessChecker := knowledge_services_mocks.NewMockMemoryAccessCheckerInterface(mockController)
 
 	return &WhenUpdatingConversationTestingSuite{
 		sut: use_cases.NewUpdateConversation(
 			mockConversationRepository,
 			mockConversationLabeler,
 			mockAgentResolver,
+			mockMemoryAccessChecker,
 		),
 		mockConversationRepository: mockConversationRepository,
 		mockConversationLabeler:    mockConversationLabeler,
 		mockAgentResolver:          mockAgentResolver,
+		mockMemoryAccessChecker:    mockMemoryAccessChecker,
 	}
 }
 
@@ -141,6 +145,35 @@ func TestWhenUpdatingConversation(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the memory access check fails", func(t *testing.T) {
+		t.Parallel()
+
+		agent := model_builders.NewAgentBuilder().Build()
+
+		initSuite := func(suite *WhenUpdatingConversationTestingSuite) {
+			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().
+				CanWriteAll(gomock.Any(), updatingCallerId).
+				Return(false, errors.New("db blew"))
+		}
+
+		t.Run("Should return an InternalError", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingConversationBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(updatingCallerCtx, &requests.UpdateConversationRequest{
+				ConversationIdRequest:   requests.ConversationIdRequest{ConversationId: "c1"},
+				ConversationNameRequest: requests.ConversationNameRequest{Name: "mine"},
+			})
+
+			var internalErr *apperrors.InternalError
+			assert.ErrorAs(t, err, &internalErr)
+			assert.Equal(t, "update_failed", internalErr.Code)
+		})
+	})
+
 	t.Run("Given the conversation lookup fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -148,6 +181,7 @@ func TestWhenUpdatingConversation(t *testing.T) {
 
 		initSuite := func(suite *WhenUpdatingConversationTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanWriteAll(gomock.Any(), updatingCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), "c1", agent.Id, lo.ToPtr(updatingCallerId)).
 				Return(nil, errors.New("db blew"))
@@ -177,6 +211,7 @@ func TestWhenUpdatingConversation(t *testing.T) {
 
 		initSuite := func(suite *WhenUpdatingConversationTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanWriteAll(gomock.Any(), updatingCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), "c1", agent.Id, lo.ToPtr(updatingCallerId)).
 				Return(nil, nil)
@@ -207,6 +242,7 @@ func TestWhenUpdatingConversation(t *testing.T) {
 
 		initSuite := func(suite *WhenUpdatingConversationTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanWriteAll(gomock.Any(), updatingCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), "c1", agent.Id, lo.ToPtr(updatingCallerId)).
 				Return(conversation, nil)
@@ -240,6 +276,7 @@ func TestWhenUpdatingConversation(t *testing.T) {
 
 		initSuite := func(suite *WhenUpdatingConversationTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanWriteAll(gomock.Any(), updatingCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), "c1", agent.Id, lo.ToPtr(updatingCallerId)).
 				Return(conversation, nil)
@@ -265,7 +302,7 @@ func TestWhenUpdatingConversation(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the caller does not own the agent", func(t *testing.T) {
+	t.Run("Given the caller reaches only their own conversations", func(t *testing.T) {
 		t.Parallel()
 
 		agent := model_builders.NewAgentBuilder().Build()
@@ -277,6 +314,7 @@ func TestWhenUpdatingConversation(t *testing.T) {
 
 		initSuite := func(suite *WhenUpdatingConversationTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanWriteAll(gomock.Any(), updatingCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), "c1", agent.Id, lo.ToPtr(updatingCallerId)).
 				Return(conversation, nil)
@@ -301,14 +339,15 @@ func TestWhenUpdatingConversation(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the caller owns the agent", func(t *testing.T) {
+	t.Run("Given the caller reaches every caller's conversations", func(t *testing.T) {
 		t.Parallel()
 
-		agent := model_builders.NewAgentBuilder().WithOwner(strings.ToUpper(updatingCallerId)).Build()
+		agent := model_builders.NewAgentBuilder().Build()
 		conversation := model_builders.NewConversationBuilder().WithId("c1").WithAgentId(agent.Id).Build()
 
 		initSuite := func(suite *WhenUpdatingConversationTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanWriteAll(gomock.Any(), updatingCallerId).Return(true, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), "c1", agent.Id, gomock.Nil()).
 				Return(conversation, nil)
@@ -349,6 +388,7 @@ func TestWhenUpdatingConversation(t *testing.T) {
 
 		initSuite := func(suite *WhenUpdatingConversationTestingSuite) {
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockMemoryAccessChecker.EXPECT().CanWriteAll(gomock.Any(), updatingCallerId).Return(false, nil)
 			suite.mockConversationRepository.EXPECT().
 				GetByIdAndAgentIdAndCallerId(gomock.Any(), "c1", agent.Id, lo.ToPtr(updatingCallerId)).
 				Return(conversation, nil)

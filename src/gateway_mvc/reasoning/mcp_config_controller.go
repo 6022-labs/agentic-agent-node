@@ -60,7 +60,8 @@ func (c *McpConfigController) RegisterAuthenticatedRoutes(app fiber.Router) {
 // @Param request body requests.DiscoverMcpServerToolsRequest true "MCP server"
 // @Success 200 {object} responses.McpServerToolsResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 404 {object} errors.NotFoundError "mcp_connection_not_found"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -86,7 +87,8 @@ func (c *McpConfigController) DiscoverTools(ctx fiber.Ctx) error {
 // @Param request body requests.UpdateMcpConnectionRequest true "MCP connection"
 // @Success 200 {object} responses.McpConnectionResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 404 {object} errors.NotFoundError "mcp_connection_not_found"
 // @Failure 409 {object} errors.ConflictError "mcp_connection_name_taken"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
@@ -112,7 +114,8 @@ func (c *McpConfigController) Update(ctx fiber.Ctx) error {
 // @Tags Config
 // @Produce json
 // @Success 200 {object} responses.ListMcpConnectionsResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/mcp-connections [get]
@@ -132,7 +135,8 @@ func (c *McpConfigController) List(ctx fiber.Ctx) error {
 // @Param request body requests.CreateMcpConnectionRequest true "MCP connection"
 // @Success 201 {object} responses.McpConnectionResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 409 {object} errors.ConflictError "mcp_connection_name_taken"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
@@ -156,7 +160,8 @@ func (c *McpConfigController) Create(ctx fiber.Ctx) error {
 // @Param id path string true "MCP connection id"
 // @Success 204 ""
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /config/mcp-connections/{id} [delete]

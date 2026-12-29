@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	knowledge_services_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_knowledge_mocks/services_mocks/interfaces_mocks"
+
 	identity_models "github.com/6022-labs/agentic-agent-node/src/agent_identity/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/models"
 	"github.com/6022-labs/agentic-agent-node/src/agent_knowledge/services"
@@ -32,6 +34,7 @@ type WhenResolvingConversationTestingSuite struct {
 
 	mockConversationRepository *knowledge_mocks.MockConversationRepositoryInterface
 	mockAgentResolver          *identity_interfaces_mocks.MockAgentResolverInterface
+	mockMemoryAccessChecker    *knowledge_services_mocks.MockMemoryAccessCheckerInterface
 	mockKnowledgeMetrics       *knowledge_metrics_mocks.MockKnowledgeMetricsInterface
 }
 
@@ -40,24 +43,26 @@ func WhenResolvingConversationBeforeEach(t *testing.T) *WhenResolvingConversatio
 
 	mockConversationRepository := knowledge_mocks.NewMockConversationRepositoryInterface(mockController)
 	mockAgentResolver := identity_interfaces_mocks.NewMockAgentResolverInterface(mockController)
+	mockMemoryAccessChecker := knowledge_services_mocks.NewMockMemoryAccessCheckerInterface(mockController)
 	mockKnowledgeMetrics := knowledge_metrics_mocks.NewMockKnowledgeMetricsInterface(mockController)
 
 	return &WhenResolvingConversationTestingSuite{
 		sut: services.NewConversationResolver(
 			mockConversationRepository,
 			mockAgentResolver,
+			mockMemoryAccessChecker,
 			mockKnowledgeMetrics,
 		),
 		agent:                      model_builders.NewAgentBuilder().Build(),
 		mockConversationRepository: mockConversationRepository,
 		mockAgentResolver:          mockAgentResolver,
+		mockMemoryAccessChecker:    mockMemoryAccessChecker,
 		mockKnowledgeMetrics:       mockKnowledgeMetrics,
 	}
 }
 
-func (s *WhenResolvingConversationTestingSuite) expectOwnedAgent(owner string) {
-	s.agent = model_builders.NewAgentBuilder().WithOwner(strings.ToUpper(owner)).Build()
-	s.expectAgent()
+func (s *WhenResolvingConversationTestingSuite) expectMemoryAccess(allowed bool) {
+	s.mockMemoryAccessChecker.EXPECT().CanWriteAll(gomock.Any(), resolverAlice).Return(allowed, nil)
 }
 
 func (s *WhenResolvingConversationTestingSuite) expectAgent() {
@@ -264,6 +269,7 @@ func TestWhenResolvingConversation(t *testing.T) {
 			suite.expectAgent()
 			suite.expectEnsure("c1", false)
 			suite.expectStored("c1", &bob)
+			suite.expectMemoryAccess(false)
 
 			_, err := suite.sut.Resolve(ctx, "c1", alice)
 
@@ -281,6 +287,7 @@ func TestWhenResolvingConversation(t *testing.T) {
 			suite.expectAgent()
 			suite.expectEnsure("legacy", false)
 			suite.expectStored("legacy", nil)
+			suite.expectMemoryAccess(false)
 
 			_, err := suite.sut.Resolve(ctx, "legacy", alice)
 
@@ -288,7 +295,27 @@ func TestWhenResolvingConversation(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the caller owns the agent", func(t *testing.T) {
+	t.Run("Given the memory access check fails", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should propagate the error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenResolvingConversationBeforeEach(t)
+			suite.expectAgent()
+			suite.expectEnsure("c1", false)
+			suite.expectStored("c1", &bob)
+			suite.mockMemoryAccessChecker.EXPECT().
+				CanWriteAll(gomock.Any(), alice).
+				Return(false, errors.New("db blew"))
+
+			_, err := suite.sut.Resolve(ctx, "c1", alice)
+
+			assert.ErrorContains(t, err, "db blew")
+		})
+	})
+
+	t.Run("Given the caller may write every conversation", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Given a key that belongs to another agent", func(t *testing.T) {
@@ -298,7 +325,7 @@ func TestWhenResolvingConversation(t *testing.T) {
 				t.Parallel()
 
 				suite := WhenResolvingConversationBeforeEach(t)
-				suite.expectOwnedAgent(alice)
+				suite.expectAgent()
 				suite.expectEnsure("c1", false)
 				suite.mockConversationRepository.EXPECT().
 					GetById(gomock.Any(), "c1").
@@ -321,7 +348,8 @@ func TestWhenResolvingConversation(t *testing.T) {
 				t.Parallel()
 
 				suite := WhenResolvingConversationBeforeEach(t)
-				suite.expectOwnedAgent(alice)
+				suite.expectAgent()
+				suite.expectMemoryAccess(true)
 				suite.expectEnsure("c1", false)
 				suite.expectStored("c1", &bob)
 
@@ -339,7 +367,8 @@ func TestWhenResolvingConversation(t *testing.T) {
 				t.Parallel()
 
 				suite := WhenResolvingConversationBeforeEach(t)
-				suite.expectOwnedAgent(alice)
+				suite.expectAgent()
+				suite.expectMemoryAccess(true)
 				suite.expectEnsure("legacy", false)
 				suite.expectStored("legacy", nil)
 

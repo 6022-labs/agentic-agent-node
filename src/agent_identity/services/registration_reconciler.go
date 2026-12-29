@@ -10,6 +10,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/repositories"
 	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"
+	runtime_common_interfaces "github.com/6022-labs/agentic-agent-node/src/runtime_common/services/interfaces"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/google/uuid"
 	"github.com/samber/lo"
@@ -17,6 +18,8 @@ import (
 
 // RegistrationReconciler writes the agent + state rows from confirmed on-chain facts.
 type RegistrationReconciler struct {
+	unitOfWorkFactory        runtime_common_interfaces.UnitOfWorkFactoryInterface
+	accessSynchronizer       identity_interfaces.AccessSynchronizerInterface
 	agentCollectionRequester identity_interfaces.AgentCollectionRequesterInterface
 
 	agentRepository                  repositories.AgentRepositoryInterface
@@ -27,8 +30,12 @@ func NewRegistrationReconciler(
 	agentRepository repositories.AgentRepositoryInterface,
 	agentCollectionRequester identity_interfaces.AgentCollectionRequesterInterface,
 	agentRegistrationStateRepository repositories.AgentRegistrationStateRepositoryInterface,
+	accessSynchronizer identity_interfaces.AccessSynchronizerInterface,
+	unitOfWorkFactory runtime_common_interfaces.UnitOfWorkFactoryInterface,
 ) *RegistrationReconciler {
 	return &RegistrationReconciler{
+		unitOfWorkFactory:                unitOfWorkFactory,
+		accessSynchronizer:               accessSynchronizer,
 		agentRepository:                  agentRepository,
 		agentCollectionRequester:         agentCollectionRequester,
 		agentRegistrationStateRepository: agentRegistrationStateRepository,
@@ -58,7 +65,14 @@ func (s *RegistrationReconciler) ReconcileMint(
 	agent.Creator = lo.ToPtr(info.Creator.Hex())
 	agent.Owner = &ownerHex
 	agent.Soul = lo.ToPtr(s.composeSoul(agent))
-	savedAgent, err := s.agentRepository.Upsert(ctx, agent)
+
+	unitOfWork, err := s.unitOfWorkFactory.Start(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = unitOfWork.Rollback() }()
+
+	savedAgent, err := s.agentRepository.Upsert(unitOfWork.Context(), agent)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -71,8 +85,14 @@ func (s *RegistrationReconciler) ReconcileMint(
 	if mintTxHash != nil {
 		state.MintTxHash = mintTxHash
 	}
-	savedState, err := s.agentRegistrationStateRepository.Upsert(ctx, state)
+	savedState, err := s.agentRegistrationStateRepository.Upsert(unitOfWork.Context(), state)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.accessSynchronizer.SyncOwner(unitOfWork.Context(), savedAgent.Id, ownerHex); err != nil {
+		return nil, nil, err
+	}
+	if err := unitOfWork.Commit(); err != nil {
 		return nil, nil, err
 	}
 	return savedAgent, savedState, nil
@@ -112,7 +132,20 @@ func (s *RegistrationReconciler) ReconcileIdentity(ctx context.Context) error {
 	agent.Images = info.Images
 	agent.Attributes = info.Attributes
 	agent.Soul = lo.ToPtr(s.composeSoul(agent))
-	return s.agentRepository.UpdateOnChainIdentity(ctx, agent)
+
+	unitOfWork, err := s.unitOfWorkFactory.Start(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unitOfWork.Rollback() }()
+
+	if err := s.agentRepository.UpdateOnChainIdentity(unitOfWork.Context(), agent); err != nil {
+		return err
+	}
+	if err := s.accessSynchronizer.SyncOwner(unitOfWork.Context(), agent.Id, owner.Hex()); err != nil {
+		return err
+	}
+	return unitOfWork.Commit()
 }
 
 // roleSoulLines gives the well-known roles their own self-conception, SOUL.md-style;

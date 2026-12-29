@@ -1,5 +1,6 @@
-import { Outlet, useLocation } from "react-router-dom"
+import { useLocation } from "react-router-dom"
 
+import AccessGate from "@/components/dashboard/access-gate"
 import { AppSidebar } from "@/components/dashboard/app-sidebar"
 import { navTitleForPath } from "@/components/dashboard/nav-items"
 import ThemeToggle from "@/components/dashboard/theme-toggle"
@@ -54,7 +55,7 @@ export default function DashboardLayout() {
             tabIndex={-1}
             className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6 outline-none"
           >
-            <Outlet />
+            <AccessGate />
           </div>
         </SidebarInset>
       </SidebarProvider>

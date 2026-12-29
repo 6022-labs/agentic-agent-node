@@ -2,6 +2,8 @@ package use_cases
 
 import (
 	"context"
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	access_helpers "github.com/6022-labs/agentic-agent-node/src/gateway/access/helpers"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/models"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/identity/services/interfaces"
@@ -17,6 +19,9 @@ func NewSelfRegisterAgent(client gateway_interfaces.AgentRegistrationClientInter
 }
 
 func (u *SelfRegisterAgent) Execute(ctx context.Context) (*responses.RegistrationStatusResponse, error) {
+	if err := access_helpers.RequirePermission(ctx, access.ScopeIdentity, access.LevelWrite); err != nil {
+		return nil, err
+	}
 	payload, err := u.client.Self(ctx)
 	if err != nil {
 		return nil, err

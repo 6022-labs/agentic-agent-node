@@ -24,6 +24,7 @@ import {
 import ConfirmDialog from "@/components/dashboard/confirm-dialog"
 import EmptyState from "@/components/dashboard/empty-state"
 import McpConnectionDialog from "@/components/dashboard/mcp/dialogs/mcp-connection-dialog"
+import { useAccess } from "@/contexts/access-context"
 import type { McpConnection } from "@/models/mcp-connection"
 import {
   deleteMcpConnection,
@@ -32,6 +33,7 @@ import {
 import { extractErrorMessage } from "@/lib/api-errors"
 
 export default function McpConfigSection() {
+  const canWrite = useAccess().can("tools", "write")
   const [connections, setConnections] = React.useState<McpConnection[]>([])
   const [loading, setLoading] = React.useState(true)
 
@@ -72,7 +74,7 @@ export default function McpConfigSection() {
               <DocsLink page="agent/mcp-servers" />
             </CardDescription>
           </div>
-          <McpConnectionDialog onSaved={load} />
+          {canWrite ? <McpConnectionDialog onSaved={load} /> : null}
         </div>
       </CardHeader>
       <CardContent className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
@@ -131,24 +133,28 @@ export default function McpConfigSection() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <McpConnectionDialog
-                        connection={connection}
-                        onSaved={load}
-                      />
-                      <ConfirmDialog
-                        title="Remove MCP connection?"
-                        description={`The agent will no longer be able to call tools from "${connection.name}".`}
-                        confirmLabel="Remove"
-                        onConfirm={() => onDelete(connection.id)}
-                      >
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Remove connection"
-                        >
-                          <Trash2 />
-                        </Button>
-                      </ConfirmDialog>
+                      {canWrite ? (
+                        <>
+                          <McpConnectionDialog
+                            connection={connection}
+                            onSaved={load}
+                          />
+                          <ConfirmDialog
+                            title="Remove MCP connection?"
+                            description={`The agent will no longer be able to call tools from "${connection.name}".`}
+                            confirmLabel="Remove"
+                            onConfirm={() => onDelete(connection.id)}
+                          >
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label="Remove connection"
+                            >
+                              <Trash2 />
+                            </Button>
+                          </ConfirmDialog>
+                        </>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -37,16 +37,24 @@ func (u *unitOfWork) Context() context.Context { return u.ctx }
 func (u *unitOfWork) Commit() error            { return u.transaction.Commit() }
 func (u *unitOfWork) Rollback() error          { return u.transaction.Rollback() }
 
-// joinedUnitOfWork cannot end the caller's scope; its Rollback only dooms the outer Commit.
+// joinedUnitOfWork cannot end the caller's scope; its Rollback dooms the outer Commit, unless it committed first.
 type joinedUnitOfWork struct {
 	ctx         context.Context
 	transaction *runtime_db.Transaction
+	committed   bool
 }
 
 func (u *joinedUnitOfWork) Context() context.Context { return u.ctx }
-func (u *joinedUnitOfWork) Commit() error            { return nil }
+
+func (u *joinedUnitOfWork) Commit() error {
+	u.committed = true
+	return nil
+}
 
 func (u *joinedUnitOfWork) Rollback() error {
+	if u.committed {
+		return nil
+	}
 	u.transaction.MarkRollbackOnly()
 	return nil
 }

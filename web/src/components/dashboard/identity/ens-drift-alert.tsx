@@ -3,6 +3,7 @@ import { toast } from "sonner"
 import { Send, TriangleAlert } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { useAccess } from "@/contexts/access-context"
 import { useWallet } from "@/contexts/wallet-provider-context"
 import { useEnsRecordsDrift } from "./use-ens-records-drift"
 import { extractErrorMessage } from "@/lib/api-errors"
@@ -16,10 +17,14 @@ import {
 // republishes from their own wallet — setAgentText allows owner or agent wallet.
 export default function EnsDriftAlert() {
   const { wallet } = useWallet()
+  const { access } = useAccess()
   const { chainId, drift, provisioned, ensInfo, recheck } = useEnsRecordsDrift()
   const [publishing, setPublishing] = React.useState(false)
 
-  if (drift.length === 0 || !ensInfo || !wallet || !chainId) return null
+  // The registry accepts only the owner's or the agent wallet's signature.
+  const canPublish = access?.role === "owner" || access?.role === "agent"
+  if (!canPublish || drift.length === 0 || !ensInfo || !wallet || !chainId)
+    return null
 
   const republish = async () => {
     setPublishing(true)

@@ -19,6 +19,8 @@ func NewClassifiedError(err error) *ClassifiedError {
 		return &ClassifiedError{Status: http.StatusBadRequest, Code: e.Code, Body: e}
 	case *UnauthorizedError:
 		return &ClassifiedError{Status: http.StatusUnauthorized, Code: e.Code, Body: e}
+	case *ForbiddenError:
+		return &ClassifiedError{Status: http.StatusForbidden, Code: e.Code, Body: e}
 	case *PaymentRequiredError:
 		return &ClassifiedError{Status: http.StatusPaymentRequired, Code: e.Code, Body: e, Cause: e.Cause}
 	case *NotFoundError:

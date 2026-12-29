@@ -20,6 +20,7 @@ import LlmConfigForm, {
   LLM_CONFIG_FORM_ID,
 } from "@/components/dashboard/llm/forms/llm-config-form"
 import type { LlmConfigFormSchemaType } from "@/components/dashboard/llm/forms/llm-config-form/llm-config-form-schema"
+import { useAccess } from "@/contexts/access-context"
 import type { LlmConfig } from "@/models/llm-config"
 import type { FormCompletionResult } from "@/models/api/validation-error"
 import {
@@ -31,6 +32,7 @@ import {
 import { extractErrorMessage, extractValidationError } from "@/lib/api-errors"
 
 export default function LlmConfigSection() {
+  const canWrite = useAccess().can("llm", "write")
   const [config, setConfig] = React.useState<LlmConfig | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
@@ -169,49 +171,54 @@ export default function LlmConfigSection() {
           <LlmConfigForm
             key={formEpoch}
             config={config}
+            disabled={!canWrite}
             onFormComplete={onFormComplete}
             onValueChange={onValueChange}
           />
         )}
       </CardContent>
-      <CardFooter className="justify-between gap-2">
-        {config ? (
-          <ConfirmDialog
-            title="Remove LLM configuration?"
-            description="The agent will not be able to reason until a new LLM is configured. The stored API key is deleted from the vault."
-            confirmLabel="Remove"
-            onConfirm={onDelete}
-          >
-            <Button type="button" variant="destructive" size="sm">
-              <Trash2 />
-              Remove
+      {canWrite ? (
+        <CardFooter className="justify-between gap-2">
+          {config ? (
+            <ConfirmDialog
+              title="Remove LLM configuration?"
+              description="The agent will not be able to reason until a new LLM is configured. The stored API key is deleted from the vault."
+              confirmLabel="Remove"
+              onConfirm={onDelete}
+            >
+              <Button type="button" variant="destructive" size="sm">
+                <Trash2 />
+                Remove
+              </Button>
+            </ConfirmDialog>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              loading={testing}
+              disabled={
+                saving || loading || !values?.provider || !values?.model
+              }
+              onClick={() => void onTestConnection()}
+            >
+              {testing ? null : <PlugZap />}
+              Test connection
             </Button>
-          </ConfirmDialog>
-        ) : (
-          <span />
-        )}
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            loading={testing}
-            disabled={saving || loading || !values?.provider || !values?.model}
-            onClick={() => void onTestConnection()}
-          >
-            {testing ? null : <PlugZap />}
-            Test connection
-          </Button>
-          <Button
-            type="submit"
-            form={LLM_CONFIG_FORM_ID}
-            disabled={saving || testing || loading || !tested}
-            title={tested ? undefined : "Test the connection first"}
-          >
-            {saving ? <Loader2 className="animate-spin" /> : null}
-            Save
-          </Button>
-        </div>
-      </CardFooter>
+            <Button
+              type="submit"
+              form={LLM_CONFIG_FORM_ID}
+              disabled={saving || testing || loading || !tested}
+              title={tested ? undefined : "Test the connection first"}
+            >
+              {saving ? <Loader2 className="animate-spin" /> : null}
+              Save
+            </Button>
+          </div>
+        </CardFooter>
+      ) : null}
     </Card>
   )
 }

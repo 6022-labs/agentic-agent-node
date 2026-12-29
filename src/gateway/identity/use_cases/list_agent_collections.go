@@ -2,6 +2,8 @@ package use_cases
 
 import (
 	"context"
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	access_helpers "github.com/6022-labs/agentic-agent-node/src/gateway/access/helpers"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/models"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/identity/services/interfaces"
@@ -23,6 +25,12 @@ func (u *ListAgentCollections) Execute(
 	ctx context.Context,
 	req *requests.ListAgentCollectionsRequest,
 ) (*responses.AgentCollectionsResponse, error) {
+	// The payment rule form lists collections too.
+	if access_helpers.RequirePermission(ctx, access.ScopePayments, access.LevelRead) != nil {
+		if err := access_helpers.RequirePermission(ctx, access.ScopeIdentity, access.LevelRead); err != nil {
+			return nil, err
+		}
+	}
 	if err := req.ValidateAndSanitize(); err != nil {
 		return nil, err
 	}

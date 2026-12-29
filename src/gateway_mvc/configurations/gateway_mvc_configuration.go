@@ -6,6 +6,8 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/common/mvc"
 	mvc_interfaces "github.com/6022-labs/agentic-agent-node/src/common/mvc/interfaces"
 	mvc_middlewares "github.com/6022-labs/agentic-agent-node/src/common/mvc/middlewares"
+	"github.com/6022-labs/agentic-agent-node/src/gateway_mvc/access"
+	access_middlewares "github.com/6022-labs/agentic-agent-node/src/gateway_mvc/access/middlewares"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mvc/core"
 	core_middlewares "github.com/6022-labs/agentic-agent-node/src/gateway_mvc/core/middlewares"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mvc/identity"
@@ -21,6 +23,7 @@ import (
 // AddGatewayMvcConfiguration wires the gateway controllers and middlewares by
 // delegating to each per-domain sub-configuration.
 func AddGatewayMvcConfiguration(container *dig.Container) {
+	addAccessConfiguration(container)
 	addCoreConfiguration(container)
 	addIdentityConfiguration(container)
 	addKnowledgeConfiguration(container)
@@ -28,11 +31,16 @@ func AddGatewayMvcConfiguration(container *dig.Container) {
 	addReasoningConfiguration(container)
 }
 
-func addCoreConfiguration(container *dig.Container) {
-	if err := container.Provide(core_middlewares.NewJwtAuthMiddleware); err != nil {
+func addAccessConfiguration(container *dig.Container) {
+	if err := container.Provide(access_middlewares.NewAuthenticationMiddleware); err != nil {
 		panic(err)
 	}
 
+	provideController(container, access.NewMyAccessController)
+	provideController(container, access.NewAccessGrantsController)
+}
+
+func addCoreConfiguration(container *dig.Container) {
 	if err := container.Provide(core_middlewares.NewAgentTelemetryContextMiddleware); err != nil {
 		panic(err)
 	}

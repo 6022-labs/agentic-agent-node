@@ -5,6 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/knowledge/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/knowledge/use_cases"
@@ -35,6 +38,25 @@ func WhenCreatingConversationBeforeEach(t *testing.T) *WhenCreatingConversationT
 func TestWhenCreatingConversation(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCreatingConversationBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeMemory, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
 	t.Run("Given an invalid request", func(t *testing.T) {
@@ -46,7 +68,7 @@ func TestWhenCreatingConversation(t *testing.T) {
 			suite := WhenCreatingConversationBeforeEach(t)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
 				&requests.CreateConversationRequest{
 					ConversationNameRequest: requests.ConversationNameRequest{Name: "   "},
 				},
@@ -73,7 +95,7 @@ func TestWhenCreatingConversation(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
 				&requests.CreateConversationRequest{
 					ConversationNameRequest: requests.ConversationNameRequest{Name: "Trip"},
 				},
@@ -101,7 +123,7 @@ func TestWhenCreatingConversation(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
 				&requests.CreateConversationRequest{
 					ConversationNameRequest: requests.ConversationNameRequest{Name: "Trip"},
 				},
@@ -129,7 +151,7 @@ func TestWhenCreatingConversation(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
 				&requests.CreateConversationRequest{
 					ConversationNameRequest: requests.ConversationNameRequest{Name: "Trip"},
 				},
@@ -156,9 +178,12 @@ func TestWhenCreatingConversation(t *testing.T) {
 			suite := WhenCreatingConversationBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), &requests.CreateConversationRequest{
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "taken"},
-			})
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.CreateConversationRequest{
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "taken"},
+				},
+			)
 
 			var conflictErr *apperrors.ConflictError
 			assert.ErrorAs(t, err, &conflictErr)
@@ -182,7 +207,7 @@ func TestWhenCreatingConversation(t *testing.T) {
 			initSuite(suite)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
 				&requests.CreateConversationRequest{
 					ConversationNameRequest: requests.ConversationNameRequest{Name: "Trip"},
 				},
@@ -220,9 +245,12 @@ func TestWhenCreatingConversation(t *testing.T) {
 			suite := WhenCreatingConversationBeforeEach(t)
 			initSuite(suite)
 
-			resp, err := suite.sut.Execute(context.Background(), &requests.CreateConversationRequest{
-				ConversationNameRequest: requests.ConversationNameRequest{Name: "  ERC20   mint audit "},
-			})
+			resp, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				&requests.CreateConversationRequest{
+					ConversationNameRequest: requests.ConversationNameRequest{Name: "  ERC20   mint audit "},
+				},
+			)
 
 			assert.NoError(t, err)
 			assert.Equal(t, "c1", resp.ConversationId)

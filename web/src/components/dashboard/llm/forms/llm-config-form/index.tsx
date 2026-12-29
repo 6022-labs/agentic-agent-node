@@ -32,6 +32,7 @@ export const LLM_CONFIG_FORM_ID = "llm-config-form"
 
 type Props = {
   config: LlmConfig | null
+  disabled?: boolean
   onFormComplete: (
     values: LlmConfigFormSchemaType
   ) => Promise<FormCompletionResult<keyof LlmConfigFormSchemaType, boolean>>
@@ -40,6 +41,7 @@ type Props = {
 
 export default function LlmConfigForm({
   config,
+  disabled = false,
   onFormComplete,
   onValueChange,
 }: Props) {
@@ -103,104 +105,106 @@ export default function LlmConfigForm({
 
   return (
     <Form {...form}>
-      <form
-        id={LLM_CONFIG_FORM_ID}
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="space-y-4"
-      >
-        <FormField
-          control={form.control}
-          name="provider"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Provider</FormLabel>
-              <Select value={field.value} onValueChange={field.onChange}>
-                <FormControl>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select a provider" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {LLM_PROVIDERS.map((provider) => (
-                    <SelectItem key={provider.value} value={provider.value}>
-                      {provider.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="model"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Model</FormLabel>
-              <FormControl>
-                <Input placeholder="claude-opus-4-8" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        {needsBaseUrl ? (
+      <form id={LLM_CONFIG_FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
+        <fieldset disabled={disabled} className="space-y-4">
           <FormField
             control={form.control}
-            name="baseUrl"
+            name="provider"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Server base URL</FormLabel>
+                <FormLabel>Provider</FormLabel>
+                <Select
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={disabled}
+                >
+                  <FormControl>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select a provider" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {LLM_PROVIDERS.map((provider) => (
+                      <SelectItem key={provider.value} value={provider.value}>
+                        {provider.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="model"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Model</FormLabel>
                 <FormControl>
-                  <Input
-                    placeholder={
-                      isBedrock
-                        ? "https://bedrock-runtime.us-east-1.amazonaws.com"
-                        : "https://my-ollama-server.com:11434"
-                    }
-                    {...field}
-                  />
+                  <Input placeholder="claude-opus-4-8" {...field} />
                 </FormControl>
-                {isBedrock ? (
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          {needsBaseUrl ? (
+            <FormField
+              control={form.control}
+              name="baseUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Server base URL</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder={
+                        isBedrock
+                          ? "https://bedrock-runtime.us-east-1.amazonaws.com"
+                          : "https://my-ollama-server.com:11434"
+                      }
+                      {...field}
+                    />
+                  </FormControl>
+                  {isBedrock ? (
+                    <FormDescription>
+                      {detectedRegion
+                        ? `AWS region detected: ${detectedRegion}`
+                        : "Use the regional Bedrock runtime endpoint; the AWS region is read from it."}
+                    </FormDescription>
+                  ) : null}
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : null}
+          {!isSelfHosted ? (
+            <FormField
+              control={form.control}
+              name="apiKey"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>API key</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="password"
+                      placeholder={keepsKey ? "•••••• (unchanged)" : "sk-…"}
+                      {...field}
+                    />
+                  </FormControl>
                   <FormDescription>
-                    {detectedRegion
-                      ? `AWS region detected: ${detectedRegion}`
-                      : "Use the regional Bedrock runtime endpoint; the AWS region is read from it."}
+                    Stored in the node vault, never returned by the API.
+                    {keepsKey
+                      ? " Leave blank to keep the current key."
+                      : isSameProvider
+                        ? " The server changed: enter the key again."
+                        : " A new provider needs its own key."}
                   </FormDescription>
-                ) : null}
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ) : null}
-        {!isSelfHosted ? (
-          <FormField
-            control={form.control}
-            name="apiKey"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>API key</FormLabel>
-                <FormControl>
-                  <Input
-                    type="password"
-                    placeholder={keepsKey ? "•••••• (unchanged)" : "sk-…"}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>
-                  Stored in the node vault, never returned by the API.
-                  {keepsKey
-                    ? " Leave blank to keep the current key."
-                    : isSameProvider
-                      ? " The server changed: enter the key again."
-                      : " A new provider needs its own key."}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ) : null}
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : null}
+        </fieldset>
       </form>
     </Form>
   )

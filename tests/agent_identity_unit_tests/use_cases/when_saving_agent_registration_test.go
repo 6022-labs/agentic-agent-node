@@ -230,6 +230,66 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a minted agent saved with another chain", func(t *testing.T) {
+		t.Parallel()
+
+		collection := common_tests.RandomEthAddress().Hex()
+
+		initSuite := func(suite *WhenSavingAgentRegistrationTestingSuite) {
+			suite.mockAgentCollectionsManagerRequester.EXPECT().
+				IsKnownCollection("80002", gomock.Any()).
+				Return(true, nil)
+			suite.mockAgentRepository.EXPECT().
+				Get(gomock.Any()).
+				Return(model_builders.NewAgentBuilder().WithChainId("1").WithCollectionAddress(collection).Build(), nil)
+		}
+
+		t.Run("Should return a validation error on chainId", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSavingAgentRegistrationBeforeEach(t)
+			initSuite(suite)
+			request := validSaveRequest(t)
+			request.CollectionAddress = collection
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationErr)
+			assert.Equal(t, "chainId", validationErr.Field)
+		})
+	})
+
+	t.Run("Given a minted agent saved with another collection", func(t *testing.T) {
+		t.Parallel()
+
+		collection := common_tests.RandomEthAddress().Hex()
+
+		initSuite := func(suite *WhenSavingAgentRegistrationTestingSuite) {
+			suite.mockAgentCollectionsManagerRequester.EXPECT().
+				IsKnownCollection("80002", gomock.Any()).
+				Return(true, nil)
+			suite.mockAgentRepository.EXPECT().
+				Get(gomock.Any()).
+				Return(model_builders.NewAgentBuilder().Build(), nil)
+		}
+
+		t.Run("Should return a validation error on collectionAddress", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSavingAgentRegistrationBeforeEach(t)
+			initSuite(suite)
+			request := validSaveRequest(t)
+			request.CollectionAddress = collection
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationErr)
+			assert.Equal(t, "collectionAddress", validationErr.Field)
+		})
+	})
+
 	t.Run("Given the agent lookup fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -295,7 +355,9 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 			suite.mockAgentCollectionsManagerRequester.EXPECT().
 				IsKnownCollection("80002", gomock.Any()).
 				Return(true, nil)
-			suite.mockAgentRepository.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
+			suite.mockAgentRepository.EXPECT().
+				Get(gomock.Any()).
+				Return(model_builders.NewAgentBuilder().WithoutCollectionTokenId().Build(), nil)
 			suite.mockAgentCollectionRequester.EXPECT().CollectionName("80002", gomock.Any()).Return("", rpcErr)
 		}
 
@@ -313,6 +375,92 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 				assert.Equal(t, "failed to check the collection", target.Message)
 			}
 			assert.ErrorIs(t, err, rpcErr)
+		})
+	})
+
+	t.Run("Given no owner before the agent is minted", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenSavingAgentRegistrationTestingSuite) {
+			suite.mockAgentCollectionsManagerRequester.EXPECT().
+				IsKnownCollection("80002", gomock.Any()).
+				Return(true, nil)
+			suite.mockAgentRepository.EXPECT().
+				Get(gomock.Any()).
+				Return(model_builders.NewAgentBuilder().WithoutCollectionTokenId().Build(), nil)
+			suite.mockAgentCollectionRequester.EXPECT().CollectionName("80002", gomock.Any()).Return("squad", nil)
+		}
+
+		t.Run("Should return a validation error on owner", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSavingAgentRegistrationBeforeEach(t)
+			initSuite(suite)
+			request := validSaveRequest(t)
+			request.Owner = ""
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationErr)
+			assert.Equal(t, "owner", validationErr.Field)
+		})
+	})
+
+	t.Run("Given a minted agent saved by a wallet that is not its owner", func(t *testing.T) {
+		t.Parallel()
+
+		nftOwner := common_tests.RandomEthAddress().Hex()
+		creator := common_tests.RandomEthAddress().Hex()
+		collection := common_tests.RandomEthAddress().Hex()
+
+		initSuite := func(suite *WhenSavingAgentRegistrationTestingSuite) {
+			suite.mockAgentCollectionsManagerRequester.EXPECT().
+				IsKnownCollection("80002", gomock.Any()).
+				Return(true, nil)
+			suite.mockAgentRepository.EXPECT().
+				Get(gomock.Any()).
+				Return(model_builders.NewAgentBuilder().
+					WithOwner(nftOwner).
+					WithCreator(creator).
+					WithCollectionAddress(collection).
+					WithImages(map[string]string{"default": "QmKept"}).
+					Build(), nil)
+			suite.mockAgentAddressRepository.EXPECT().
+				GetAllByAgentId(gomock.Any(), gomock.Any()).
+				Return(map[identity_enums.AddressType]string{identity_enums.AddressTypeEvm: "0xabc"}, nil)
+			suite.mockAgentCollectionRequester.EXPECT().CollectionName("80002", gomock.Any()).Return("squad", nil)
+			suite.mockUnitOfWorkFactory.EXPECT().Start(gomock.Any()).Return(suite.mockUnitOfWork, nil)
+			suite.mockAgentRepository.EXPECT().
+				Get(suite.unitOfWorkCtx, runtime_common_repositories.ToLock).
+				Return(model_builders.NewAgentBuilder().Build(), nil)
+			suite.mockAgentRepository.EXPECT().
+				Upsert(suite.unitOfWorkCtx, gomock.Cond(func(agent *models.Agent) bool {
+					return *agent.Owner == nftOwner && *agent.Creator == creator
+				})).
+				DoAndReturn(func(_ context.Context, a *models.Agent) (*models.Agent, error) { return a, nil }).
+				Times(1)
+			suite.mockUnitOfWork.EXPECT().Commit().Return(nil)
+			suite.mockAgentRegistrationStateRepository.EXPECT().
+				GetByAgentId(gomock.Any(), gomock.Any()).
+				Return(nil, nil)
+			suite.mockAgentRegistrationStateRepository.EXPECT().
+				Upsert(gomock.Any(), gomock.Any()).
+				Return(model_builders.NewAgentRegistrationStateBuilder().Build(), nil)
+		}
+
+		t.Run("Should keep the on-chain owner and creator", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSavingAgentRegistrationBeforeEach(t)
+			initSuite(suite)
+			request := validSaveRequest(t)
+			request.CollectionAddress = collection
+			request.Image = nil
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			assert.NoError(t, err)
 		})
 	})
 
@@ -361,7 +509,7 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 				Return(true, nil)
 			suite.mockAgentRepository.EXPECT().
 				Get(gomock.Any()).
-				Return(model_builders.NewAgentBuilder().WithImages(map[string]string{}).Build(), nil)
+				Return(model_builders.NewAgentBuilder().WithoutCollectionTokenId().WithImages(map[string]string{}).Build(), nil)
 			suite.mockAgentAddressRepository.EXPECT().
 				GetAllByAgentId(gomock.Any(), gomock.Any()).
 				Return(map[identity_enums.AddressType]string{identity_enums.AddressTypeEvm: "0xabc"}, nil)
@@ -392,7 +540,7 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 				Return(true, nil)
 			suite.mockAgentRepository.EXPECT().
 				Get(gomock.Any()).
-				Return(model_builders.NewAgentBuilder().WithImages(kept).Build(), nil)
+				Return(model_builders.NewAgentBuilder().WithoutCollectionTokenId().WithImages(kept).Build(), nil)
 			suite.mockAgentAddressRepository.EXPECT().
 				GetAllByAgentId(gomock.Any(), gomock.Any()).
 				Return(map[identity_enums.AddressType]string{identity_enums.AddressTypeEvm: "0xabc"}, nil)
@@ -400,7 +548,7 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 			suite.mockUnitOfWorkFactory.EXPECT().Start(gomock.Any()).Return(suite.mockUnitOfWork, nil)
 			suite.mockAgentRepository.EXPECT().
 				Get(suite.unitOfWorkCtx, runtime_common_repositories.ToLock).
-				Return(model_builders.NewAgentBuilder().Build(), nil)
+				Return(model_builders.NewAgentBuilder().WithoutCollectionTokenId().Build(), nil)
 			suite.mockAgentRepository.EXPECT().Upsert(suite.unitOfWorkCtx, gomock.Any()).DoAndReturn(
 				func(_ context.Context, a *models.Agent) (*models.Agent, error) { return a, nil })
 			suite.mockUnitOfWork.EXPECT().Commit().Return(nil)
@@ -432,7 +580,9 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 			suite.mockAgentCollectionsManagerRequester.EXPECT().
 				IsKnownCollection("80002", gomock.Any()).
 				Return(true, nil)
-			suite.mockAgentRepository.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
+			suite.mockAgentRepository.EXPECT().
+				Get(gomock.Any()).
+				Return(model_builders.NewAgentBuilder().WithoutCollectionTokenId().Build(), nil)
 			suite.mockAgentCollectionRequester.EXPECT().CollectionName("80002", gomock.Any()).Return("squad", nil)
 			suite.mockAgentAddressRepository.EXPECT().
 				GetAllByAgentId(gomock.Any(), gomock.Any()).
@@ -470,7 +620,9 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 			suite.mockAgentCollectionsManagerRequester.EXPECT().
 				IsKnownCollection("80002", gomock.Any()).
 				Return(true, nil)
-			suite.mockAgentRepository.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
+			suite.mockAgentRepository.EXPECT().
+				Get(gomock.Any()).
+				Return(model_builders.NewAgentBuilder().WithoutCollectionTokenId().Build(), nil)
 			suite.mockAgentCollectionRequester.EXPECT().CollectionName("80002", gomock.Any()).Return("squad", nil)
 			suite.mockAgentAddressRepository.EXPECT().
 				GetAllByAgentId(gomock.Any(), gomock.Any()).
@@ -819,7 +971,9 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 			suite.mockAgentCollectionsManagerRequester.EXPECT().
 				IsKnownCollection("80002", gomock.Any()).
 				Return(true, nil)
-			suite.mockAgentRepository.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
+			suite.mockAgentRepository.EXPECT().
+				Get(gomock.Any()).
+				Return(model_builders.NewAgentBuilder().WithoutCollectionTokenId().Build(), nil)
 			suite.mockAgentAddressRepository.EXPECT().
 				GetAllByAgentId(gomock.Any(), gomock.Any()).
 				Return(map[identity_enums.AddressType]string{identity_enums.AddressTypeEvm: "0xabc"}, nil)
@@ -836,7 +990,7 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 			suite.mockUnitOfWorkFactory.EXPECT().Start(gomock.Any()).Return(suite.mockUnitOfWork, nil)
 			suite.mockAgentRepository.EXPECT().
 				Get(suite.unitOfWorkCtx, runtime_common_repositories.ToLock).
-				Return(model_builders.NewAgentBuilder().Build(), nil)
+				Return(model_builders.NewAgentBuilder().WithoutCollectionTokenId().Build(), nil)
 			suite.mockAgentRepository.EXPECT().Upsert(suite.unitOfWorkCtx, gomock.Any()).DoAndReturn(
 				func(_ context.Context, a *models.Agent) (*models.Agent, error) { return a, nil })
 			suite.mockUnitOfWork.EXPECT().Commit().Return(nil)

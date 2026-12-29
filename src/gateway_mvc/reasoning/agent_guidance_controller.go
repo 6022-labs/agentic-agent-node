@@ -40,7 +40,8 @@ func (c *AgentGuidanceController) RegisterAuthenticatedRoutes(app fiber.Router) 
 // @Tags Config
 // @Produce json
 // @Success 200 {object} responses.AgentGuidanceResponse
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /agent/guidance [get]
@@ -60,7 +61,8 @@ func (c *AgentGuidanceController) Get(ctx fiber.Ctx) error {
 // @Param request body requests.SetAgentGuidanceRequest true "Agent guidance"
 // @Success 200 {object} responses.AgentGuidanceResponse
 // @Failure 400 {object} errors.ValidationError
-// @Failure 401 {object} errors.UnauthorizedError "missing_authorization or invalid_token"
+// @Failure 401 {object} errors.UnauthorizedError "missing or refused token or API key, or not_authorized"
+// @Failure 403 {object} errors.ForbiddenError "permission_denied"
 // @Failure 502 {object} errors.UnavailableError "runtime_unavailable"
 // @Security BearerAuth
 // @Router /agent/guidance [put]

@@ -1,8 +1,11 @@
 package use_cases_test
 
 import (
-	"context"
 	"testing"
+
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/payment/use_cases/requests"
@@ -33,6 +36,25 @@ func WhenDeletingPaymentSpendRuleBeforeEach(t *testing.T) *WhenDeletingPaymentSp
 func TestWhenDeletingPaymentSpendRule(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDeletingPaymentSpendRuleBeforeEach(t)
+
+			err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopePayments, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	ruleId := uuid.New()
 
 	t.Run("Given the rule is deleted", func(t *testing.T) {
@@ -50,7 +72,10 @@ func TestWhenDeletingPaymentSpendRule(t *testing.T) {
 
 			assert.NoError(
 				t,
-				suite.sut.Execute(context.Background(), &requests.DeletePaymentSpendRuleRequest{Id: ruleId}),
+				suite.sut.Execute(
+					common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+					&requests.DeletePaymentSpendRuleRequest{Id: ruleId},
+				),
 			)
 		})
 	})
@@ -73,7 +98,10 @@ func TestWhenDeletingPaymentSpendRule(t *testing.T) {
 
 			assert.ErrorIs(
 				t,
-				suite.sut.Execute(context.Background(), &requests.DeletePaymentSpendRuleRequest{Id: ruleId}),
+				suite.sut.Execute(
+					common_tests.ContextWithPermission(access.ScopePayments, access.LevelWrite),
+					&requests.DeletePaymentSpendRuleRequest{Id: ruleId},
+				),
 				assert.AnError,
 			)
 		})

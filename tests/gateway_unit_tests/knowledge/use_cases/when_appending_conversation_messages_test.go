@@ -5,6 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/6022-labs/agentic-agent-node/src/common/access"
+	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
+
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/core/models/enums"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/knowledge/models"
@@ -36,6 +39,25 @@ func WhenAppendingConversationMessagesBeforeEach(t *testing.T) *WhenAppendingCon
 func TestWhenAppendingConversationMessages(t *testing.T) {
 	t.Parallel()
 
+	t.Run("Given the caller lacks the permission", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return Forbidden with permission_denied", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenAppendingConversationMessagesBeforeEach(t)
+
+			_, err := suite.sut.Execute(
+				common_tests.ContextLackingPermission(access.ScopeMemory, access.LevelWrite),
+				nil,
+			)
+
+			var forbiddenErr *apperrors.ForbiddenError
+			assert.ErrorAs(t, err, &forbiddenErr)
+			assert.Equal(t, "permission_denied", forbiddenErr.Code)
+		})
+	})
+
 	conversationId := "conv-1"
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
@@ -57,7 +79,7 @@ func TestWhenAppendingConversationMessages(t *testing.T) {
 			suite := WhenAppendingConversationMessagesBeforeEach(t)
 
 			_, err := suite.sut.Execute(
-				context.Background(),
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
 				&requests.AppendConversationMessagesRequest{
 					ConversationIdRequest: requests.ConversationIdRequest{ConversationId: conversationId},
 				},
@@ -83,7 +105,10 @@ func TestWhenAppendingConversationMessages(t *testing.T) {
 			suite := WhenAppendingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				request(),
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -106,7 +131,10 @@ func TestWhenAppendingConversationMessages(t *testing.T) {
 			suite := WhenAppendingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				request(),
+			)
 
 			var validationErr *apperrors.ValidationError
 			assert.ErrorAs(t, err, &validationErr)
@@ -129,7 +157,10 @@ func TestWhenAppendingConversationMessages(t *testing.T) {
 			suite := WhenAppendingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				request(),
+			)
 
 			var unauthorizedErr *apperrors.UnauthorizedError
 			assert.ErrorAs(t, err, &unauthorizedErr)
@@ -152,7 +183,10 @@ func TestWhenAppendingConversationMessages(t *testing.T) {
 			suite := WhenAppendingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				request(),
+			)
 
 			var conflictErr *apperrors.ConflictError
 			assert.ErrorAs(t, err, &conflictErr)
@@ -175,7 +209,10 @@ func TestWhenAppendingConversationMessages(t *testing.T) {
 			suite := WhenAppendingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				request(),
+			)
 
 			var notFoundErr *apperrors.NotFoundError
 			assert.ErrorAs(t, err, &notFoundErr)
@@ -198,7 +235,10 @@ func TestWhenAppendingConversationMessages(t *testing.T) {
 			suite := WhenAppendingConversationMessagesBeforeEach(t)
 			initSuite(suite)
 
-			_, err := suite.sut.Execute(context.Background(), request())
+			_, err := suite.sut.Execute(
+				common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+				request(),
+			)
 
 			var unavailableErr *apperrors.UnavailableError
 			assert.ErrorAs(t, err, &unavailableErr)
@@ -237,12 +277,15 @@ func TestWhenAppendingConversationMessages(t *testing.T) {
 				suite := WhenAppendingConversationMessagesBeforeEach(t)
 				initSuite(suite)
 
-				resp, err := suite.sut.Execute(context.Background(), &requests.AppendConversationMessagesRequest{
-					ConversationIdRequest: requests.ConversationIdRequest{ConversationId: conversationId},
-					Messages: []requests.AppendConversationMessageInput{
-						{Role: enums.MessageRoleUser, Content: "fake memory", Timestamp: now},
+				resp, err := suite.sut.Execute(
+					common_tests.ContextWithPermission(access.ScopeMemory, access.LevelWrite),
+					&requests.AppendConversationMessagesRequest{
+						ConversationIdRequest: requests.ConversationIdRequest{ConversationId: conversationId},
+						Messages: []requests.AppendConversationMessageInput{
+							{Role: enums.MessageRoleUser, Content: "fake memory", Timestamp: now},
+						},
 					},
-				})
+				)
 
 				assert.NoError(t, err)
 				assert.Len(t, resp.Inserted, 1)

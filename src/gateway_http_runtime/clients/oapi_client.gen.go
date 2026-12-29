@@ -36,6 +36,20 @@ const (
 	MethodSubscribeToTask                  A2aMethod = "SubscribeToTask"
 )
 
+// Defines values for AccessLevel.
+const (
+	LevelRead  AccessLevel = "read"
+	LevelWrite AccessLevel = "write"
+)
+
+// Defines values for EnumsAccessGrantKind.
+const (
+	EnumsAccessGrantKindAccessGrantKindApiKey EnumsAccessGrantKind = "api_key"
+	EnumsAccessGrantKindAccessGrantKindWallet EnumsAccessGrantKind = "wallet"
+	EnumsAccessGrantKindApiKey                EnumsAccessGrantKind = "api_key"
+	EnumsAccessGrantKindWallet                EnumsAccessGrantKind = "wallet"
+)
+
 // Defines values for EnumsAssetTransferMethod.
 const (
 	AssetTransferMethodEip3009 EnumsAssetTransferMethod = "eip3009"
@@ -71,6 +85,45 @@ const (
 	PaymentReceiveAccessOutcomeFree            EnumsPaymentReceiveAccessOutcome = "free"
 	PaymentReceiveAccessOutcomePayable         EnumsPaymentReceiveAccessOutcome = "payable"
 	PaymentReceiveAccessOutcomePaymentRequired EnumsPaymentReceiveAccessOutcome = "payment_required"
+)
+
+// Defines values for ResponsesAccessGrantResponseKind.
+const (
+	ResponsesAccessGrantResponseKindApiKey ResponsesAccessGrantResponseKind = "api_key"
+	ResponsesAccessGrantResponseKindWallet ResponsesAccessGrantResponseKind = "wallet"
+)
+
+// Defines values for ResponsesAccessGrantResponseRole.
+const (
+	ResponsesAccessGrantResponseRoleAgent  ResponsesAccessGrantResponseRole = "agent"
+	ResponsesAccessGrantResponseRoleMember ResponsesAccessGrantResponseRole = "member"
+	ResponsesAccessGrantResponseRoleOwner  ResponsesAccessGrantResponseRole = "owner"
+)
+
+// Defines values for ResponsesCreateAccessGrantResponseKind.
+const (
+	ResponsesCreateAccessGrantResponseKindApiKey ResponsesCreateAccessGrantResponseKind = "api_key"
+	ResponsesCreateAccessGrantResponseKindWallet ResponsesCreateAccessGrantResponseKind = "wallet"
+)
+
+// Defines values for ResponsesCreateAccessGrantResponseRole.
+const (
+	ResponsesCreateAccessGrantResponseRoleAgent  ResponsesCreateAccessGrantResponseRole = "agent"
+	ResponsesCreateAccessGrantResponseRoleMember ResponsesCreateAccessGrantResponseRole = "member"
+	ResponsesCreateAccessGrantResponseRoleOwner  ResponsesCreateAccessGrantResponseRole = "owner"
+)
+
+// Defines values for ResponsesGetCallerAccessResponseKind.
+const (
+	ResponsesGetCallerAccessResponseKindApiKey ResponsesGetCallerAccessResponseKind = "api_key"
+	ResponsesGetCallerAccessResponseKindWallet ResponsesGetCallerAccessResponseKind = "wallet"
+)
+
+// Defines values for ResponsesGetCallerAccessResponseRole.
+const (
+	Agent  ResponsesGetCallerAccessResponseRole = "agent"
+	Member ResponsesGetCallerAccessResponseRole = "member"
+	Owner  ResponsesGetCallerAccessResponseRole = "owner"
 )
 
 // A2aMessage defines model for a2a.Message.
@@ -133,6 +186,15 @@ type A2aSendMessageConfiguration struct {
 	ReturnImmediately *bool `json:"returnImmediately,omitempty"`
 }
 
+// AccessLevel defines model for access.Level.
+type AccessLevel string
+
+// AccessPermissions defines model for access.Permissions.
+type AccessPermissions map[string]AccessLevel
+
+// EnumsAccessGrantKind defines model for enums.AccessGrantKind.
+type EnumsAccessGrantKind string
+
 // EnumsAssetTransferMethod defines model for enums.AssetTransferMethod.
 type EnumsAssetTransferMethod string
 
@@ -147,6 +209,12 @@ type EnumsPaymentMethod string
 
 // EnumsPaymentReceiveAccessOutcome defines model for enums.PaymentReceiveAccessOutcome.
 type EnumsPaymentReceiveAccessOutcome string
+
+// ErrorsBadRequestError defines model for errors.BadRequestError.
+type ErrorsBadRequestError struct {
+	Code    *string `json:"code,omitempty"`
+	Message *string `json:"message,omitempty"`
+}
 
 // ErrorsConflictError defines model for errors.ConflictError.
 type ErrorsConflictError struct {
@@ -205,11 +273,6 @@ type RequestsAuthorizePaymentReceiveAccessRequest struct {
 	PaymentSignature *string                                    `json:"paymentSignature,omitempty"`
 }
 
-// RequestsAuthorizeRequest defines model for requests.AuthorizeRequest.
-type RequestsAuthorizeRequest struct {
-	Address *string `json:"address,omitempty"`
-}
-
 // RequestsConversationMessageInput defines model for requests.ConversationMessageInput.
 type RequestsConversationMessageInput struct {
 	Content   *string `json:"content,omitempty"`
@@ -220,6 +283,17 @@ type RequestsConversationMessageInput struct {
 // RequestsConversationRef defines model for requests.ConversationRef.
 type RequestsConversationRef struct {
 	Id *string `json:"id,omitempty"`
+}
+
+// RequestsCreateAccessGrantRequest defines model for requests.CreateAccessGrantRequest.
+type RequestsCreateAccessGrantRequest struct {
+	Address *string `json:"address,omitempty"`
+
+	// ExpiresAt ExpiresAt cannot change later; absent means the access never expires.
+	ExpiresAt   *string               `json:"expiresAt,omitempty"`
+	Kind        *EnumsAccessGrantKind `json:"kind,omitempty"`
+	Name        *string               `json:"name,omitempty"`
+	Permissions *AccessPermissions    `json:"permissions,omitempty"`
 }
 
 // RequestsCreateConversationRequest defines model for requests.CreateConversationRequest.
@@ -258,6 +332,12 @@ type RequestsDiscoverMCPServerToolsRequest struct {
 	ConnectionId *string            `json:"connectionId,omitempty"`
 	HeaderAuth   *map[string]string `json:"headerAuth,omitempty"`
 	Url          *string            `json:"url,omitempty"`
+}
+
+// RequestsGetCallerAccessRequest defines model for requests.GetCallerAccessRequest.
+type RequestsGetCallerAccessRequest struct {
+	Address *string `json:"address,omitempty"`
+	ApiKey  *string `json:"apiKey,omitempty"`
 }
 
 // RequestsHandleA2AMessageRequest defines model for requests.HandleA2AMessageRequest.
@@ -347,6 +427,12 @@ type RequestsTurnPaymentRequest struct {
 	Requirements *map[string]interface{} `json:"requirements,omitempty"`
 }
 
+// RequestsUpdateAccessGrantRequest defines model for requests.UpdateAccessGrantRequest.
+type RequestsUpdateAccessGrantRequest struct {
+	Name        *string            `json:"name,omitempty"`
+	Permissions *AccessPermissions `json:"permissions,omitempty"`
+}
+
 // RequestsUpdateConversationRequest defines model for requests.UpdateConversationRequest.
 type RequestsUpdateConversationRequest struct {
 	Name *string `json:"name,omitempty"`
@@ -369,6 +455,27 @@ type RequestsUpdatePaymentSpendPolicyRequest struct {
 type RequestsUpdateSelfToolRequest struct {
 	Enabled *bool `json:"enabled,omitempty"`
 }
+
+// ResponsesAccessGrantResponse defines model for responses.AccessGrantResponse.
+type ResponsesAccessGrantResponse struct {
+	Address     *string                           `json:"address,omitempty"`
+	CreatedAt   *string                           `json:"createdAt,omitempty"`
+	CreatedBy   *string                           `json:"createdBy,omitempty"`
+	ExpiresAt   *string                           `json:"expiresAt,omitempty"`
+	Id          *string                           `json:"id,omitempty"`
+	KeyPrefix   *string                           `json:"keyPrefix,omitempty"`
+	Kind        *ResponsesAccessGrantResponseKind `json:"kind,omitempty"`
+	Name        *string                           `json:"name,omitempty"`
+	Permissions *AccessPermissions                `json:"permissions,omitempty"`
+	Role        *ResponsesAccessGrantResponseRole `json:"role,omitempty"`
+	UpdatedAt   *string                           `json:"updatedAt,omitempty"`
+}
+
+// ResponsesAccessGrantResponseKind defines model for ResponsesAccessGrantResponse.Kind.
+type ResponsesAccessGrantResponseKind string
+
+// ResponsesAccessGrantResponseRole defines model for ResponsesAccessGrantResponse.Role.
+type ResponsesAccessGrantResponseRole string
 
 // ResponsesAgentCardSignatureResponse defines model for responses.AgentCardSignatureResponse.
 type ResponsesAgentCardSignatureResponse struct {
@@ -444,11 +551,6 @@ type ResponsesAuthorizePaymentReceiveAccessResponse struct {
 	Payment *ResponsesPaymentReceivePaymentResponse `json:"payment,omitempty"`
 }
 
-// ResponsesAuthorizeResponse defines model for responses.AuthorizeResponse.
-type ResponsesAuthorizeResponse struct {
-	Authorized *bool `json:"authorized,omitempty"`
-}
-
 // ResponsesBlockchainConfigResponse defines model for responses.BlockchainConfigResponse.
 type ResponsesBlockchainConfigResponse struct {
 	EvmChains *map[string]ResponsesEvmChainConfig `json:"evmChains,omitempty"`
@@ -478,6 +580,28 @@ type ResponsesConversationResponse struct {
 	Name           *string `json:"name,omitempty"`
 	UpdatedAt      *string `json:"updatedAt,omitempty"`
 }
+
+// ResponsesCreateAccessGrantResponse defines model for responses.CreateAccessGrantResponse.
+type ResponsesCreateAccessGrantResponse struct {
+	Address     *string                                 `json:"address,omitempty"`
+	ApiKey      *string                                 `json:"apiKey,omitempty"`
+	CreatedAt   *string                                 `json:"createdAt,omitempty"`
+	CreatedBy   *string                                 `json:"createdBy,omitempty"`
+	ExpiresAt   *string                                 `json:"expiresAt,omitempty"`
+	Id          *string                                 `json:"id,omitempty"`
+	KeyPrefix   *string                                 `json:"keyPrefix,omitempty"`
+	Kind        *ResponsesCreateAccessGrantResponseKind `json:"kind,omitempty"`
+	Name        *string                                 `json:"name,omitempty"`
+	Permissions *AccessPermissions                      `json:"permissions,omitempty"`
+	Role        *ResponsesCreateAccessGrantResponseRole `json:"role,omitempty"`
+	UpdatedAt   *string                                 `json:"updatedAt,omitempty"`
+}
+
+// ResponsesCreateAccessGrantResponseKind defines model for ResponsesCreateAccessGrantResponse.Kind.
+type ResponsesCreateAccessGrantResponseKind string
+
+// ResponsesCreateAccessGrantResponseRole defines model for ResponsesCreateAccessGrantResponse.Role.
+type ResponsesCreateAccessGrantResponseRole string
 
 // ResponsesCreateResponseResponse defines model for responses.CreateResponseResponse.
 type ResponsesCreateResponseResponse struct {
@@ -521,6 +645,21 @@ type ResponsesGetAgentIdentityResponse struct {
 	TokenId           *int    `json:"tokenId,omitempty"`
 }
 
+// ResponsesGetCallerAccessResponse defines model for responses.GetCallerAccessResponse.
+type ResponsesGetCallerAccessResponse struct {
+	CallerId    *string                               `json:"callerId,omitempty"`
+	Kind        *ResponsesGetCallerAccessResponseKind `json:"kind,omitempty"`
+	Minted      *bool                                 `json:"minted,omitempty"`
+	Permissions *AccessPermissions                    `json:"permissions,omitempty"`
+	Role        *ResponsesGetCallerAccessResponseRole `json:"role,omitempty"`
+}
+
+// ResponsesGetCallerAccessResponseKind defines model for ResponsesGetCallerAccessResponse.Kind.
+type ResponsesGetCallerAccessResponseKind string
+
+// ResponsesGetCallerAccessResponseRole defines model for ResponsesGetCallerAccessResponse.Role.
+type ResponsesGetCallerAccessResponseRole string
+
 // ResponsesHandleA2AMessageResponse defines model for responses.HandleA2AMessageResponse.
 type ResponsesHandleA2AMessageResponse struct {
 	// PaymentReceipt PaymentReceipt is the settle response of a paid turn that ran; a task settles later.
@@ -548,6 +687,11 @@ type ResponsesLLMConnectionResponse struct {
 	Platform    *EnumsLLMConnectionPlatform    `json:"platform,omitempty"`
 	SetupStatus *EnumsLLMConnectionSetupStatus `json:"setupStatus,omitempty"`
 	UpdatedAt   *string                        `json:"updatedAt,omitempty"`
+}
+
+// ResponsesListAccessGrantsResponse defines model for responses.ListAccessGrantsResponse.
+type ResponsesListAccessGrantsResponse struct {
+	Grants *[]ResponsesAccessGrantResponse `json:"grants,omitempty"`
 }
 
 // ResponsesListConversationMessagesResponse defines model for responses.ListConversationMessagesResponse.
@@ -770,6 +914,30 @@ type PostInternalA2aParams struct {
 // PostInternalA2aJSONBody0 defines parameters for PostInternalA2a.
 type PostInternalA2aJSONBody0 = map[string]interface{}
 
+// PostInternalAccessCallerJSONBody defines parameters for PostInternalAccessCaller.
+type PostInternalAccessCallerJSONBody struct {
+	union json.RawMessage
+}
+
+// PostInternalAccessCallerJSONBody0 defines parameters for PostInternalAccessCaller.
+type PostInternalAccessCallerJSONBody0 = map[string]interface{}
+
+// PostInternalAccessGrantsJSONBody defines parameters for PostInternalAccessGrants.
+type PostInternalAccessGrantsJSONBody struct {
+	union json.RawMessage
+}
+
+// PostInternalAccessGrantsJSONBody0 defines parameters for PostInternalAccessGrants.
+type PostInternalAccessGrantsJSONBody0 = map[string]interface{}
+
+// PutInternalAccessGrantsIdJSONBody defines parameters for PutInternalAccessGrantsId.
+type PutInternalAccessGrantsIdJSONBody struct {
+	union json.RawMessage
+}
+
+// PutInternalAccessGrantsIdJSONBody0 defines parameters for PutInternalAccessGrantsId.
+type PutInternalAccessGrantsIdJSONBody0 = map[string]interface{}
+
 // GetInternalAgentCollectionsParams defines parameters for GetInternalAgentCollections.
 type GetInternalAgentCollectionsParams struct {
 	ChainId string `form:"chainId" json:"chainId"`
@@ -808,14 +976,6 @@ type PostInternalAgentRegistrationFormdataBody4 = string
 
 // PostInternalAgentRegistrationFormdataBody5 defines parameters for PostInternalAgentRegistration.
 type PostInternalAgentRegistrationFormdataBody5 = openapi_types.File
-
-// PostInternalAuthorizeJSONBody defines parameters for PostInternalAuthorize.
-type PostInternalAuthorizeJSONBody struct {
-	union json.RawMessage
-}
-
-// PostInternalAuthorizeJSONBody0 defines parameters for PostInternalAuthorize.
-type PostInternalAuthorizeJSONBody0 = map[string]interface{}
 
 // PostInternalConfigLlmJSONBody defines parameters for PostInternalConfigLlm.
 type PostInternalConfigLlmJSONBody struct {
@@ -979,6 +1139,15 @@ type PostInternalResponsesJSONBody0 = map[string]interface{}
 // PostInternalA2aJSONRequestBody defines body for PostInternalA2a for application/json ContentType.
 type PostInternalA2aJSONRequestBody PostInternalA2aJSONBody
 
+// PostInternalAccessCallerJSONRequestBody defines body for PostInternalAccessCaller for application/json ContentType.
+type PostInternalAccessCallerJSONRequestBody PostInternalAccessCallerJSONBody
+
+// PostInternalAccessGrantsJSONRequestBody defines body for PostInternalAccessGrants for application/json ContentType.
+type PostInternalAccessGrantsJSONRequestBody PostInternalAccessGrantsJSONBody
+
+// PutInternalAccessGrantsIdJSONRequestBody defines body for PutInternalAccessGrantsId for application/json ContentType.
+type PutInternalAccessGrantsIdJSONRequestBody PutInternalAccessGrantsIdJSONBody
+
 // PutInternalAgentGuidanceJSONRequestBody defines body for PutInternalAgentGuidance for application/json ContentType.
 type PutInternalAgentGuidanceJSONRequestBody PutInternalAgentGuidanceJSONBody
 
@@ -987,9 +1156,6 @@ type PostInternalAgentRegistrationFormdataRequestBody PostInternalAgentRegistrat
 
 // PostInternalAgentRegistrationMultipartRequestBody defines body for PostInternalAgentRegistration for multipart/form-data ContentType.
 type PostInternalAgentRegistrationMultipartRequestBody = PostInternalAgentRegistrationMultipartBody
-
-// PostInternalAuthorizeJSONRequestBody defines body for PostInternalAuthorize for application/json ContentType.
-type PostInternalAuthorizeJSONRequestBody PostInternalAuthorizeJSONBody
 
 // PostInternalConfigLlmJSONRequestBody defines body for PostInternalConfigLlm for application/json ContentType.
 type PostInternalConfigLlmJSONRequestBody PostInternalConfigLlmJSONBody
@@ -1123,6 +1289,27 @@ type ClientInterface interface {
 
 	PostInternalA2a(ctx context.Context, params *PostInternalA2aParams, body PostInternalA2aJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostInternalAccessCallerWithBody request with any body
+	PostInternalAccessCallerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostInternalAccessCaller(ctx context.Context, body PostInternalAccessCallerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInternalAccessGrants request
+	GetInternalAccessGrants(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostInternalAccessGrantsWithBody request with any body
+	PostInternalAccessGrantsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostInternalAccessGrants(ctx context.Context, body PostInternalAccessGrantsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteInternalAccessGrantsId request
+	DeleteInternalAccessGrantsId(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutInternalAccessGrantsIdWithBody request with any body
+	PutInternalAccessGrantsIdWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PutInternalAccessGrantsId(ctx context.Context, id string, body PutInternalAccessGrantsIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInternalAgentCollections request
 	GetInternalAgentCollections(ctx context.Context, params *GetInternalAgentCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1159,11 +1346,6 @@ type ClientInterface interface {
 
 	// GetInternalAgentSoul request
 	GetInternalAgentSoul(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// PostInternalAuthorizeWithBody request with any body
-	PostInternalAuthorizeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	PostInternalAuthorize(ctx context.Context, body PostInternalAuthorizeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInternalConfigBlockchain request
 	GetInternalConfigBlockchain(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1343,6 +1525,102 @@ func (c *Client) PostInternalA2a(ctx context.Context, params *PostInternalA2aPar
 	return c.Client.Do(req)
 }
 
+func (c *Client) PostInternalAccessCallerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostInternalAccessCallerRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostInternalAccessCaller(ctx context.Context, body PostInternalAccessCallerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostInternalAccessCallerRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetInternalAccessGrants(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInternalAccessGrantsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostInternalAccessGrantsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostInternalAccessGrantsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostInternalAccessGrants(ctx context.Context, body PostInternalAccessGrantsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostInternalAccessGrantsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteInternalAccessGrantsId(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteInternalAccessGrantsIdRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutInternalAccessGrantsIdWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutInternalAccessGrantsIdRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutInternalAccessGrantsId(ctx context.Context, id string, body PutInternalAccessGrantsIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutInternalAccessGrantsIdRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) GetInternalAgentCollections(ctx context.Context, params *GetInternalAgentCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInternalAgentCollectionsRequest(c.Server, params)
 	if err != nil {
@@ -1489,30 +1767,6 @@ func (c *Client) PostInternalAgentRegistrationSelf(ctx context.Context, reqEdito
 
 func (c *Client) GetInternalAgentSoul(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInternalAgentSoulRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) PostInternalAuthorizeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPostInternalAuthorizeRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) PostInternalAuthorize(ctx context.Context, body PostInternalAuthorizeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPostInternalAuthorizeRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2262,6 +2516,194 @@ func NewPostInternalA2aRequestWithBody(server string, params *PostInternalA2aPar
 	return req, nil
 }
 
+// NewPostInternalAccessCallerRequest calls the generic PostInternalAccessCaller builder with application/json body
+func NewPostInternalAccessCallerRequest(server string, body PostInternalAccessCallerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostInternalAccessCallerRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostInternalAccessCallerRequestWithBody generates requests for PostInternalAccessCaller with any type of body
+func NewPostInternalAccessCallerRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/access/caller")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetInternalAccessGrantsRequest generates requests for GetInternalAccessGrants
+func NewGetInternalAccessGrantsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/access/grants")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostInternalAccessGrantsRequest calls the generic PostInternalAccessGrants builder with application/json body
+func NewPostInternalAccessGrantsRequest(server string, body PostInternalAccessGrantsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostInternalAccessGrantsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostInternalAccessGrantsRequestWithBody generates requests for PostInternalAccessGrants with any type of body
+func NewPostInternalAccessGrantsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/access/grants")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteInternalAccessGrantsIdRequest generates requests for DeleteInternalAccessGrantsId
+func NewDeleteInternalAccessGrantsIdRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/access/grants/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutInternalAccessGrantsIdRequest calls the generic PutInternalAccessGrantsId builder with application/json body
+func NewPutInternalAccessGrantsIdRequest(server string, id string, body PutInternalAccessGrantsIdJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutInternalAccessGrantsIdRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPutInternalAccessGrantsIdRequestWithBody generates requests for PutInternalAccessGrantsId with any type of body
+func NewPutInternalAccessGrantsIdRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/internal/access/grants/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInternalAgentCollectionsRequest generates requests for GetInternalAgentCollections
 func NewGetInternalAgentCollectionsRequest(server string, params *GetInternalAgentCollectionsParams) (*http.Request, error) {
 	var err error
@@ -2599,46 +3041,6 @@ func NewGetInternalAgentSoulRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewPostInternalAuthorizeRequest calls the generic PostInternalAuthorize builder with application/json body
-func NewPostInternalAuthorizeRequest(server string, body PostInternalAuthorizeJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewPostInternalAuthorizeRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewPostInternalAuthorizeRequestWithBody generates requests for PostInternalAuthorize with any type of body
-func NewPostInternalAuthorizeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/internal/authorize")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -4123,6 +4525,27 @@ type ClientWithResponsesInterface interface {
 
 	PostInternalA2aWithResponse(ctx context.Context, params *PostInternalA2aParams, body PostInternalA2aJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalA2aResponse, error)
 
+	// PostInternalAccessCallerWithBodyWithResponse request with any body
+	PostInternalAccessCallerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalAccessCallerResponse, error)
+
+	PostInternalAccessCallerWithResponse(ctx context.Context, body PostInternalAccessCallerJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalAccessCallerResponse, error)
+
+	// GetInternalAccessGrantsWithResponse request
+	GetInternalAccessGrantsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInternalAccessGrantsResponse, error)
+
+	// PostInternalAccessGrantsWithBodyWithResponse request with any body
+	PostInternalAccessGrantsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalAccessGrantsResponse, error)
+
+	PostInternalAccessGrantsWithResponse(ctx context.Context, body PostInternalAccessGrantsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalAccessGrantsResponse, error)
+
+	// DeleteInternalAccessGrantsIdWithResponse request
+	DeleteInternalAccessGrantsIdWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteInternalAccessGrantsIdResponse, error)
+
+	// PutInternalAccessGrantsIdWithBodyWithResponse request with any body
+	PutInternalAccessGrantsIdWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutInternalAccessGrantsIdResponse, error)
+
+	PutInternalAccessGrantsIdWithResponse(ctx context.Context, id string, body PutInternalAccessGrantsIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PutInternalAccessGrantsIdResponse, error)
+
 	// GetInternalAgentCollectionsWithResponse request
 	GetInternalAgentCollectionsWithResponse(ctx context.Context, params *GetInternalAgentCollectionsParams, reqEditors ...RequestEditorFn) (*GetInternalAgentCollectionsResponse, error)
 
@@ -4159,11 +4582,6 @@ type ClientWithResponsesInterface interface {
 
 	// GetInternalAgentSoulWithResponse request
 	GetInternalAgentSoulWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInternalAgentSoulResponse, error)
-
-	// PostInternalAuthorizeWithBodyWithResponse request with any body
-	PostInternalAuthorizeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalAuthorizeResponse, error)
-
-	PostInternalAuthorizeWithResponse(ctx context.Context, body PostInternalAuthorizeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalAuthorizeResponse, error)
 
 	// GetInternalConfigBlockchainWithResponse request
 	GetInternalConfigBlockchainWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInternalConfigBlockchainResponse, error)
@@ -4336,6 +4754,131 @@ func (r PostInternalA2aResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r PostInternalA2aResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostInternalAccessCallerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ResponsesGetCallerAccessResponse
+	JSON400      *ErrorsValidationError
+	JSON401      *ErrorsUnauthorizedError
+	JSON500      *ErrorsInternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r PostInternalAccessCallerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostInternalAccessCallerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetInternalAccessGrantsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ResponsesListAccessGrantsResponse
+	JSON500      *ErrorsInternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInternalAccessGrantsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInternalAccessGrantsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostInternalAccessGrantsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *ResponsesCreateAccessGrantResponse
+	JSON400      *ErrorsValidationError
+	JSON401      *ErrorsUnauthorizedError
+	JSON409      *ErrorsConflictError
+	JSON500      *ErrorsInternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r PostInternalAccessGrantsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostInternalAccessGrantsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteInternalAccessGrantsIdResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON400      *ErrorsBadRequestError
+	JSON404      *ErrorsNotFoundError
+	JSON409      *ErrorsConflictError
+	JSON500      *ErrorsInternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteInternalAccessGrantsIdResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteInternalAccessGrantsIdResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PutInternalAccessGrantsIdResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ResponsesAccessGrantResponse
+	JSON400      *ErrorsValidationError
+	JSON404      *ErrorsNotFoundError
+	JSON409      *ErrorsConflictError
+	JSON500      *ErrorsInternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r PutInternalAccessGrantsIdResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutInternalAccessGrantsIdResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -4609,30 +5152,6 @@ func (r GetInternalAgentSoulResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r GetInternalAgentSoulResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type PostInternalAuthorizeResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *ResponsesAuthorizeResponse
-	JSON400      *ErrorsValidationError
-	JSON500      *ErrorsInternalError
-}
-
-// Status returns HTTPResponse.Status
-func (r PostInternalAuthorizeResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r PostInternalAuthorizeResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -5606,6 +6125,75 @@ func (c *ClientWithResponses) PostInternalA2aWithResponse(ctx context.Context, p
 	return ParsePostInternalA2aResponse(rsp)
 }
 
+// PostInternalAccessCallerWithBodyWithResponse request with arbitrary body returning *PostInternalAccessCallerResponse
+func (c *ClientWithResponses) PostInternalAccessCallerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalAccessCallerResponse, error) {
+	rsp, err := c.PostInternalAccessCallerWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostInternalAccessCallerResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostInternalAccessCallerWithResponse(ctx context.Context, body PostInternalAccessCallerJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalAccessCallerResponse, error) {
+	rsp, err := c.PostInternalAccessCaller(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostInternalAccessCallerResponse(rsp)
+}
+
+// GetInternalAccessGrantsWithResponse request returning *GetInternalAccessGrantsResponse
+func (c *ClientWithResponses) GetInternalAccessGrantsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInternalAccessGrantsResponse, error) {
+	rsp, err := c.GetInternalAccessGrants(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInternalAccessGrantsResponse(rsp)
+}
+
+// PostInternalAccessGrantsWithBodyWithResponse request with arbitrary body returning *PostInternalAccessGrantsResponse
+func (c *ClientWithResponses) PostInternalAccessGrantsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalAccessGrantsResponse, error) {
+	rsp, err := c.PostInternalAccessGrantsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostInternalAccessGrantsResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostInternalAccessGrantsWithResponse(ctx context.Context, body PostInternalAccessGrantsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalAccessGrantsResponse, error) {
+	rsp, err := c.PostInternalAccessGrants(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostInternalAccessGrantsResponse(rsp)
+}
+
+// DeleteInternalAccessGrantsIdWithResponse request returning *DeleteInternalAccessGrantsIdResponse
+func (c *ClientWithResponses) DeleteInternalAccessGrantsIdWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteInternalAccessGrantsIdResponse, error) {
+	rsp, err := c.DeleteInternalAccessGrantsId(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteInternalAccessGrantsIdResponse(rsp)
+}
+
+// PutInternalAccessGrantsIdWithBodyWithResponse request with arbitrary body returning *PutInternalAccessGrantsIdResponse
+func (c *ClientWithResponses) PutInternalAccessGrantsIdWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutInternalAccessGrantsIdResponse, error) {
+	rsp, err := c.PutInternalAccessGrantsIdWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutInternalAccessGrantsIdResponse(rsp)
+}
+
+func (c *ClientWithResponses) PutInternalAccessGrantsIdWithResponse(ctx context.Context, id string, body PutInternalAccessGrantsIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PutInternalAccessGrantsIdResponse, error) {
+	rsp, err := c.PutInternalAccessGrantsId(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutInternalAccessGrantsIdResponse(rsp)
+}
+
 // GetInternalAgentCollectionsWithResponse request returning *GetInternalAgentCollectionsResponse
 func (c *ClientWithResponses) GetInternalAgentCollectionsWithResponse(ctx context.Context, params *GetInternalAgentCollectionsParams, reqEditors ...RequestEditorFn) (*GetInternalAgentCollectionsResponse, error) {
 	rsp, err := c.GetInternalAgentCollections(ctx, params, reqEditors...)
@@ -5719,23 +6307,6 @@ func (c *ClientWithResponses) GetInternalAgentSoulWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseGetInternalAgentSoulResponse(rsp)
-}
-
-// PostInternalAuthorizeWithBodyWithResponse request with arbitrary body returning *PostInternalAuthorizeResponse
-func (c *ClientWithResponses) PostInternalAuthorizeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostInternalAuthorizeResponse, error) {
-	rsp, err := c.PostInternalAuthorizeWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePostInternalAuthorizeResponse(rsp)
-}
-
-func (c *ClientWithResponses) PostInternalAuthorizeWithResponse(ctx context.Context, body PostInternalAuthorizeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostInternalAuthorizeResponse, error) {
-	rsp, err := c.PostInternalAuthorize(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePostInternalAuthorizeResponse(rsp)
 }
 
 // GetInternalConfigBlockchainWithResponse request returning *GetInternalConfigBlockchainResponse
@@ -6266,6 +6837,241 @@ func ParsePostInternalA2aResponse(rsp *http.Response) (*PostInternalA2aResponse,
 	return response, nil
 }
 
+// ParsePostInternalAccessCallerResponse parses an HTTP response from a PostInternalAccessCallerWithResponse call
+func ParsePostInternalAccessCallerResponse(rsp *http.Response) (*PostInternalAccessCallerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostInternalAccessCallerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResponsesGetCallerAccessResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorsValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorsUnauthorizedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorsInternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInternalAccessGrantsResponse parses an HTTP response from a GetInternalAccessGrantsWithResponse call
+func ParseGetInternalAccessGrantsResponse(rsp *http.Response) (*GetInternalAccessGrantsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInternalAccessGrantsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResponsesListAccessGrantsResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorsInternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostInternalAccessGrantsResponse parses an HTTP response from a PostInternalAccessGrantsWithResponse call
+func ParsePostInternalAccessGrantsResponse(rsp *http.Response) (*PostInternalAccessGrantsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostInternalAccessGrantsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ResponsesCreateAccessGrantResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorsValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorsUnauthorizedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorsConflictError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorsInternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteInternalAccessGrantsIdResponse parses an HTTP response from a DeleteInternalAccessGrantsIdWithResponse call
+func ParseDeleteInternalAccessGrantsIdResponse(rsp *http.Response) (*DeleteInternalAccessGrantsIdResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteInternalAccessGrantsIdResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorsBadRequestError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorsNotFoundError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorsConflictError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorsInternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutInternalAccessGrantsIdResponse parses an HTTP response from a PutInternalAccessGrantsIdWithResponse call
+func ParsePutInternalAccessGrantsIdResponse(rsp *http.Response) (*PutInternalAccessGrantsIdResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutInternalAccessGrantsIdResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResponsesAccessGrantResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorsValidationError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorsNotFoundError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorsConflictError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorsInternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInternalAgentCollectionsResponse parses an HTTP response from a GetInternalAgentCollectionsWithResponse call
 func ParseGetInternalAgentCollectionsResponse(rsp *http.Response) (*GetInternalAgentCollectionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -6756,46 +7562,6 @@ func ParseGetInternalAgentSoulResponse(rsp *http.Response) (*GetInternalAgentSou
 			return nil, err
 		}
 		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest ErrorsInternalError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParsePostInternalAuthorizeResponse parses an HTTP response from a PostInternalAuthorizeWithResponse call
-func ParsePostInternalAuthorizeResponse(rsp *http.Response) (*PostInternalAuthorizeResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &PostInternalAuthorizeResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ResponsesAuthorizeResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorsValidationError
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest ErrorsInternalError
