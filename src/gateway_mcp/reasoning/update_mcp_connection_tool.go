@@ -17,7 +17,7 @@ type UpdateMcpConnectionArgs struct {
 	Name                string            `json:"name"                 jsonschema:"at most 15 letters, digits and hyphens, starting with a letter; self and names starting with mcp are reserved"`
 	Url                 string            `json:"url"                  jsonschema:"MCP server url"`
 	AllowedToolPatterns []string          `json:"allowedToolPatterns"  jsonschema:"regexes matched against tool names ('.*' allows every tool)"`
-	HeaderAuth          map[string]string `json:"headerAuth,omitempty" jsonschema:"replaces the stored headers: an omitted one is deleted, an empty value keeps the stored one"`
+	HeaderAuth          map[string]string `json:"headerAuth,omitempty" jsonschema:"replaces the stored headers: an omitted one is deleted, an empty value keeps the stored one, unless the url moves to another server"`
 }
 
 type UpdateMcpConnectionTool struct {

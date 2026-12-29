@@ -10,6 +10,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/responses"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
 	"github.com/samber/lo"
 )
 
@@ -85,14 +86,15 @@ func (u *DiscoverMCPServerTools) resolveTarget(
 		return nil, errors.NewNotFoundError("mcp_connection_not_found", "")
 	}
 
-	headers, err := u.resolveHeaderValues(ctx, stored, request.HeaderAuth)
+	targetUrl := lo.FromPtrOr(request.Url, stored.Url)
+	headers, err := u.resolveHeaderValues(ctx, stored, targetUrl, request.HeaderAuth)
 	if err != nil {
 		return nil, err
 	}
 
 	return &models.MCPConnection{
 		Name:       stored.Name,
-		Url:        lo.FromPtrOr(request.Url, stored.Url),
+		Url:        targetUrl,
 		HeaderAuth: headers,
 	}, nil
 }
@@ -100,10 +102,19 @@ func (u *DiscoverMCPServerTools) resolveTarget(
 func (u *DiscoverMCPServerTools) resolveHeaderValues(
 	ctx context.Context,
 	stored *models.MCPConnection,
+	targetUrl string,
 	requested map[string]string,
 ) (map[string]string, error) {
 	resolved := make(map[string]string, len(stored.HeaderAuthKeys)+len(requested))
 	for _, key := range stored.HeaderAuthKeys {
+		given, isRequested := requested[string(key)]
+		// A header left out of a request for another server is simply not sent.
+		if given != "" || (!isRequested && !helpers.IsSameOrigin(stored.Url, targetUrl)) {
+			continue
+		}
+		if err := u.requireSameServer(stored, targetUrl, string(key)); err != nil {
+			return nil, err
+		}
 		value, found, err := u.mcpHeaderAuthSecretStorage.GetValue(ctx, stored.Id, string(key))
 		if err != nil {
 			return nil, errors.NewInternalError("list_mcp_server_tools_failed", err)

@@ -10,6 +10,8 @@ import (
 	reasoning_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
+	"github.com/samber/lo"
 )
 
 // AbstractLLMConnectionUseCase holds the api key rule and probe shared by the setup and validate use cases.
@@ -58,10 +60,18 @@ func (u *AbstractLLMConnectionUseCase) validateApiKey(
 		}
 		return nil
 	}
-	if request.ApiKey != "" || (current != nil && current.Platform == request.Platform) {
+	if request.ApiKey != "" {
 		return nil
 	}
-	return errors.NewValidationError("apiKey", "is required when choosing a new provider")
+	if current == nil || current.Platform != request.Platform {
+		return errors.NewValidationError("apiKey", "is required when choosing a new provider")
+	}
+	// Bedrock is the only cloud provider called at the request's own url.
+	if request.Platform == reasoning_enums.LLMConnectionPlatformAwsBedrock &&
+		!helpers.IsSameOrigin(lo.FromPtr(current.BaseUrl), lo.FromPtr(request.BaseUrl)) {
+		return errors.NewValidationError("apiKey", "is required again when the endpoint changes")
+	}
+	return nil
 }
 
 // usesLocalPlatform reports whether the provider runs keyless on the agent's own network.

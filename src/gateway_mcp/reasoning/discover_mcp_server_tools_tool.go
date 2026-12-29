@@ -16,7 +16,7 @@ const DiscoverMcpServerToolsToolName = "discover_mcp_server_tools"
 type DiscoverMcpServerToolsArgs struct {
 	ConnectionId *string           `json:"connectionId,omitempty" jsonschema:"stored connection each missing field falls back to (see list_mcp_connections)"`
 	Url          *string           `json:"url,omitempty"          jsonschema:"MCP server url; required without connectionId"`
-	HeaderAuth   map[string]string `json:"headerAuth,omitempty"   jsonschema:"auth header values by header name; a blank one uses the connection's stored value"`
+	HeaderAuth   map[string]string `json:"headerAuth,omitempty"   jsonschema:"auth header values by header name; a blank one uses the connection's stored value, only for the same server"`
 }
 
 type DiscoverMcpServerToolsTool struct {

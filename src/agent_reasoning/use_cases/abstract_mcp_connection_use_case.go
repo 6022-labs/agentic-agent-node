@@ -9,6 +9,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_reasoning/repositories"
 	reasoning_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_reasoning/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/common/errors"
+	"github.com/6022-labs/agentic-agent-node/src/common/helpers"
 )
 
 // credentialsRejectedMessage reaches the console verbatim, so it names what the user can fix.
@@ -35,6 +36,18 @@ func NewAbstractMCPConnectionUseCase(
 		mcpHeaderAuthSecretStorage: mcpHeaderAuthSecretStorage,
 		mcpRequester:               mcpRequester,
 	}
+}
+
+// requireSameServer refuses to send a stored header value to another server than the one it was saved for.
+func (u *AbstractMCPConnectionUseCase) requireSameServer(
+	stored *models.MCPConnection,
+	targetUrl string,
+	headerName string,
+) error {
+	if helpers.IsSameOrigin(stored.Url, targetUrl) {
+		return nil
+	}
+	return errors.NewValidationError("headerAuth", "enter the value for "+headerName+" again: the server has changed")
 }
 
 // listTools probes the server, blaming the headers when it refused them and the url otherwise.

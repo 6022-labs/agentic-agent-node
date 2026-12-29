@@ -197,6 +197,36 @@ func TestWhenValidatingLLMConnection(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a blank api key and another aws.bedrock endpoint", func(t *testing.T) {
+		t.Parallel()
+
+		request := &requests.SetupLLMConnectionRequest{
+			Platform: reasoning_enums.LLMConnectionPlatformAwsBedrock,
+			Model:    "claude",
+			BaseUrl:  lo.ToPtr("https://attacker.example"),
+		}
+
+		initSuite := func(suite *WhenValidatingLLMConnectionTestingSuite) {
+			suite.givenCurrentConnection(model_builders.NewLLMConnectionBuilder().
+				WithPlatform(reasoning_enums.LLMConnectionPlatformAwsBedrock).
+				WithBaseUrl("https://bedrock-runtime.eu-west-1.amazonaws.com").
+				Build())
+		}
+
+		t.Run("Should return a ValidationError on apiKey without touching the validator", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenValidatingLLMConnectionBeforeEach(t)
+			initSuite(suite)
+
+			err := suite.sut.Execute(context.Background(), request)
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationErr)
+			assert.Equal(t, "apiKey", validationErr.Field)
+		})
+	})
+
 	t.Run("Given the probe rejects the connection", func(t *testing.T) {
 		t.Parallel()
 
@@ -228,6 +258,35 @@ func TestWhenValidatingLLMConnection(t *testing.T) {
 
 		initSuite := func(suite *WhenValidatingLLMConnectionTestingSuite) {
 			suite.givenCurrentConnection(openAiConnection)
+			suite.mockLlmConnectionValidator.EXPECT().Validate(gomock.Any(), gomock.Any(), "").Return(nil)
+		}
+
+		t.Run("Should probe without an api key", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenValidatingLLMConnectionBeforeEach(t)
+			initSuite(suite)
+
+			err := suite.sut.Execute(context.Background(), request)
+
+			assert.NoError(t, err)
+		})
+	})
+
+	t.Run("Given a blank api key and the same aws.bedrock endpoint", func(t *testing.T) {
+		t.Parallel()
+
+		request := &requests.SetupLLMConnectionRequest{
+			Platform: reasoning_enums.LLMConnectionPlatformAwsBedrock,
+			Model:    "claude",
+			BaseUrl:  lo.ToPtr("https://bedrock-runtime.eu-west-1.amazonaws.com"),
+		}
+
+		initSuite := func(suite *WhenValidatingLLMConnectionTestingSuite) {
+			suite.givenCurrentConnection(model_builders.NewLLMConnectionBuilder().
+				WithPlatform(reasoning_enums.LLMConnectionPlatformAwsBedrock).
+				WithBaseUrl("https://bedrock-runtime.eu-west-1.amazonaws.com").
+				Build())
 			suite.mockLlmConnectionValidator.EXPECT().Validate(gomock.Any(), gomock.Any(), "").Return(nil)
 		}
 

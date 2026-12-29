@@ -2,7 +2,7 @@ package requests
 
 import "github.com/google/uuid"
 
-// UpdateMCPConnectionRequest allows blank header values: on update they mean "keep the stored value".
+// UpdateMCPConnectionRequest allows blank header values: they keep the stored value, on the same server only.
 type UpdateMCPConnectionRequest struct {
 	Id uuid.UUID `uri:"id" json:"-"`
 	MCPConnectionRequest

@@ -132,12 +132,48 @@ func TestWhenUpdatingMCPConnection(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a blank header value and a url on another server", func(t *testing.T) {
+		t.Parallel()
+
+		id := uuid.New()
+		initSuite := func(suite *WhenUpdatingMCPConnectionTestingSuite) {
+			row := model_builders.NewMCPConnectionBuilder().
+				WithId(id).
+				WithName("new-name").
+				WithUrl("https://old").
+				WithHeaderAuthKeys([]string{"Authorization"}).
+				Build()
+			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
+			suite.mockRepository.EXPECT().GetById(gomock.Any(), gomock.Any(), id).Return(row, nil)
+		}
+
+		t.Run("Should return a ValidationError without reading the vault or probing", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingMCPConnectionBeforeEach(t)
+			initSuite(suite)
+
+			request := generateValidUpdateMCPConnectionRequest(id)
+			request.HeaderAuth = map[string]string{"Authorization": ""}
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationErr)
+			assert.Equal(t, "headerAuth", validationErr.Field)
+		})
+	})
+
 	t.Run("Given a blank header value with nothing stored for it", func(t *testing.T) {
 		t.Parallel()
 
 		id := uuid.New()
 		initSuite := func(suite *WhenUpdatingMCPConnectionTestingSuite) {
-			row := model_builders.NewMCPConnectionBuilder().WithId(id).WithName("new-name").Build()
+			row := model_builders.NewMCPConnectionBuilder().
+				WithId(id).
+				WithName("new-name").
+				WithUrl("https://new/v1").
+				Build()
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
 			suite.mockRepository.EXPECT().GetById(gomock.Any(), gomock.Any(), id).Return(row, nil)
 			suite.mockSecretStorage.EXPECT().GetValue(gomock.Any(), id, "Authorization").Return("", false, nil)
@@ -202,7 +238,7 @@ func TestWhenUpdatingMCPConnection(t *testing.T) {
 		initSuite := func(suite *WhenUpdatingMCPConnectionTestingSuite) {
 			row := model_builders.NewMCPConnectionBuilder().
 				WithId(id).
-				WithName("new-name").
+				WithName("new-name").WithUrl("https://new/v1").
 				WithHeaderAuthKeys([]string{"Authorization"}).
 				Build()
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
