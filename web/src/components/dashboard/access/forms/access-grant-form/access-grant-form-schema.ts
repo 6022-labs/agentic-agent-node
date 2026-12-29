@@ -9,6 +9,8 @@ import {
 } from "@/models/access-grant"
 
 const addressRegex = /^0x[0-9a-fA-F]{40}$/
+const DAY_MS = 24 * 60 * 60 * 1000
+const MAX_EXPIRY_DAYS = 3650
 
 // NO_ACCESS stands for an absent scope: a select needs a value for it.
 export const NO_ACCESS = "none"
@@ -24,8 +26,18 @@ export const accessGrantFormSchema = z
       .min(1, "Name is required")
       .max(64, "At most 64 characters"),
     address: z.string().trim(),
-    // A local date ("2027-01-31"), empty for an access that never expires.
-    expiresOn: z.string(),
+    // Empty for an access that never expires.
+    expiresInDays: z
+      .string()
+      .trim()
+      .refine(
+        (days) =>
+          days === "" ||
+          (/^\d+$/.test(days) &&
+            Number(days) >= 1 &&
+            Number(days) <= MAX_EXPIRY_DAYS),
+        `Must be a whole number from 1 to ${MAX_EXPIRY_DAYS}`
+      ),
     permissions: z.object({
       identity: levelSchema,
       llm: levelSchema,
@@ -56,10 +68,12 @@ export type AccessGrantFormSchemaType = z.infer<typeof accessGrantFormSchema>
 
 export type AccessGrantFormField = keyof AccessGrantFormSchemaType
 
-// toExpiresAt keeps the access valid through the whole chosen day, local time.
+// toExpiresAt counts the days from now, null for never.
 export const toExpiresAt = (values: AccessGrantFormSchemaType) => {
-  if (!values.expiresOn) return null
-  return new Date(`${values.expiresOn}T23:59:59`).toISOString()
+  if (values.expiresInDays === "") return null
+  return new Date(
+    Date.now() + Number(values.expiresInDays) * DAY_MS
+  ).toISOString()
 }
 
 export const toPermissions = (values: AccessGrantFormSchemaType): Permissions =>
@@ -75,7 +89,7 @@ export const toFormValues = (
   kind: grant?.kind === "api_key" ? "api_key" : "wallet",
   name: grant?.name ?? "",
   address: grant?.address ?? "",
-  expiresOn: "",
+  expiresInDays: "",
   permissions: Object.fromEntries(
     ACCESS_SCOPES.map(({ value }) => [
       value,

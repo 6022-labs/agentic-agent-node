@@ -133,12 +133,12 @@ export default function AccessGrantForm({ grant, onFormComplete }: Props) {
         {grant ? null : (
           <FormField
             control={form.control}
-            name="expiresOn"
+            name="expiresInDays"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Expires after</FormLabel>
+                <FormLabel>Expires after (days)</FormLabel>
                 <FormControl>
-                  <Input type="date" className="w-full" {...field} />
+                  <Input inputMode="numeric" placeholder="90" {...field} />
                 </FormControl>
                 <FormDescription>
                   Leave empty for access that never expires. It cannot be
