@@ -9,6 +9,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/common/settings"
 	core_settings "github.com/6022-labs/agentic-agent-node/src/gateway/core/settings"
 	_ "github.com/6022-labs/agentic-agent-node/src/gateway_host/docs"
+	mcp_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway_mcp/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway_mvc/core/middlewares"
 	reasoning_middlewares "github.com/6022-labs/agentic-agent-node/src/gateway_mvc/reasoning/middlewares"
 	fiberotel "github.com/gofiber/contrib/v3/otel"
@@ -17,14 +18,23 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/dig"
 	"go.uber.org/zap"
 )
 
-const AppName = "6022-AgentNode-Gateway"
+const (
+	AppName          = "6022-AgentNode-Gateway"
+	mcpServerName    = "agentic-agent-node"
+	mcpServerVersion = "1.0.0"
+)
 
 func ConfigureServer(container *dig.Container) {
 	if err := container.Provide(newHttpServer); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(newMcpServer); err != nil {
 		panic(err)
 	}
 
@@ -47,6 +57,23 @@ func newHttpServer(
 		TrustProxyConfig:   fiber.TrustProxyConfig{Proxies: proxySettings.TrustedProxies},
 		EnableIPValidation: true,
 	})
+}
+
+type newMcpServerParams struct {
+	dig.In
+
+	Tools []mcp_interfaces.ToolInterface `group:"gateway_mcp_tools"`
+}
+
+func newMcpServer(p newMcpServerParams) *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{Name: mcpServerName, Version: mcpServerVersion}, &mcp.ServerOptions{
+		// The tool list is static: advertising changes would let clients hold a subscription stream open.
+		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
+	})
+	for _, tool := range p.Tools {
+		tool.Register(server)
+	}
+	return server
 }
 
 type registerRoutesParams struct {
