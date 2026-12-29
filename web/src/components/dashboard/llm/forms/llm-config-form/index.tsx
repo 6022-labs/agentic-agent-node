@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select"
 import { LLM_PROVIDERS, type LlmConfig } from "@/models/llm-config"
 import type { FormCompletionResult } from "@/models/api/validation-error"
-import { extractAmazonPlatformRegionFromUrl } from "@/lib/utils"
+import { extractAmazonPlatformRegionFromUrl, isSameOrigin } from "@/lib/utils"
 import {
   createLlmConfigFormSchema,
   type LlmConfigFormSchemaType,
@@ -68,9 +68,13 @@ export default function LlmConfigForm({
   const baseUrl = useWatch({ control: form.control, name: "baseUrl" })
   const provider = LLM_PROVIDERS.find((p) => p.value === selectedProvider)
   const isSelfHosted = provider?.kind === "self-hosted"
-  const keepsKey = !!config && config.provider === selectedProvider
+  const isSameProvider = !!config && config.provider === selectedProvider
   const needsBaseUrl = isSelfHosted || !!provider?.requiresBaseUrl
   const isBedrock = selectedProvider === "aws.bedrock"
+  // The runtime refuses to send the stored key to another server.
+  const keepsKey =
+    isSameProvider &&
+    (!isBedrock || isSameOrigin(config.baseUrl ?? "", baseUrl ?? ""))
   const detectedRegion = isBedrock
     ? extractAmazonPlatformRegionFromUrl(baseUrl ?? "")
     : undefined
@@ -187,10 +191,10 @@ export default function LlmConfigForm({
                 <FormDescription>
                   Stored in the node vault, never returned by the API.
                   {keepsKey
-                    ? isBedrock
-                      ? " Leave blank to keep the current key. If the server URL or region changes, enter it again."
-                      : " Leave blank to keep the current key."
-                    : " A new provider needs its own key."}
+                    ? " Leave blank to keep the current key."
+                    : isSameProvider
+                      ? " The server changed: enter the key again."
+                      : " A new provider needs its own key."}
                 </FormDescription>
                 <FormMessage />
               </FormItem>

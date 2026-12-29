@@ -42,3 +42,11 @@ export function extractAmazonPlatformRegionFromUrl(
 
   return undefined
 }
+
+export function isSameOrigin(first: string, second: string): boolean {
+  return (
+    URL.canParse(first) &&
+    URL.canParse(second) &&
+    new URL(first).origin === new URL(second).origin
+  )
+}
