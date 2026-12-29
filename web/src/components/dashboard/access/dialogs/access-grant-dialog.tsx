@@ -34,7 +34,7 @@ import {
 const FORM_FIELDS: Record<string, AccessGrantFormField> = {
   name: "name",
   address: "address",
-  expiresAt: "expiresOn",
+  expiresAt: "expiresInDays",
   permissions: "permissions",
 }
 
