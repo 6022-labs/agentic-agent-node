@@ -11,6 +11,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/models"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/use_cases/requests"
+	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/use_cases/responses"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/gateway_mocks/identity_mocks/services_mocks/interfaces_mocks"
 	"github.com/ethereum/go-ethereum/common"
@@ -168,7 +169,10 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 			suite.mockClient.EXPECT().Save(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, body *models.ExternalSaveAgentRegistrationPayload) (*models.ExternalAgentRegistrationPayload, error) {
 					*forwarded = *body
-					return &models.ExternalAgentRegistrationPayload{Name: body.Name}, nil
+					return &models.ExternalAgentRegistrationPayload{
+						Name:       body.Name,
+						EnsRecords: []models.ExternalKeyValue{{Key: "url", Value: "https://agent.example.com"}},
+					}, nil
 				})
 			return forwarded
 		}
@@ -196,6 +200,7 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 
 			assert.NoError(t, err)
 			assert.Equal(t, "Alice", resp.Name)
+			assert.Equal(t, []responses.KeyValue{{Key: "url", Value: "https://agent.example.com"}}, resp.EnsRecords)
 		})
 	})
 }

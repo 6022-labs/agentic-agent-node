@@ -705,6 +705,13 @@
                     "ensDomain": {
                         "type": "string"
                     },
+                    "ensRecords": {
+                        "items": {
+                            "$ref": "#/components/schemas/responses.KeyValue"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
                     "ensStatus": {
                         "type": "string"
                     },

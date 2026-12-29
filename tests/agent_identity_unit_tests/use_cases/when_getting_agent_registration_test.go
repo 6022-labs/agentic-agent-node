@@ -5,8 +5,9 @@ import (
 	"testing"
 
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/models/enums"
-
+	identity_interfaces "github.com/6022-labs/agentic-agent-node/src/agent_identity/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/use_cases"
+	"github.com/6022-labs/agentic-agent-node/src/agent_identity/use_cases/responses"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	repository_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_identity_mocks/repositories_mocks"
 	identity_interfaces_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_identity_mocks/services_mocks/interfaces_mocks"
@@ -21,6 +22,7 @@ type WhenGettingAgentRegistrationTestingSuite struct {
 	mockAgentResolver                    *identity_interfaces_mocks.MockAgentResolverInterface
 	mockAgentAddressRepository           *repository_mocks.MockAgentAddressRepositoryInterface
 	mockAgentRegistrationStateRepository *repository_mocks.MockAgentRegistrationStateRepositoryInterface
+	mockRuntimeRecordsProvider           *identity_interfaces_mocks.MockRuntimeRecordsProviderInterface
 }
 
 func WhenGettingAgentRegistrationBeforeEach(t *testing.T) *WhenGettingAgentRegistrationTestingSuite {
@@ -32,10 +34,13 @@ func WhenGettingAgentRegistrationBeforeEach(t *testing.T) *WhenGettingAgentRegis
 		mockController,
 	)
 
+	mockRuntimeRecordsProvider := identity_interfaces_mocks.NewMockRuntimeRecordsProviderInterface(mockController)
+
 	sut := use_cases.NewGetAgentRegistration(
 		mockAgentResolver,
 		mockAgentAddressRepository,
 		mockAgentRegistrationStateRepository,
+		mockRuntimeRecordsProvider,
 	)
 
 	return &WhenGettingAgentRegistrationTestingSuite{
@@ -43,6 +48,7 @@ func WhenGettingAgentRegistrationBeforeEach(t *testing.T) *WhenGettingAgentRegis
 		mockAgentResolver:                    mockAgentResolver,
 		mockAgentAddressRepository:           mockAgentAddressRepository,
 		mockAgentRegistrationStateRepository: mockAgentRegistrationStateRepository,
+		mockRuntimeRecordsProvider:           mockRuntimeRecordsProvider,
 	}
 }
 
@@ -106,6 +112,9 @@ func TestWhenGettingAgentRegistration(t *testing.T) {
 			suite.mockAgentAddressRepository.EXPECT().
 				GetAllByAgentId(gomock.Any(), gomock.Any()).
 				Return(map[enums.AddressType]string{enums.AddressTypeEvm: "0xabc"}, nil)
+			suite.mockRuntimeRecordsProvider.EXPECT().
+				RuntimeRecords().
+				Return([]identity_interfaces.EnsRecord{{Key: "url", Value: "https://agent.example.com"}})
 		}
 
 		t.Run("Should return the stored draft and status", func(t *testing.T) {
@@ -117,7 +126,19 @@ func TestWhenGettingAgentRegistration(t *testing.T) {
 			resp, err := suite.sut.Execute(context.Background())
 
 			assert.NoError(t, err)
-			assert.NotNil(t, resp)
+			assert.Equal(t, "alice", resp.Name)
+		})
+
+		t.Run("Should return the ENS records to publish", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenGettingAgentRegistrationBeforeEach(t)
+			initSuite(suite)
+
+			resp, err := suite.sut.Execute(context.Background())
+
+			assert.NoError(t, err)
+			assert.Equal(t, []responses.KeyValue{{Key: "url", Value: "https://agent.example.com"}}, resp.EnsRecords)
 		})
 	})
 }

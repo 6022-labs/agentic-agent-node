@@ -758,6 +758,14 @@
                     "ensDomain": {
                         "type": "string"
                     },
+                    "ensRecords": {
+                        "description": "EnsRecords is what the agent's ENS name should publish, not what it publishes now.",
+                        "items": {
+                            "$ref": "#/components/schemas/responses.KeyValue"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
                     "ensStatus": {
                         "type": "string"
                     },

@@ -12,6 +12,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/settings"
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/use_cases"
 	"github.com/6022-labs/agentic-agent-node/src/agent_identity/use_cases/requests"
+	"github.com/6022-labs/agentic-agent-node/src/agent_identity/use_cases/responses"
 	apperrors "github.com/6022-labs/agentic-agent-node/src/common/errors"
 	runtime_common_settings "github.com/6022-labs/agentic-agent-node/src/runtime_common/settings"
 	repository_mocks "github.com/6022-labs/agentic-agent-node/tests/agent_identity_mocks/repositories_mocks"
@@ -77,6 +78,7 @@ func WhenSavingAgentRegistrationBeforeEach(t *testing.T) *WhenSavingAgentRegistr
 		mockIPFSFileStorage,
 		mockToken6022Requester,
 		identity_services.NewEnsDomainBuilder(agentIdentitySettings),
+		identity_services.NewRuntimeRecordsProvider(agentIdentitySettings),
 		evmChainsSettings,
 		agentCollectionCreatorsSettings,
 	)
@@ -442,6 +444,7 @@ func TestWhenSavingAgentRegistration(t *testing.T) {
 			assert.Equal(t, string(identity_enums.TransactionStatusPending), resp.MintStatus)
 			assert.Equal(t, "QmCid", resp.Images["default"])
 			assert.Equal(t, "QmCid", resp.Images["icon"])
+			assert.Equal(t, []responses.KeyValue{{Key: "url", Value: "https://agent.example.com"}}, resp.EnsRecords)
 		})
 	})
 }

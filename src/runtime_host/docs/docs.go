@@ -2996,6 +2996,13 @@ const docTemplate = `{
                 "ensDomain": {
                     "type": "string"
                 },
+                "ensRecords": {
+                    "description": "EnsRecords is what the agent's ENS name should publish, not what it publishes now.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/responses.KeyValue"
+                    }
+                },
                 "ensStatus": {
                     "type": "string"
                 },
