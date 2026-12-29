@@ -1,0 +1,5 @@
+# Database adapter
+
+- **Persistence**: `runtime_db` closes a pooled connection idle for `runtime_database.max_connection_idle_seconds` (default 60; not on sqlite), because its TCP keepalives would keep a Railway service from sleeping. It is gorm; migrations are generated per driver (postgres/mysql/mariadb) via atlas+gorm.
+- **Atomic writes**: several repository calls share one transaction through `UnitOfWorkFactoryInterface` (`runtime_common` port, `runtime_db/services` impl). Every call inside the scope takes `unitOfWork.Context()`; repositories join it via `GetDB(ctx)`. A scope opened inside another joins it, and only an inner scope rolled back before its own commit dooms the outer one. A read that must hold its rows until the scope ends takes the `runtime_common` `repositories.ToLock` option (`SELECT ... FOR UPDATE`, only inside a scope, no-op on sqlite); add the option to a read port when a use case needs it. Vault and RPC calls never run inside a scope, and scopes stay short (sqlite has a single connection).
+- **Migrations**: `src/runtime_db/migrations/generate_migrations.sh` (atlas+gorm; per-driver SQL under `postgres/`, `mysql/`, `mariadb/`).
