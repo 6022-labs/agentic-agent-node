@@ -3343,6 +3343,12 @@ const docTemplate = `{
                 "ensDomain": {
                     "type": "string"
                 },
+                "ensRecords": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/responses.KeyValue"
+                    }
+                },
                 "ensStatus": {
                     "type": "string"
                 },

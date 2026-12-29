@@ -15,17 +15,20 @@ type GetAgentRegistration struct {
 	agentResolver                    identity_interfaces.AgentResolverInterface
 	agentAddressRepository           repositories.AgentAddressRepositoryInterface
 	agentRegistrationStateRepository repositories.AgentRegistrationStateRepositoryInterface
+	runtimeRecordsProvider           identity_interfaces.RuntimeRecordsProviderInterface
 }
 
 func NewGetAgentRegistration(
 	agentResolver identity_interfaces.AgentResolverInterface,
 	agentAddressRepository repositories.AgentAddressRepositoryInterface,
 	agentRegistrationStateRepository repositories.AgentRegistrationStateRepositoryInterface,
+	runtimeRecordsProvider identity_interfaces.RuntimeRecordsProviderInterface,
 ) *GetAgentRegistration {
 	return &GetAgentRegistration{
 		agentResolver:                    agentResolver,
 		agentAddressRepository:           agentAddressRepository,
 		agentRegistrationStateRepository: agentRegistrationStateRepository,
+		runtimeRecordsProvider:           runtimeRecordsProvider,
 	}
 }
 
@@ -53,6 +56,6 @@ func (u *GetAgentRegistration) Execute(ctx context.Context) (*responses.AgentReg
 	}
 
 	resp := &responses.AgentRegistrationResponse{}
-	resp.FromModel(agent, addresses, state)
+	resp.FromModel(agent, addresses, state, u.runtimeRecordsProvider.RuntimeRecords())
 	return resp, nil
 }

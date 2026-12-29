@@ -16,4 +16,5 @@ type AgentRegistrationResponse struct {
 	Attributes        map[string]string `json:"attributes"`
 	MintStatus        string            `json:"mintStatus"`
 	EnsStatus         string            `json:"ensStatus"`
+	EnsRecords        []KeyValue        `json:"ensRecords"`
 }

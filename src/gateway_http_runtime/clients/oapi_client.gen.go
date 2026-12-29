@@ -403,13 +403,16 @@ type ResponsesAgentRegistrationResponse struct {
 	CloneOf           *int               `json:"cloneOf,omitempty"`
 	CollectionAddress *string            `json:"collectionAddress,omitempty"`
 	EnsDomain         *string            `json:"ensDomain,omitempty"`
-	EnsStatus         *string            `json:"ensStatus,omitempty"`
-	Images            *map[string]string `json:"images,omitempty"`
-	MintStatus        *string            `json:"mintStatus,omitempty"`
-	Name              *string            `json:"name,omitempty"`
-	Owner             *string            `json:"owner,omitempty"`
-	ProposalId        *int               `json:"proposalId,omitempty"`
-	TokenId           *int               `json:"tokenId,omitempty"`
+
+	// EnsRecords EnsRecords is what the agent's ENS name should publish, not what it publishes now.
+	EnsRecords *[]ResponsesKeyValue `json:"ensRecords,omitempty"`
+	EnsStatus  *string              `json:"ensStatus,omitempty"`
+	Images     *map[string]string   `json:"images,omitempty"`
+	MintStatus *string              `json:"mintStatus,omitempty"`
+	Name       *string              `json:"name,omitempty"`
+	Owner      *string              `json:"owner,omitempty"`
+	ProposalId *int                 `json:"proposalId,omitempty"`
+	TokenId    *int                 `json:"tokenId,omitempty"`
 }
 
 // ResponsesAgentSoulResponse defines model for responses.AgentSoulResponse.

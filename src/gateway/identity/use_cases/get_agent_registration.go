@@ -6,6 +6,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/models"
 	gateway_interfaces "github.com/6022-labs/agentic-agent-node/src/gateway/identity/services/interfaces"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/use_cases/responses"
+	"github.com/samber/lo"
 )
 
 type GetAgentRegistration struct {
@@ -41,5 +42,8 @@ func (u *GetAgentRegistration) toResponse(
 		Attributes:        p.Attributes,
 		MintStatus:        p.MintStatus,
 		EnsStatus:         p.EnsStatus,
+		EnsRecords: lo.Map(p.EnsRecords, func(record models.ExternalKeyValue, _ int) responses.KeyValue {
+			return responses.KeyValue{Key: record.Key, Value: record.Value}
+		}),
 	}
 }

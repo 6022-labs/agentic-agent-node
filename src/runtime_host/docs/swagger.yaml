@@ -505,6 +505,12 @@ definitions:
         type: string
       ensDomain:
         type: string
+      ensRecords:
+        description: EnsRecords is what the agent's ENS name should publish, not what
+          it publishes now.
+        items:
+          $ref: '#/definitions/responses.KeyValue'
+        type: array
       ensStatus:
         type: string
       images:

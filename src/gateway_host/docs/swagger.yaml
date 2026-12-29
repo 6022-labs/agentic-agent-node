@@ -459,6 +459,10 @@ definitions:
         type: string
       ensDomain:
         type: string
+      ensRecords:
+        items:
+          $ref: '#/definitions/responses.KeyValue'
+        type: array
       ensStatus:
         type: string
       images:

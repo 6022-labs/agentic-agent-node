@@ -34,6 +34,7 @@ type SaveAgentRegistration struct {
 	ipfsFileStorage                  identity_interfaces.IPFSFileStorageInterface
 	token6022Requester               identity_interfaces.Token6022RequesterInterface
 	ensDomainBuilder                 identity_interfaces.EnsDomainBuilderInterface
+	runtimeRecordsProvider           identity_interfaces.RuntimeRecordsProviderInterface
 	evmChainsSettings                *runtime_common_settings.EvmChainsSettings
 	agentCollectionCreatorsSettings  *runtime_common_settings.AgentCollectionCreatorsSettings
 }
@@ -49,6 +50,7 @@ func NewSaveAgentRegistration(
 	ipfsFileStorage identity_interfaces.IPFSFileStorageInterface,
 	token6022Requester identity_interfaces.Token6022RequesterInterface,
 	ensDomainBuilder identity_interfaces.EnsDomainBuilderInterface,
+	runtimeRecordsProvider identity_interfaces.RuntimeRecordsProviderInterface,
 	evmChainsSettings *runtime_common_settings.EvmChainsSettings,
 	agentCollectionCreatorsSettings *runtime_common_settings.AgentCollectionCreatorsSettings,
 ) *SaveAgentRegistration {
@@ -63,6 +65,7 @@ func NewSaveAgentRegistration(
 		ipfsFileStorage:                  ipfsFileStorage,
 		token6022Requester:               token6022Requester,
 		ensDomainBuilder:                 ensDomainBuilder,
+		runtimeRecordsProvider:           runtimeRecordsProvider,
 		evmChainsSettings:                evmChainsSettings,
 		agentCollectionCreatorsSettings:  agentCollectionCreatorsSettings,
 	}
@@ -154,7 +157,7 @@ func (u *SaveAgentRegistration) Execute(
 	}
 
 	resp := &responses.AgentRegistrationResponse{}
-	resp.FromModel(saved, addresses, state)
+	resp.FromModel(saved, addresses, state, u.runtimeRecordsProvider.RuntimeRecords())
 	return resp, nil
 }
 

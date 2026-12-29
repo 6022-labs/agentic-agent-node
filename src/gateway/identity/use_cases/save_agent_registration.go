@@ -10,6 +10,7 @@ import (
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/use_cases/requests"
 	"github.com/6022-labs/agentic-agent-node/src/gateway/identity/use_cases/responses"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/samber/lo"
 )
 
 type SaveAgentRegistration struct {
@@ -68,5 +69,8 @@ func (u *SaveAgentRegistration) toResponse(
 		Attributes:        p.Attributes,
 		MintStatus:        p.MintStatus,
 		EnsStatus:         p.EnsStatus,
+		EnsRecords: lo.Map(p.EnsRecords, func(record models.ExternalKeyValue, _ int) responses.KeyValue {
+			return responses.KeyValue{Key: record.Key, Value: record.Value}
+		}),
 	}
 }
