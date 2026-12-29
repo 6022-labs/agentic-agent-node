@@ -15,7 +15,7 @@ const SetLlmConfigToolName = "set_llm_config"
 type SetLlmConfigArgs struct {
 	Provider string `json:"provider"          jsonschema:"x_ai, mistral_ai, openai, libert_ai, ollama, deepseek, anthropic or aws.bedrock"`
 	Model    string `json:"model"             jsonschema:"model id as the provider names it"`
-	ApiKey   string `json:"apiKey,omitempty"  jsonschema:"write-only key; empty uses the stored key of the same provider, and must stay empty for ollama"`
+	ApiKey   string `json:"apiKey,omitempty"  jsonschema:"write-only key; empty uses the stored key of the same provider and aws.bedrock endpoint, and must stay empty for ollama"`
 	BaseUrl  string `json:"baseUrl,omitempty" jsonschema:"endpoint, required for ollama and aws.bedrock, unused by the others"`
 }
 

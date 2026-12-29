@@ -21,7 +21,7 @@ export type CreateMcpConnectionRequest = {
 }
 
 // headerAuth fully replaces the stored set: an omitted header is dropped, and one
-// sent with a blank value keeps the value already in the vault.
+// sent with a blank value keeps the value already in the vault, on the same server only.
 export type UpdateMcpConnectionRequest = CreateMcpConnectionRequest
 
 export type McpServerTool = {

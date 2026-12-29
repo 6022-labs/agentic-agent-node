@@ -213,6 +213,7 @@ func TestWhenDiscoveringMCPServerTools(t *testing.T) {
 			row := model_builders.NewMCPConnectionBuilder().
 				WithId(id).
 				WithName("github").
+				WithUrl("https://mcp.github.example/v1").
 				WithHeaderAuthKeys([]string{"Authorization"}).
 				Build()
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
@@ -281,7 +282,7 @@ func TestWhenDiscoveringMCPServerTools(t *testing.T) {
 		})
 	})
 
-	t.Run("Given a stored connection id and a changed url", func(t *testing.T) {
+	t.Run("Given a blank header value and a url on another server", func(t *testing.T) {
 		t.Parallel()
 
 		id := uuid.New()
@@ -294,19 +295,9 @@ func TestWhenDiscoveringMCPServerTools(t *testing.T) {
 				Build()
 			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
 			suite.mockRepository.EXPECT().GetById(gomock.Any(), gomock.Any(), id).Return(row, nil)
-			suite.mockSecretStorage.EXPECT().
-				GetValue(gomock.Any(), id, "Authorization").
-				Return("Bearer stored", true, nil)
-			suite.mockMcpRequester.EXPECT().
-				ListTools(gomock.Any(), gomock.Any()).
-				DoAndReturn(func(_ context.Context, c *models.MCPConnection) ([]*models.Tool, error) {
-					assert.Equal(t, "https://new.mcp.example", c.Url)
-					assert.Equal(t, map[string]string{"Authorization": "Bearer stored"}, c.HeaderAuth)
-					return []*models.Tool{{Name: "search_issues"}}, nil
-				})
 		}
 
-		t.Run("Should probe the new url with the stored header value", func(t *testing.T) {
+		t.Run("Should return a ValidationError without reading the vault or probing", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenDiscoveringMCPServerToolsBeforeEach(t)
@@ -315,6 +306,88 @@ func TestWhenDiscoveringMCPServerTools(t *testing.T) {
 			_, err := suite.sut.Execute(context.Background(), &requests.DiscoverMCPServerToolsRequest{
 				ConnectionId: &id,
 				Url:          lo.ToPtr("https://new.mcp.example"),
+				MCPHeaderAuthRequest: requests.MCPHeaderAuthRequest{
+					HeaderAuth: map[string]string{"Authorization": ""},
+				},
+			})
+
+			var validationErr *apperrors.ValidationError
+			assert.ErrorAs(t, err, &validationErr)
+			assert.Equal(t, "headerAuth", validationErr.Field)
+		})
+	})
+
+	t.Run("Given no header value and a url on another server", func(t *testing.T) {
+		t.Parallel()
+
+		id := uuid.New()
+		initSuite := func(suite *WhenDiscoveringMCPServerToolsTestingSuite) {
+			row := model_builders.NewMCPConnectionBuilder().
+				WithId(id).
+				WithName("github").
+				WithUrl("https://stored.mcp.example").
+				WithHeaderAuthKeys([]string{"Authorization"}).
+				Build()
+			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
+			suite.mockRepository.EXPECT().GetById(gomock.Any(), gomock.Any(), id).Return(row, nil)
+			suite.mockMcpRequester.EXPECT().
+				ListTools(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, c *models.MCPConnection) ([]*models.Tool, error) {
+					assert.Equal(t, "https://new.mcp.example", c.Url)
+					assert.Empty(t, c.HeaderAuth)
+					return []*models.Tool{{Name: "search_issues"}}, nil
+				})
+		}
+
+		t.Run("Should probe the new url without the stored header", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDiscoveringMCPServerToolsBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(context.Background(), &requests.DiscoverMCPServerToolsRequest{
+				ConnectionId: &id,
+				Url:          lo.ToPtr("https://new.mcp.example"),
+			})
+
+			assert.NoError(t, err)
+		})
+	})
+
+	t.Run("Given a header value and a url on another server", func(t *testing.T) {
+		t.Parallel()
+
+		id := uuid.New()
+		initSuite := func(suite *WhenDiscoveringMCPServerToolsTestingSuite) {
+			row := model_builders.NewMCPConnectionBuilder().
+				WithId(id).
+				WithName("github").
+				WithUrl("https://stored.mcp.example").
+				WithHeaderAuthKeys([]string{"Authorization"}).
+				Build()
+			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(model_builders.NewAgentBuilder().Build(), nil)
+			suite.mockRepository.EXPECT().GetById(gomock.Any(), gomock.Any(), id).Return(row, nil)
+			suite.mockMcpRequester.EXPECT().
+				ListTools(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, c *models.MCPConnection) ([]*models.Tool, error) {
+					assert.Equal(t, "https://new.mcp.example", c.Url)
+					assert.Equal(t, map[string]string{"Authorization": "Bearer new"}, c.HeaderAuth)
+					return []*models.Tool{{Name: "search_issues"}}, nil
+				})
+		}
+
+		t.Run("Should probe the new url with the given value", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenDiscoveringMCPServerToolsBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(context.Background(), &requests.DiscoverMCPServerToolsRequest{
+				ConnectionId: &id,
+				Url:          lo.ToPtr("https://new.mcp.example"),
+				MCPHeaderAuthRequest: requests.MCPHeaderAuthRequest{
+					HeaderAuth: map[string]string{"Authorization": "Bearer new"},
+				},
 			})
 
 			assert.NoError(t, err)

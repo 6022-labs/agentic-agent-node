@@ -241,7 +241,8 @@ export default function McpConnectionForm({
           ) : null}
           {connection ? (
             <FormDescription>
-              Leave a value blank to keep the stored one.
+              Leave a value blank to keep the stored one. If the URL moves to
+              another server, enter it again.
             </FormDescription>
           ) : null}
         </FormItem>

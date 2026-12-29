@@ -187,7 +187,9 @@ export default function LlmConfigForm({
                 <FormDescription>
                   Stored in the node vault, never returned by the API.
                   {keepsKey
-                    ? " Leave blank to keep the current key."
+                    ? isBedrock
+                      ? " Leave blank to keep the current key. If the server URL or region changes, enter it again."
+                      : " Leave blank to keep the current key."
                     : " A new provider needs its own key."}
                 </FormDescription>
                 <FormMessage />

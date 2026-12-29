@@ -61,7 +61,7 @@ func (u *UpdateMCPConnection) Execute(
 		}
 	}
 
-	headers, err := u.resolveHeaderValues(ctx, existing, request.HeaderAuth)
+	headers, err := u.resolveHeaderValues(ctx, existing, request.Url, request.HeaderAuth)
 	if err != nil {
 		return nil, err
 	}
@@ -94,6 +94,7 @@ func (u *UpdateMCPConnection) Execute(
 func (u *UpdateMCPConnection) resolveHeaderValues(
 	ctx context.Context,
 	existing *models.MCPConnection,
+	targetUrl string,
 	requested map[string]string,
 ) (map[string]string, error) {
 	resolved := make(map[string]string, len(requested))
@@ -101,6 +102,9 @@ func (u *UpdateMCPConnection) resolveHeaderValues(
 		if value != "" {
 			resolved[key] = value
 			continue
+		}
+		if err := u.requireSameServer(existing, targetUrl, key); err != nil {
+			return nil, err
 		}
 		stored, found, err := u.mcpHeaderAuthSecretStorage.GetValue(ctx, existing.Id, key)
 		if err != nil {
