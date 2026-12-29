@@ -277,6 +277,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/errors.ValidationError"
                         }
                     },
+                    "409": {
+                        "description": "registration_changed",
+                        "schema": {
+                            "$ref": "#/definitions/errors.ConflictError"
+                        }
+                    },
                     "500": {
                         "description": "agent_lookup_failed, agent_save_failed or image_generation_failed",
                         "schema": {

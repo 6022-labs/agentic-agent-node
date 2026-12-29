@@ -14,6 +14,7 @@ import (
 	reflect "reflect"
 
 	models "github.com/6022-labs/agentic-agent-node/src/agent_identity/models"
+	repositories "github.com/6022-labs/agentic-agent-node/src/runtime_common/repositories"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -42,18 +43,23 @@ func (m *MockAgentRepositoryInterface) EXPECT() *MockAgentRepositoryInterfaceMoc
 }
 
 // Get mocks base method.
-func (m *MockAgentRepositoryInterface) Get(ctx context.Context) (*models.Agent, error) {
+func (m *MockAgentRepositoryInterface) Get(ctx context.Context, options ...repositories.ReadOption) (*models.Agent, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Get", ctx)
+	varargs := []any{ctx}
+	for _, a := range options {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Get", varargs...)
 	ret0, _ := ret[0].(*models.Agent)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Get indicates an expected call of Get.
-func (mr *MockAgentRepositoryInterfaceMockRecorder) Get(ctx any) *gomock.Call {
+func (mr *MockAgentRepositoryInterfaceMockRecorder) Get(ctx any, options ...any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockAgentRepositoryInterface)(nil).Get), ctx)
+	varargs := append([]any{ctx}, options...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockAgentRepositoryInterface)(nil).Get), varargs...)
 }
 
 // UpdateOnChainIdentity mocks base method.

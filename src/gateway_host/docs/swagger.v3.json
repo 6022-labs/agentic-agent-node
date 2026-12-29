@@ -2152,6 +2152,16 @@
                         },
                         "description": "missing_authorization, invalid_token or missing_owner"
                     },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.ConflictError"
+                                }
+                            }
+                        },
+                        "description": "registration_changed"
+                    },
                     "502": {
                         "content": {
                             "application/json": {

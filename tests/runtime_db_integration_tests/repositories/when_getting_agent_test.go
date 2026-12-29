@@ -4,8 +4,10 @@ import (
 	"context"
 	"testing"
 
+	runtime_common_repositories "github.com/6022-labs/agentic-agent-node/src/runtime_common/repositories"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_db"
 	"github.com/6022-labs/agentic-agent-node/src/runtime_db/repositories"
+	runtime_db_services "github.com/6022-labs/agentic-agent-node/src/runtime_db/services"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests/container_builders"
 	"github.com/6022-labs/agentic-agent-node/tests/common_tests/model_builders"
@@ -18,6 +20,7 @@ type WhenGettingAgentTestingSuite struct {
 	dbClient                 *runtime_db.DatabaseClient
 	databaseContainerBuilder container_builders.DatabaseContainerBuilderInterface
 	sut                      *repositories.AgentRepository
+	unitOfWorkFactory        *runtime_db_services.UnitOfWorkFactory
 }
 
 func WhenGettingAgentBeforeEach(tc *common_tests.DatabaseTestCase) *WhenGettingAgentTestingSuite {
@@ -28,6 +31,7 @@ func WhenGettingAgentBeforeEach(tc *common_tests.DatabaseTestCase) *WhenGettingA
 		dbClient:                 dbClient,
 		databaseContainerBuilder: databaseContainerBuilder,
 		sut:                      repositories.NewAgentRepository(dbClient),
+		unitOfWorkFactory:        runtime_db_services.NewUnitOfWorkFactory(dbClient),
 	}
 }
 
@@ -121,6 +125,28 @@ func TestWhenGettingAgent(t *testing.T) {
 				})
 			})
 
+			t.Run("Given the agent is read to lock inside a unit of work", func(t *testing.T) {
+				t.Parallel()
+
+				t.Run("Should return it", func(t *testing.T) {
+					t.Parallel()
+					suite := WhenGettingAgentBeforeEach(tc)
+					defer WhenGettingAgentAfterEach(suite)
+
+					inserted, err := suite.sut.Upsert(context.Background(), model_builders.NewAgentBuilder().Build())
+					assert.NoError(t, err)
+					unitOfWork, err := suite.unitOfWorkFactory.Start(context.Background())
+					assert.NoError(t, err)
+					defer func() { _ = unitOfWork.Rollback() }()
+
+					got, err := suite.sut.Get(unitOfWork.Context(), runtime_common_repositories.ToLock)
+
+					assert.NoError(t, err)
+					if assert.NotNil(t, got) {
+						assert.Equal(t, inserted.Id, got.Id)
+					}
+				})
+			})
 		})
 	}
 }
