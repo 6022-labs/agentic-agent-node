@@ -21,29 +21,12 @@ func NewErrorWriter(logger *zap.Logger) *ErrorWriter {
 }
 
 func (w *ErrorWriter) Write(ctx fiber.Ctx, err error) error {
-	switch e := err.(type) {
-	case *errors.ValidationError:
-		return w.write(ctx, fiber.StatusBadRequest, "", e, nil)
-	case *errors.BadRequestError:
-		return w.write(ctx, fiber.StatusBadRequest, e.Code, e, nil)
-	case *errors.UnauthorizedError:
-		return w.write(ctx, fiber.StatusUnauthorized, e.Code, e, nil)
-	case *errors.PaymentRequiredError:
-		return w.write(ctx, fiber.StatusPaymentRequired, e.Code, e, e.Cause)
-	case *errors.NotFoundError:
-		return w.write(ctx, fiber.StatusNotFound, e.Code, e, nil)
-	case *errors.ConflictError:
-		return w.write(ctx, fiber.StatusConflict, e.Code, e, nil)
-	case *errors.UnavailableError:
-		return w.write(ctx, fiber.StatusBadGateway, e.Code, e, e.Cause)
-	case *errors.InternalError:
-		return w.write(ctx, fiber.StatusInternalServerError, e.Code, e, e.Cause)
-	case *fiber.Error:
-		code := w.fiberErrorCode(e.Code)
-		return w.write(ctx, e.Code, code, fiber.Map{"code": code, "message": e.Message}, nil)
-	default:
-		return w.Write(ctx, errors.NewInternalError("internal_error", err))
+	if fiberError, ok := err.(*fiber.Error); ok {
+		code := w.fiberErrorCode(fiberError.Code)
+		return w.write(ctx, fiberError.Code, code, fiber.Map{"code": code, "message": fiberError.Message}, nil)
 	}
+	classified := errors.NewClassifiedError(err)
+	return w.write(ctx, classified.Status, classified.Code, classified.Body, classified.Cause)
 }
 
 // WriteBody writes an error response whose body shape a protocol fixes (the x402 402) and logs it like Write.
