@@ -42,11 +42,8 @@ func (r *SelfToolRepository) GetById(ctx context.Context, agentId uuid.UUID, id 
 	return &entity, nil
 }
 
-func (r *SelfToolRepository) Create(ctx context.Context, tool *models.SelfTool) (*models.SelfTool, error) {
-	if err := r.client.GetDB(ctx).Create(tool).Error; err != nil {
-		return nil, err
-	}
-	return tool, nil
+func (r *SelfToolRepository) CreateAll(ctx context.Context, tools []*models.SelfTool) error {
+	return r.client.GetDB(ctx).Create(tools).Error
 }
 
 func (r *SelfToolRepository) Update(ctx context.Context, tool *models.SelfTool) (*models.SelfTool, error) {

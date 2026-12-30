@@ -82,15 +82,14 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 					agentId := uuid.New()
 					seeds.SeedAgent(suite.dbClient, agentId)
 
-					inserted, err := suite.sut.Create(
-						context.Background(),
+					inserted := seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
 
 					inserted.Enabled = false
 					updated, err := suite.sut.Update(context.Background(), inserted)
@@ -113,21 +112,20 @@ func TestWhenUpdatingSelfTool(t *testing.T) {
 					agentId := uuid.New()
 					seeds.SeedAgent(suite.dbClient, agentId)
 
-					inserted, err := suite.sut.Create(
-						context.Background(),
+					inserted := seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
 					originalUpdatedAt := inserted.UpdatedAt
 
 					time.Sleep(50 * time.Millisecond)
 
 					inserted.Enabled = false
-					_, err = suite.sut.Update(context.Background(), inserted)
+					_, err := suite.sut.Update(context.Background(), inserted)
 					assert.NoError(t, err)
 
 					got, err := suite.sut.GetById(context.Background(), inserted.AgentId, inserted.Id)

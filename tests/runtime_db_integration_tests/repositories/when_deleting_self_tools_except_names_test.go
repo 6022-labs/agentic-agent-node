@@ -60,33 +60,30 @@ func TestWhenDeletingSelfToolsExceptNames(t *testing.T) {
 					seeds.SeedAgent(suite.dbClient, agentId)
 					seeds.SeedAgent(suite.dbClient, otherAgentId)
 
-					_, err := suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
-					_, err = suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("stale").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
-					_, err = suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(otherAgentId).
 							WithName("stale").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
 
 					deleted, err := suite.sut.DeleteAllExceptNames(context.Background(), agentId, []string{"bash"})
 					assert.NoError(t, err)
@@ -103,35 +100,32 @@ func TestWhenDeletingSelfToolsExceptNames(t *testing.T) {
 					seeds.SeedAgent(suite.dbClient, agentId)
 					seeds.SeedAgent(suite.dbClient, otherAgentId)
 
-					kept, err := suite.sut.Create(
-						context.Background(),
+					kept := seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
-					_, err = suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("stale").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
-					_, err = suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(otherAgentId).
 							WithName("stale").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
 
-					_, err = suite.sut.DeleteAllExceptNames(context.Background(), agentId, []string{"bash"})
+					_, err := suite.sut.DeleteAllExceptNames(context.Background(), agentId, []string{"bash"})
 					assert.NoError(t, err)
 
 					got, err := suite.sut.GetById(context.Background(), agentId, kept.Id)
@@ -150,35 +144,32 @@ func TestWhenDeletingSelfToolsExceptNames(t *testing.T) {
 					seeds.SeedAgent(suite.dbClient, agentId)
 					seeds.SeedAgent(suite.dbClient, otherAgentId)
 
-					_, err := suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
-					_, err = suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("stale").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
-					otherAgentRow, err := suite.sut.Create(
-						context.Background(),
+					otherAgentRow := seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(otherAgentId).
 							WithName("stale").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
 
-					_, err = suite.sut.DeleteAllExceptNames(context.Background(), agentId, []string{"bash"})
+					_, err := suite.sut.DeleteAllExceptNames(context.Background(), agentId, []string{"bash"})
 					assert.NoError(t, err)
 
 					otherGot, err := suite.sut.GetById(context.Background(), otherAgentId, otherAgentRow.Id)
@@ -199,24 +190,22 @@ func TestWhenDeletingSelfToolsExceptNames(t *testing.T) {
 					agentId := uuid.New()
 					seeds.SeedAgent(suite.dbClient, agentId)
 
-					_, err := suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
-					_, err = suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("curl").
 							WithEnabled(false).
 							Build(),
 					)
-					assert.NoError(t, err)
 
 					deleted, err := suite.sut.DeleteAllExceptNames(
 						context.Background(),
@@ -243,24 +232,22 @@ func TestWhenDeletingSelfToolsExceptNames(t *testing.T) {
 					agentId := uuid.New()
 					seeds.SeedAgent(suite.dbClient, agentId)
 
-					_, err := suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
-					_, err = suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("curl").
 							WithEnabled(false).
 							Build(),
 					)
-					assert.NoError(t, err)
 
 					deleted, err := suite.sut.DeleteAllExceptNames(context.Background(), agentId, nil)
 					assert.NoError(t, err)

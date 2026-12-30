@@ -54,18 +54,20 @@ func (r *SelfToolReconciler) Reconcile(ctx context.Context) error {
 		return fmt.Errorf("failed to list existing self tool names: %w", err)
 	}
 
+	var missing []*models.SelfTool
 	for name, enabled := range defaultEnabled {
-		if lo.Contains(existingNames, name) {
-			continue
+		if !lo.Contains(existingNames, name) {
+			missing = append(missing, &models.SelfTool{AgentId: agentId, Name: name, Enabled: enabled})
 		}
-		if _, err := r.selfToolRepository.Create(ctx, &models.SelfTool{
-			AgentId: agentId,
-			Name:    name,
-			Enabled: enabled,
-		}); err != nil {
-			return fmt.Errorf("failed to create self tool row %q: %w", name, err)
+	}
+	// One insert for all: a first boot has every tool to add, and a round trip each is slow on a distant database.
+	if len(missing) > 0 {
+		if err := r.selfToolRepository.CreateAll(ctx, missing); err != nil {
+			return fmt.Errorf("failed to create self tool rows: %w", err)
 		}
-		r.logger.Info("self tool registered", zap.String("toolName", name), zap.Bool("enabled", enabled))
+	}
+	for _, tool := range missing {
+		r.logger.Info("self tool registered", zap.String("toolName", tool.Name), zap.Bool("enabled", tool.Enabled))
 	}
 
 	deleted, err := r.selfToolRepository.DeleteAllExceptNames(ctx, agentId, names)

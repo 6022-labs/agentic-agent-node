@@ -95,6 +95,32 @@ func TestWhenReconcilingSelfTools(t *testing.T) {
 		})
 	})
 
+	t.Run("Given creating the missing rows fails", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenReconcilingSelfToolsTestingSuite) {
+			suite.mockAgentResolver.EXPECT().Get(gomock.Any()).Return(agent, nil)
+			suite.mockSelfToolRegistry.EXPECT().ListDefaultEnabled().Return(map[string]bool{"get_identity": true})
+			suite.mockSelfToolRepository.EXPECT().
+				ListExistingNames(gomock.Any(), agent.Id, []string{"get_identity"}).
+				Return(nil, nil)
+			suite.mockSelfToolRepository.EXPECT().
+				CreateAll(gomock.Any(), gomock.Len(1)).
+				Return(errors.New("db down"))
+		}
+
+		t.Run("Should wrap the error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenReconcilingSelfToolsBeforeEach(t)
+			initSuite(suite)
+
+			err := suite.sut.Reconcile(ctx)
+
+			assert.ErrorContains(t, err, "failed to create self tool rows")
+		})
+	})
+
 	t.Run("Given deleting the stale rows fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -130,7 +156,7 @@ func TestWhenReconcilingSelfTools(t *testing.T) {
 			suite.mockSelfToolRepository.EXPECT().
 				ListExistingNames(gomock.Any(), agent.Id, []string{"get_identity"}).
 				Return([]string{"get_identity"}, nil)
-			// No Create expectation — inserting a matching row would fail the test.
+			// No CreateAll expectation — inserting a matching row would fail the test.
 			suite.mockSelfToolRepository.EXPECT().
 				DeleteAllExceptNames(gomock.Any(), agent.Id, []string{"get_identity"}).
 				Return(int64(0), nil)
@@ -160,18 +186,20 @@ func TestWhenReconcilingSelfTools(t *testing.T) {
 			suite.mockSelfToolRepository.EXPECT().
 				ListExistingNames(gomock.Any(), agent.Id, gomock.InAnyOrder([]string{"get_identity", "run_command"})).
 				Return(nil, nil)
-			suite.mockSelfToolRepository.EXPECT().Create(gomock.Any(), gomock.Any()).
-				DoAndReturn(func(_ context.Context, tool *models.SelfTool) (*models.SelfTool, error) {
-					assert.Equal(t, agent.Id, tool.AgentId)
-					created[tool.Name] = tool.Enabled
-					return tool, nil
-				}).Times(2)
+			suite.mockSelfToolRepository.EXPECT().CreateAll(gomock.Any(), gomock.Len(2)).
+				DoAndReturn(func(_ context.Context, tools []*models.SelfTool) error {
+					for _, tool := range tools {
+						assert.Equal(t, agent.Id, tool.AgentId)
+						created[tool.Name] = tool.Enabled
+					}
+					return nil
+				})
 			suite.mockSelfToolRepository.EXPECT().
 				DeleteAllExceptNames(gomock.Any(), agent.Id, gomock.InAnyOrder([]string{"get_identity", "run_command"})).
 				Return(int64(0), nil)
 		}
 
-		t.Run("Should insert every missing tool with its default enabled value", func(t *testing.T) {
+		t.Run("Should insert every missing tool in one call with its default enabled value", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenReconcilingSelfToolsBeforeEach(t)
@@ -193,7 +221,7 @@ func TestWhenReconcilingSelfTools(t *testing.T) {
 			suite.mockSelfToolRepository.EXPECT().
 				ListExistingNames(gomock.Any(), agent.Id, []string{"get_identity"}).
 				Return([]string{"get_identity"}, nil)
-			// No Create expectation — the stale cleanup happens set-based, without fetching rows.
+			// No CreateAll expectation — the stale cleanup happens set-based, without fetching rows.
 			suite.mockSelfToolRepository.EXPECT().
 				DeleteAllExceptNames(gomock.Any(), agent.Id, []string{"get_identity"}).
 				Return(int64(1), nil)

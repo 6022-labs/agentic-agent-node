@@ -42,19 +42,18 @@ func (m *MockSelfToolRepositoryInterface) EXPECT() *MockSelfToolRepositoryInterf
 	return m.recorder
 }
 
-// Create mocks base method.
-func (m *MockSelfToolRepositoryInterface) Create(ctx context.Context, tool *models.SelfTool) (*models.SelfTool, error) {
+// CreateAll mocks base method.
+func (m *MockSelfToolRepositoryInterface) CreateAll(ctx context.Context, tools []*models.SelfTool) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Create", ctx, tool)
-	ret0, _ := ret[0].(*models.SelfTool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret := m.ctrl.Call(m, "CreateAll", ctx, tools)
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
-// Create indicates an expected call of Create.
-func (mr *MockSelfToolRepositoryInterfaceMockRecorder) Create(ctx, tool any) *gomock.Call {
+// CreateAll indicates an expected call of CreateAll.
+func (mr *MockSelfToolRepositoryInterfaceMockRecorder) CreateAll(ctx, tools any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockSelfToolRepositoryInterface)(nil).Create), ctx, tool)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateAll", reflect.TypeOf((*MockSelfToolRepositoryInterface)(nil).CreateAll), ctx, tools)
 }
 
 // DeleteAllExceptNames mocks base method.
