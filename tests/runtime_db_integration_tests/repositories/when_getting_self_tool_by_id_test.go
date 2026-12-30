@@ -69,15 +69,14 @@ func TestWhenGettingSelfToolById(t *testing.T) {
 					agentId := uuid.New()
 					seeds.SeedAgent(suite.dbClient, agentId)
 
-					inserted, err := suite.sut.Create(
-						context.Background(),
+					inserted := seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
 
 					got, err := suite.sut.GetById(context.Background(), inserted.AgentId, inserted.Id)
 					assert.NoError(t, err)
@@ -101,15 +100,14 @@ func TestWhenGettingSelfToolById(t *testing.T) {
 					seeds.SeedAgent(suite.dbClient, agentId)
 					seeds.SeedAgent(suite.dbClient, otherAgentId)
 
-					inserted, err := suite.sut.Create(
-						context.Background(),
+					inserted := seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
 
 					got, err := suite.sut.GetById(context.Background(), otherAgentId, inserted.Id)
 					assert.NoError(t, err)

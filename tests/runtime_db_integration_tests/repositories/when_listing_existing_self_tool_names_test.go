@@ -59,24 +59,22 @@ func TestWhenListingExistingSelfToolNames(t *testing.T) {
 					seeds.SeedAgent(suite.dbClient, agentId)
 					seeds.SeedAgent(suite.dbClient, otherAgentId)
 
-					_, err := suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(agentId).
 							WithName("bash").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
-					_, err = suite.sut.Create(
-						context.Background(),
+					seeds.SeedSelfTool(
+						suite.dbClient,
 						model_builders.NewSelfToolBuilder().
 							WithAgentId(otherAgentId).
 							WithName("curl").
 							WithEnabled(true).
 							Build(),
 					)
-					assert.NoError(t, err)
 
 					existing, err := suite.sut.ListExistingNames(
 						context.Background(),

@@ -12,8 +12,10 @@ import (
 type SelfToolRepositoryInterface interface {
 	ListByAgentId(ctx context.Context, agentId uuid.UUID) ([]models.SelfTool, error)
 	GetById(ctx context.Context, agentId uuid.UUID, id uuid.UUID) (*models.SelfTool, error)
-	Create(ctx context.Context, tool *models.SelfTool) (*models.SelfTool, error)
 	Update(ctx context.Context, tool *models.SelfTool) (*models.SelfTool, error)
+
+	// CreateAll inserts every given row in one statement, or none.
+	CreateAll(ctx context.Context, tools []*models.SelfTool) error
 
 	// ListExistingNames returns which of the given names already have a row for the agent.
 	ListExistingNames(ctx context.Context, agentId uuid.UUID, names []string) ([]string, error)
